@@ -19,6 +19,7 @@ export interface Client {
   hasDisability: boolean;
   paymentStatus?: PaymentStatus;
   installments?: number;
+  paidInstallments?: number;
 }
 
 export type TripStatus = 'Em andamento' | 'Finalizada' | 'Cancelada';
