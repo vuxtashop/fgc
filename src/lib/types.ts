@@ -4,6 +4,8 @@ export interface EmergencyContact {
   phone: string;
 }
 
+export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado' | 'Parcelado';
+
 export interface Client {
   id: string;
   name: string;
@@ -15,8 +17,11 @@ export interface Client {
   email: string;
   emergencyContacts: EmergencyContact[];
   hasDisability: boolean;
-  paymentStatus?: 'Pago' | 'Pendente' | 'Atrasado';
+  paymentStatus?: PaymentStatus;
+  installments?: number;
 }
+
+export type TripStatus = 'Em andamento' | 'Finalizada' | 'Cancelada';
 
 export interface Trip {
   id: string;
@@ -30,4 +35,5 @@ export interface Trip {
   paperworkComplete: boolean;
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
+  status: TripStatus;
 }

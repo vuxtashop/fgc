@@ -1,6 +1,6 @@
 "use client"
 
-import type { Trip } from "@/lib/types"
+import type { Trip, PaymentStatus } from "@/lib/types"
 import {
   Card,
   CardContent,
@@ -18,9 +18,27 @@ import {
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search } from "lucide-react"
+import { FileText, Search, CreditCard } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useState } from "react"
 
 interface ClientListProps {
   trip: Trip
@@ -28,6 +46,9 @@ interface ClientListProps {
 
 export function ClientList({ trip }: ClientListProps) {
   const { toast } = useToast()
+  const [selectedClient, setSelectedClient] = useState<any>(null)
+  const [installments, setInstallments] = useState<string>("1")
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
 
   const handleGenerateReceipt = (clientName: string) => {
     toast({
@@ -37,7 +58,29 @@ export function ClientList({ trip }: ClientListProps) {
     console.log(`Gerar recibo em PDF para ${clientName}`)
   }
 
-  const getStatusVariant = (status: string | undefined) => {
+  const handleOpenPaymentDialog = (client: any) => {
+    setSelectedClient(client)
+    setIsPaymentDialogOpen(true)
+  }
+
+  const handleProcessPayment = () => {
+    if (!selectedClient) return
+
+    console.log(`Processando pagamento para ${selectedClient.name} em ${installments}x`)
+    toast({
+        title: "Pagamento em Processamento",
+        description: `O pagamento para ${selectedClient.name} em ${installments}x foi iniciado.`,
+    })
+
+    // Aqui você atualizaria o status do pagamento do cliente
+    // (simulação)
+    
+    setIsPaymentDialogOpen(false)
+    setSelectedClient(null)
+    setInstallments("1")
+  }
+
+  const getStatusVariant = (status: PaymentStatus | undefined) => {
     switch (status) {
       case 'Pago':
         return 'default'
@@ -45,12 +88,15 @@ export function ClientList({ trip }: ClientListProps) {
         return 'secondary'
       case 'Atrasado':
         return 'destructive'
+      case 'Parcelado':
+        return 'outline'
       default:
         return 'outline'
     }
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Clientes na Viagem</CardTitle>
@@ -85,15 +131,23 @@ export function ClientList({ trip }: ClientListProps) {
                         {client.paymentStatus || 'N/A'}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right space-x-2">
+                       <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenPaymentDialog(client)}
+                      >
+                        <CreditCard className="mr-2 h-4 w-4" />
+                        Pagar
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleGenerateReceipt(client.name)}
-                        disabled={client.paymentStatus !== 'Pago'}
+                        disabled={client.paymentStatus !== 'Pago' && client.paymentStatus !== 'Parcelado'}
                       >
                         <FileText className="mr-2 h-4 w-4" />
-                        Gerar Recibo
+                        Recibo
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -110,5 +164,36 @@ export function ClientList({ trip }: ClientListProps) {
         </div>
       </CardContent>
     </Card>
+
+    <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Processar Pagamento</DialogTitle>
+                <DialogDescription>
+                    Selecione o número de parcelas para o cliente {selectedClient?.name}.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+                <Label htmlFor="installments">Número de Parcelas</Label>
+                <Select value={installments} onValueChange={setInstallments}>
+                    <SelectTrigger id="installments">
+                        <SelectValue placeholder="Selecione as parcelas" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {Array.from({ length: 10 }, (_, i) => (
+                            <SelectItem key={i + 1} value={`${i + 1}`}>
+                                {i + 1}x sem juros
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>Cancelar</Button>
+                <Button onClick={handleProcessPayment}>Confirmar Pagamento</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   )
 }

@@ -72,6 +72,7 @@ export const mockTrips: Trip[] = [
     paperworkComplete: false,
     paymentsComplete: false,
     schedulingConflicts: true,
+    status: 'Em andamento',
   },
   {
     id: '2',
@@ -85,6 +86,7 @@ export const mockTrips: Trip[] = [
     paperworkComplete: true,
     paymentsComplete: false,
     schedulingConflicts: false,
+    status: 'Em andamento',
   },
   {
     id: '3',
@@ -98,6 +100,7 @@ export const mockTrips: Trip[] = [
     paperworkComplete: true,
     paymentsComplete: true,
     schedulingConflicts: false,
+    status: 'Finalizada',
   },
   {
     id: '4',
@@ -111,5 +114,6 @@ export const mockTrips: Trip[] = [
     paperworkComplete: false,
     paymentsComplete: true,
     schedulingConflicts: false,
+    status: 'Cancelada',
   },
 ];
