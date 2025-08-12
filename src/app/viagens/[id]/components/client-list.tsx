@@ -129,6 +129,17 @@ export function ClientList({ trip }: ClientListProps) {
     }
   }
 
+  const getPendingInstallments = (client: Client) => {
+    if (client.paymentStatus !== 'Parcelado' || !client.installments) {
+        return null;
+    }
+    const paid = client.paidInstallments || 0;
+    const total = client.installments;
+    const pending = total - paid;
+    return `${pending} de ${total}`;
+  };
+
+
   return (
     <>
     <Card>
@@ -149,9 +160,8 @@ export function ClientList({ trip }: ClientListProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Nome</TableHead>
-                <TableHead className="hidden md:table-cell">CPF</TableHead>
                 <TableHead>Pagamento</TableHead>
-                <TableHead className="hidden lg:table-cell">Parcelas</TableHead>
+                <TableHead className="hidden lg:table-cell">Parcelas Pendentes</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -160,14 +170,13 @@ export function ClientList({ trip }: ClientListProps) {
                 clients.map((client) => (
                   <TableRow key={client.id}>
                     <TableCell className="font-medium">{client.name}</TableCell>
-                    <TableCell className="hidden md:table-cell">{client.cpf}</TableCell>
                     <TableCell>
                       <Badge variant={getStatusVariant(client.paymentStatus)}>
                         {client.paymentStatus || 'N/A'}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
-                        {client.paymentStatus === 'Parcelado' ? `${client.paidInstallments || 0}/${client.installments}` : '-'}
+                        {getPendingInstallments(client) || '-'}
                     </TableCell>
                     <TableCell className="text-right space-x-2">
                        <Button
