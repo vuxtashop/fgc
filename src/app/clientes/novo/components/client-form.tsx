@@ -36,6 +36,7 @@ import { mockClients } from "@/lib/data";
 const emergencyContactSchema = z.object({
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
   phone: z.string().min(10, { message: "Telefone inválido." }),
+  relationship: z.string().min(2, { message: "Parentesco deve ser preenchido." }),
 });
 
 const formSchema = z.object({
@@ -48,6 +49,7 @@ const formSchema = z.object({
   email: z.string().email({ message: "E-mail inválido." }),
   emergencyContacts: z.array(emergencyContactSchema),
   hasDisability: z.boolean().default(false),
+  disabilityDetails: z.string().optional(),
 });
 
 export function ClientForm() {
@@ -67,6 +69,7 @@ export function ClientForm() {
       email: "",
       emergencyContacts: [],
       hasDisability: false,
+      disabilityDetails: "",
     },
   });
 
@@ -106,6 +109,8 @@ export function ClientForm() {
     setCpfVerified(false);
     setCpfExists(null);
   }
+  
+  const watchHasDisability = form.watch("hasDisability");
 
   return (
     <Form {...form}>
@@ -284,6 +289,25 @@ export function ClientForm() {
                 )}
               />
 
+              {watchHasDisability && (
+                 <FormField
+                    control={form.control}
+                    name="disabilityDetails"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Detalhes da Necessidade Especial</FormLabel>
+                        <FormControl>
+                            <Textarea
+                            placeholder="Descreva a necessidade do cliente para que possamos nos preparar adequadamente."
+                            {...field}
+                            />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                 />
+              )}
+
             <Separator />
 
             <div>
@@ -291,14 +315,14 @@ export function ClientForm() {
               {fields.map((field, index) => (
                 <div
                   key={field.id}
-                  className="mt-4 grid grid-cols-1 items-end gap-4 rounded-md border p-4 md:grid-cols-[1fr_1fr_auto]"
+                  className="mt-4 grid grid-cols-1 items-end gap-4 rounded-md border p-4 md:grid-cols-[1fr_1fr_1fr_auto]"
                 >
                   <FormField
                     control={form.control}
                     name={`emergencyContacts.${index}.name`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nome do Contato</FormLabel>
+                        <FormLabel>Nome</FormLabel>
                         <FormControl>
                           <Input {...field} />
                         </FormControl>
@@ -311,9 +335,22 @@ export function ClientForm() {
                     name={`emergencyContacts.${index}.phone`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Telefone do Contato</FormLabel>
+                        <FormLabel>Telefone</FormLabel>
                         <FormControl>
                           <Input {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name={`emergencyContacts.${index}.relationship`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Parentesco</FormLabel>
+                        <FormControl>
+                          <Input {...field} placeholder="Ex: Mãe, Irmão, Amigo" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -330,7 +367,7 @@ export function ClientForm() {
                 variant="outline"
                 size="sm"
                 className="mt-4"
-                onClick={() => append({ name: "", phone: "" })}
+                onClick={() => append({ name: "", phone: "", relationship: "" })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Adicionar Contato

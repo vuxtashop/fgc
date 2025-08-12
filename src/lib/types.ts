@@ -1,10 +1,16 @@
 export interface EmergencyContact {
-  id: number;
+  id: string;
   name: string;
   phone: string;
+  relationship: string;
 }
 
 export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado' | 'Parcelado';
+
+export interface LinkedClient {
+  clientId: string;
+  relationship: string;
+}
 
 export interface Client {
   id: string;
@@ -17,9 +23,11 @@ export interface Client {
   email: string;
   emergencyContacts: EmergencyContact[];
   hasDisability: boolean;
+  disabilityDetails?: string;
   paymentStatus?: PaymentStatus;
   installments?: number;
   paidInstallments?: number;
+  linkedClients?: LinkedClient[];
 }
 
 export type TripStatus = 'Em andamento' | 'Finalizada' | 'Cancelada';
