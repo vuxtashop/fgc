@@ -17,16 +17,18 @@ import { useState, useEffect } from "react";
 import type { Trip, Client } from "@/lib/types";
 
 export default function TripDetailsPage({ params }: { params: { id: string } }) {
-  const [trip, setTrip] = useState<Trip | undefined>(undefined);
+  const [trip, setTrip] = useState<Trip | null>(null);
   const { id } = params;
 
   useEffect(() => {
     const foundTrip = mockTrips.find((t) => t.id === id);
-    setTrip(foundTrip);
+    if (foundTrip) {
+      setTrip(foundTrip);
+    }
   }, [id]);
 
 
-  if (trip === undefined) {
+  if (trip === null) {
     // Renderiza um loader ou null enquanto os dados estão sendo buscados
     return null;
   }
