@@ -223,7 +223,7 @@ export function ClientList({ trip }: ClientListProps) {
                                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                                     <div>
                                         <h4 className="font-semibold mb-2">Detalhes do Pagamento</h4>
-                                        <p className="text-sm">Status: <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus}</Badge></p>
+                                        <div className="text-sm">Status: <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus}</Badge></div>
                                         {client.paymentStatus === 'Parcelado' && client.installments && (
                                             <p className="text-sm">
                                                 Parcelas: {client.paidInstallments || 0} de {client.installments} pagas
