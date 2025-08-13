@@ -35,7 +35,9 @@ export default function ClientesPage() {
         }
         return mockClients.filter(client => {
             const nameMatch = client.name.toLowerCase().includes(lowercasedFilter);
-            const cpfMatch = client.cpf.replace(/[^\d]/g, '').includes(lowercasedFilter.replace(/[^\d]/g, ''));
+            // Only clean the search term for CPF matching
+            const cpfSearchTerm = lowercasedFilter.replace(/[^\d]/g, '');
+            const cpfMatch = client.cpf.replace(/[^\d]/g, '').includes(cpfSearchTerm);
             return nameMatch || cpfMatch;
         });
     }, [searchTerm]);
