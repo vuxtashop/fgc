@@ -181,10 +181,12 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
     });
   }, [trip.clients, searchTerm, statusFilter]);
   
-  const availableClientsToAdd = mockClients.filter(
-      mc => !trip.clients.some(c => c.id === mc.id) &&
-      (mc.name.toLowerCase().includes(searchClientTerm.toLowerCase()) || mc.cpf.includes(searchClientTerm))
-  );
+  const availableClientsToAdd = useMemo(() => {
+    return mockClients.filter(
+        mc => !trip.clients.some(c => c.id === mc.id) &&
+        (mc.name.toLowerCase().includes(searchClientTerm.toLowerCase()) || mc.cpf.includes(searchClientTerm))
+    );
+  }, [searchClientTerm, trip.clients]);
 
   return (
     <>
