@@ -1,3 +1,4 @@
+
 "use client"
 
 import type { Trip, PaymentStatus, Client } from "@/lib/types"
@@ -10,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, Loader2, FileDown } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -34,6 +35,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { mockClients } from "@/lib/data"
 import * as XLSX from 'xlsx';
+import Link from "next/link"
 
 interface ClientListProps {
   trip: Trip;
@@ -220,6 +222,12 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                 <CardDescription>Adicione e gerencie os clientes para esta viagem.</CardDescription>
             </div>
             <div className="flex gap-2">
+                 <Button asChild variant="secondary">
+                    <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
+                        <ListChecks className="mr-2 h-4 w-4"/>
+                        Lista de Presença
+                    </Link>
+                 </Button>
                  <Button onClick={handleExport} variant="outline">
                     <FileDown className="mr-2 h-4 w-4"/>
                     Exportar XLS

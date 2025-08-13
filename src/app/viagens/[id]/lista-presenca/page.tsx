@@ -1,0 +1,105 @@
+
+"use client"
+
+import { useEffect, useState } from "react";
+import { notFound } from "next/navigation";
+import { mockTrips } from "@/lib/data";
+import type { Trip } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Printer } from "lucide-react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+export default function ListaPresencaPage({ params }: { params: { id: string } }) {
+  const [trip, setTrip] = useState<Trip | null>(null);
+
+  useEffect(() => {
+    const foundTrip = mockTrips.find((t) => t.id === params.id);
+    if (foundTrip) {
+      setTrip(foundTrip);
+    }
+  }, [params.id]);
+
+  if (trip === null) {
+    return <div>Carregando...</div>; 
+  }
+
+  if (!trip) {
+    notFound();
+  }
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
+      <style jsx global>{`
+        @media print {
+          body {
+            -webkit-print-color-adjust: exact;
+          }
+          .no-print {
+            display: none;
+          }
+        }
+      `}</style>
+      <header className="mb-8">
+        <div className="flex justify-between items-center">
+            <div>
+                 <h1 className="text-3xl font-bold">{trip.title}</h1>
+                 <p className="text-muted-foreground">{trip.destination}</p>
+                 <p className="text-sm text-muted-foreground">
+                    {format(trip.startDate, "dd 'de' LLLL 'de' yyyy", { locale: ptBR })} a {format(trip.endDate, "dd 'de' LLLL 'de' yyyy", { locale: ptBR })}
+                </p>
+            </div>
+            <Button onClick={handlePrint} className="no-print">
+                <Printer className="mr-2 h-4 w-4" />
+                Imprimir
+            </Button>
+        </div>
+      </header>
+
+      <main>
+        <h2 className="text-2xl font-semibold mb-4">Lista de Presença</h2>
+        <div className="rounded-md border">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="w-[50px]">Nº</TableHead>
+                        <TableHead>Nome do Cliente</TableHead>
+                        <TableHead className="w-[150px] text-center">Presente</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {trip.clients.length > 0 ? (
+                        trip.clients
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map((client, index) => (
+                                <TableRow key={client.id}>
+                                    <TableCell className="font-medium">{index + 1}</TableCell>
+                                    <TableCell>{client.name}</TableCell>
+                                    <TableCell className="text-center">
+                                        <div className="mx-auto h-6 w-24 border-b border-gray-400"></div>
+                                    </TableCell>
+                                </TableRow>
+                        ))
+                    ) : (
+                         <TableRow>
+                            <TableCell colSpan={3} className="h-24 text-center">
+                                Nenhum cliente nesta viagem.
+                            </TableCell>
+                        </TableRow>
+                    )}
+                </TableBody>
+            </Table>
+        </div>
+      </main>
+
+      <footer className="mt-8 text-center text-xs text-muted-foreground print:block hidden">
+            <p>FGC Viagens - {new Date().getFullYear()}</p>
+      </footer>
+    </div>
+  );
+}

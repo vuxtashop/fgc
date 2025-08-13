@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -5,8 +6,8 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarIcon, PlusCircle, Trash2, Users } from "lucide-react";
-import React from "react";
+import { CalendarIcon, PlusCircle, Trash2, Users, Briefcase, DollarSign } from "lucide-react";
+import React, { useMemo } from "react";
 import { notFound } from "next/navigation";
 
 import { cn } from "@/lib/utils";
@@ -39,7 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { mockClients } from "@/lib/data";
+import { mockClients, mockTrips } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 
 const emergencyContactSchema = z.object({
@@ -104,6 +105,22 @@ export function EditClientForm({ client }: EditClientFormProps) {
       variant: "default",
     });
   }
+  
+  const clientTripHistory = useMemo(() => {
+    return mockTrips
+      .map(trip => {
+        const clientInTrip = trip.clients.find(c => c.id === client.id);
+        if (clientInTrip) {
+          return {
+            tripTitle: trip.title,
+            tripStatus: trip.status,
+            clientPaymentStatus: clientInTrip.paymentStatus,
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }, [client.id]);
 
   const watchHasDisability = form.watch("hasDisability");
   const otherClients = mockClients.filter(c => c.id !== client.id);
@@ -111,6 +128,19 @@ export function EditClientForm({ client }: EditClientFormProps) {
   const getClientName = (clientId: string) => {
     return mockClients.find(c => c.id === clientId)?.name || "Cliente desconhecido";
   };
+  
+  const getStatusVariant = (status: string | undefined) => {
+    switch (status) {
+      case 'Pago':
+        return 'default'
+      case 'Pendente':
+        return 'secondary'
+      case 'Atrasado':
+        return 'destructive'
+      default:
+        return 'outline'
+    }
+  }
 
   return (
     <Form {...form}>
@@ -399,6 +429,30 @@ export function EditClientForm({ client }: EditClientFormProps) {
                  </div>
               </div>
           </div>
+          
+          <Separator />
+
+          <div>
+              <h3 className="text-lg font-medium mb-2 flex items-center"><Briefcase className="mr-2 h-5 w-5" /> Histórico de Viagens</h3>
+              {clientTripHistory.length > 0 ? (
+                <div className="space-y-2 rounded-md border p-4">
+                  {clientTripHistory.map((trip, index) => (
+                    <div key={index} className="flex justify-between items-center">
+                        <div>
+                            <p className="font-medium">{trip?.tripTitle}</p>
+                            <p className="text-sm text-muted-foreground">Status da Viagem: {trip?.tripStatus}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <Badge variant={getStatusVariant(trip?.clientPaymentStatus)}>{trip?.clientPaymentStatus}</Badge>
+                        </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Este cliente ainda não participou de nenhuma viagem.</p>
+              )}
+          </div>
 
 
           <Button type="submit" className="w-full md:w-auto">
@@ -409,3 +463,4 @@ export function EditClientForm({ client }: EditClientFormProps) {
     </Form>
   );
 }
+
