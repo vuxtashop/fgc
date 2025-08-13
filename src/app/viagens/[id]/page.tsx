@@ -26,22 +26,13 @@ export default function TripDetailsPage({ params }: { params: { id: string } }) 
   }, [id]);
 
 
-  if (!trip) {
-    // Pode mostrar um loader aqui enquanto `trip` é indefinido
-    const tripData = mockTrips.find((t) => t.id === id);
-     if (!tripData) {
-        notFound();
-     }
-     // For server-side rendering, to avoid flash of notFound
-     if (!trip) {
-        // This is a bit of a hack to avoid a flash of 404 on initial load.
-        // In a real app, this would be handled by a loading state.
-        return null;
-     }
+  if (trip === undefined) {
+    // Renderiza um loader ou null enquanto os dados estão sendo buscados
+    return null;
   }
   
   if (!trip) {
-    return notFound();
+    notFound();
   }
 
   const handleClientListUpdate = (updatedClients: Client[]) => {
