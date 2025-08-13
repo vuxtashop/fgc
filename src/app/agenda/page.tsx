@@ -1,12 +1,13 @@
 
 "use client"
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { mockClients, mockTrips } from '@/lib/data';
 import { addDays } from 'date-fns';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface Event {
     date: Date;
@@ -16,6 +17,11 @@ interface Event {
 
 export default function AgendaPage() {
     const [month, setMonth] = useState<Date>(new Date());
+    const [isClient, setIsClient] = useState(false);
+
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
 
     const events = useMemo((): Event[] => {
         const tripEvents: Event[] = [];
@@ -84,14 +90,20 @@ export default function AgendaPage() {
                     </CardDescription>
                 </CardHeader>
                  <CardContent>
-                    <Calendar
-                        month={month}
-                        onMonthChange={setMonth}
-                        className="rounded-md border p-0"
-                        components={{
-                            Day: ({ date }) => date ? <DayContent date={date} /> : null,
-                        }}
-                    />
+                    {isClient ? (
+                        <Calendar
+                            month={month}
+                            onMonthChange={setMonth}
+                            className="rounded-md border p-0"
+                            components={{
+                                Day: ({ date }) => date ? <DayContent date={date} /> : null,
+                            }}
+                        />
+                    ) : (
+                        <div className="rounded-md border p-4">
+                            <Skeleton className="h-[250px] w-full" />
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </>
