@@ -1,3 +1,5 @@
+"use client"
+
 import { PageHeader } from "@/components/page-header";
 import {
     Card,
@@ -15,7 +17,9 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowDownCircle, ArrowUpCircle, DollarSign } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, DollarSign, FileDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import * as XLSX from 'xlsx';
 
 const recentTransactions = [
     { type: 'income', description: 'Pagamento Viagem Serras Gaúchas', amount: '2,500.00', date: '25/07/2024' },
@@ -26,12 +30,39 @@ const recentTransactions = [
 ];
 
 export default function FinanceiroPage() {
+    
+    const handleExport = () => {
+        const worksheet = XLSX.utils.json_to_sheet(recentTransactions.map(t => ({
+            Descrição: t.description,
+            Tipo: t.type === 'income' ? 'Receita' : 'Despesa',
+            Data: t.date,
+            Valor: parseFloat(t.amount.replace('.', '').replace(',', '.'))
+        })));
+        
+        // Define column widths
+        worksheet['!cols'] = [
+            { wch: 40 }, // Description
+            { wch: 15 }, // Type
+            { wch: 15 }, // Date
+            { wch: 15 }  // Amount
+        ];
+
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Transações");
+        XLSX.utils.writeFile(workbook, "Transacoes_Financeiras.xlsx");
+    };
+
     return (
         <>
             <PageHeader
                 title="Controle Financeiro"
                 description="Gerencie pagamentos, despesas e o fluxo de caixa."
-            />
+            >
+                <Button onClick={handleExport} variant="outline">
+                    <FileDown />
+                    Exportar XLS
+                </Button>
+            </PageHeader>
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-6">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

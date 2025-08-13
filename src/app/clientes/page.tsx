@@ -3,7 +3,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Edit, PlusCircle, Search } from "lucide-react";
+import { Edit, PlusCircle, Search, FileDown } from "lucide-react";
+import * as XLSX from 'xlsx';
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { mockClients } from "@/lib/data";
+import { Label } from "@/components/ui/label";
 
 export default function ClientesPage() {
     const [nameSearchTerm, setNameSearchTerm] = useState('');
@@ -46,12 +48,30 @@ export default function ClientesPage() {
         });
     }, [nameSearchTerm, cpfSearchTerm]);
 
+    const handleExport = () => {
+        const worksheet = XLSX.utils.json_to_sheet(filteredClients.map(c => ({
+            Nome: c.name,
+            CPF: c.cpf,
+            Email: c.email,
+            WhatsApp: c.whatsapp,
+            'Data de Nascimento': c.birthDate,
+            Endereço: c.address,
+        })));
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Clientes");
+        XLSX.utils.writeFile(workbook, "Clientes.xlsx");
+    };
+
     return (
         <>
             <PageHeader 
                 title="Clientes"
                 description="Gerencie sua base de clientes."
             >
+                <Button onClick={handleExport} variant="outline">
+                    <FileDown />
+                    Exportar XLS
+                </Button>
                 <Button asChild>
                     <Link href="/clientes/novo">
                         <PlusCircle />
@@ -68,23 +88,31 @@ export default function ClientesPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                         <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input 
-                                placeholder="Buscar cliente por nome..." 
-                                className="pl-10"
-                                value={nameSearchTerm}
-                                onChange={(e) => setNameSearchTerm(e.target.value)}
-                            />
+                         <div>
+                            <Label htmlFor="name-search">Busca por Nome</Label>
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input 
+                                    id="name-search"
+                                    placeholder="Buscar cliente por nome..." 
+                                    className="pl-10"
+                                    value={nameSearchTerm}
+                                    onChange={(e) => setNameSearchTerm(e.target.value)}
+                                />
+                            </div>
                         </div>
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input 
-                                placeholder="Buscar cliente por CPF..." 
-                                className="pl-10"
-                                value={cpfSearchTerm}
-                                onChange={(e) => setCpfSearchTerm(e.target.value)}
-                            />
+                        <div>
+                            <Label htmlFor="cpf-search">Busca por CPF</Label>
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input 
+                                    id="cpf-search"
+                                    placeholder="Buscar cliente por CPF..." 
+                                    className="pl-10"
+                                    value={cpfSearchTerm}
+                                    onChange={(e) => setCpfSearchTerm(e.target.value)}
+                                />
+                            </div>
                         </div>
                     </div>
                      <div className="rounded-md border">

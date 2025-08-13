@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { mockTrips } from "@/lib/data";
 import { TripCard } from "./components/trip-card";
 import { Input } from '@/components/ui/input';
-import { Calendar as CalendarIcon, Search, PlusCircle } from 'lucide-react';
+import { Calendar as CalendarIcon, Search, PlusCircle, FileDown } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -15,6 +15,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Trip, TripStatus } from '@/lib/types';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
 
 export default function ViagensPage() {
     const [trips, setTrips] = useState<Trip[]>(mockTrips);
@@ -43,6 +44,23 @@ export default function ViagensPage() {
             return searchTermMatch && dateMatch && statusMatch;
         });
     }, [trips, searchTerm, dateRange, statusFilter]);
+    
+    const handleExport = () => {
+        const worksheet = XLSX.utils.json_to_sheet(filteredTrips.map(t => ({
+            Título: t.title,
+            Destino: t.destination,
+            Status: t.status,
+            'Data de Início': t.startDate,
+            'Data de Fim': t.endDate,
+            Reservas: t.reservations,
+            'Máximo de Reservas': t.maxReservations,
+            'Valor (Inteira)': t.estimatedValue,
+            'Valor (Meia)': t.halfPriceValue,
+        })));
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Viagens");
+        XLSX.utils.writeFile(workbook, "Viagens.xlsx");
+    };
 
     return (
         <>
@@ -50,6 +68,10 @@ export default function ViagensPage() {
                 title="Viagens"
                 description="Gerencie suas viagens e expedições."
             >
+                <Button onClick={handleExport} variant="outline">
+                    <FileDown />
+                    Exportar XLS
+                </Button>
                 <Button asChild>
                     <Link href="/viagens/nova">
                         <PlusCircle />

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, Loader2 } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, Loader2, FileDown } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -33,6 +33,7 @@ import { useState, useMemo } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { mockClients } from "@/lib/data"
+import * as XLSX from 'xlsx';
 
 interface ClientListProps {
   trip: Trip;
@@ -182,18 +183,53 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   }, [trip.clients, searchTerm, statusFilter]);
   
   const availableClientsToAdd = useMemo(() => {
+    const lowercasedTerm = searchClientTerm.toLowerCase();
     return mockClients.filter(
         mc => !trip.clients.some(c => c.id === mc.id) &&
-        (mc.name.toLowerCase().includes(searchClientTerm.toLowerCase()) || mc.cpf.includes(searchClientTerm))
+        (mc.name.toLowerCase().includes(lowercasedTerm) || mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, '')))
     );
   }, [searchClientTerm, trip.clients]);
+
+  const handleExport = () => {
+    const worksheet = XLSX.utils.json_to_sheet(filteredPageClients.map(c => {
+        const totalValue = c.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+        const amountPaid = c.amountPaid || 0;
+        const remainingBalance = totalValue - amountPaid;
+        return {
+            Nome: c.name,
+            CPF: c.cpf,
+            'Status Pagamento': c.paymentStatus,
+            'Valor Total': totalValue,
+            'Valor Pago': amountPaid,
+            'Saldo Devedor': remainingBalance,
+            'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não'
+        }
+    }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, `Clientes-${trip.title}`);
+    XLSX.utils.writeFile(workbook, `Clientes-${trip.title.replace(/\s+/g, '_')}.xlsx`);
+  };
 
   return (
     <>
     <Card>
       <CardHeader>
-        <CardTitle>Clientes na Viagem ({trip.clients.length} / {trip.maxReservations})</CardTitle>
-        <CardDescription>Adicione e gerencie os clientes para esta viagem.</CardDescription>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle>Clientes na Viagem ({trip.clients.length} / {trip.maxReservations})</CardTitle>
+                <CardDescription>Adicione e gerencie os clientes para esta viagem.</CardDescription>
+            </div>
+            <div className="flex gap-2">
+                 <Button onClick={handleExport} variant="outline">
+                    <FileDown className="mr-2 h-4 w-4"/>
+                    Exportar XLS
+                </Button>
+                <Button onClick={() => setIsAddClientDialogOpen(true)}>
+                    <UserPlus className="mr-2 h-4 w-4"/>
+                    Adicionar Cliente
+                </Button>
+            </div>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="mb-6 flex flex-col gap-4 md:flex-row">
@@ -217,10 +253,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                     <SelectItem value="Atrasado">Atrasado</SelectItem>
                 </SelectContent>
             </Select>
-            <Button onClick={() => setIsAddClientDialogOpen(true)}>
-                <UserPlus className="mr-2 h-4 w-4"/>
-                Adicionar Cliente
-            </Button>
         </div>
         <div className="rounded-md border">
             {filteredPageClients.length > 0 ? (
