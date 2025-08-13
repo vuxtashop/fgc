@@ -1,10 +1,12 @@
 
 "use client"
 
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Edit, PlusCircle, Search } from "lucide-react";
+
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Edit, PlusCircle, Search } from "lucide-react";
-import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -24,6 +26,18 @@ import { Input } from "@/components/ui/input";
 import { mockClients } from "@/lib/data";
 
 export default function ClientesPage() {
+    const [searchTerm, setSearchTerm] = useState('');
+
+    const filteredClients = useMemo(() => {
+        if (!searchTerm) {
+            return mockClients;
+        }
+        return mockClients.filter(client => 
+            client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            client.cpf.replace(/[^\d]/g, '').includes(searchTerm.replace(/[^\d]/g, ''))
+        );
+    }, [searchTerm]);
+
     return (
         <>
             <PageHeader 
@@ -48,7 +62,12 @@ export default function ClientesPage() {
                     <div className="mb-6">
                          <div className="relative flex-grow">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Buscar cliente por nome ou CPF..." className="pl-10" />
+                            <Input 
+                                placeholder="Buscar cliente por nome ou CPF..." 
+                                className="pl-10"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
                         </div>
                     </div>
                      <div className="rounded-md border">
@@ -62,21 +81,29 @@ export default function ClientesPage() {
                                 </TableRow>
                             </TableHeader>
                              <TableBody>
-                                {mockClients.map(client => (
-                                    <TableRow key={client.id}>
-                                        <TableCell className="font-medium">{client.name}</TableCell>
-                                        <TableCell className="hidden md:table-cell">{client.cpf}</TableCell>
-                                        <TableCell className="hidden lg:table-cell">{client.whatsapp}</TableCell>
-                                        <TableCell className="text-right">
-                                             <Button asChild variant="outline" size="sm">
-                                                <Link href={`/clientes/${client.id}/editar`}>
-                                                    <Edit className="mr-2 h-4 w-4" />
-                                                    Editar
-                                                </Link>
-                                            </Button>
+                                {filteredClients.length > 0 ? (
+                                    filteredClients.map(client => (
+                                        <TableRow key={client.id}>
+                                            <TableCell className="font-medium">{client.name}</TableCell>
+                                            <TableCell className="hidden md:table-cell">{client.cpf}</TableCell>
+                                            <TableCell className="hidden lg:table-cell">{client.whatsapp}</TableCell>
+                                            <TableCell className="text-right">
+                                                 <Button asChild variant="outline" size="sm">
+                                                    <Link href={`/clientes/${client.id}/editar`}>
+                                                        <Edit className="mr-2 h-4 w-4" />
+                                                        Editar
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="h-24 text-center">
+                                            Nenhum cliente encontrado.
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                )}
                             </TableBody>
                         </Table>
                     </div>
