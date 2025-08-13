@@ -26,21 +26,25 @@ import { Input } from "@/components/ui/input";
 import { mockClients } from "@/lib/data";
 
 export default function ClientesPage() {
-    const [searchTerm, setSearchTerm] = useState('');
+    const [nameSearchTerm, setNameSearchTerm] = useState('');
+    const [cpfSearchTerm, setCpfSearchTerm] = useState('');
 
     const filteredClients = useMemo(() => {
-        const lowercasedFilter = searchTerm.toLowerCase();
-        if (!lowercasedFilter) {
-            return mockClients;
-        }
+        const lowercasedName = nameSearchTerm.toLowerCase();
+        const cleanedCpf = cpfSearchTerm.replace(/[^\d]/g, '');
+
         return mockClients.filter(client => {
-            const nameMatch = client.name.toLowerCase().includes(lowercasedFilter);
-            // Only clean the search term for CPF matching
-            const cpfSearchTerm = lowercasedFilter.replace(/[^\d]/g, '');
-            const cpfMatch = client.cpf.replace(/[^\d]/g, '').includes(cpfSearchTerm);
-            return nameMatch || cpfMatch;
+            const nameMatch = lowercasedName 
+                ? client.name.toLowerCase().includes(lowercasedName)
+                : true;
+            
+            const cpfMatch = cleanedCpf
+                ? client.cpf.replace(/[^\d]/g, '').includes(cleanedCpf)
+                : true;
+
+            return nameMatch && cpfMatch;
         });
-    }, [searchTerm]);
+    }, [nameSearchTerm, cpfSearchTerm]);
 
     return (
         <>
@@ -63,14 +67,23 @@ export default function ClientesPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="mb-6">
-                         <div className="relative flex-grow">
+                    <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input 
-                                placeholder="Buscar cliente por nome ou CPF..." 
+                                placeholder="Buscar cliente por nome..." 
                                 className="pl-10"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                value={nameSearchTerm}
+                                onChange={(e) => setNameSearchTerm(e.target.value)}
+                            />
+                        </div>
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input 
+                                placeholder="Buscar cliente por CPF..." 
+                                className="pl-10"
+                                value={cpfSearchTerm}
+                                onChange={(e) => setCpfSearchTerm(e.target.value)}
                             />
                         </div>
                     </div>
