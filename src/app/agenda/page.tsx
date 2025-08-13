@@ -1,13 +1,11 @@
 
 "use client"
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
-import { mockClients } from '@/lib/data';
-import { mockTrips } from '@/lib/data';
-import { Badge } from '@/components/ui/badge';
+import { mockClients, mockTrips } from '@/lib/data';
 import { addDays } from 'date-fns';
 
 interface Event {
@@ -17,6 +15,8 @@ interface Event {
 }
 
 export default function AgendaPage() {
+    const [month, setMonth] = useState<Date>(new Date());
+
     const events = useMemo((): Event[] => {
         const tripEvents: Event[] = [];
         mockTrips.forEach(trip => {
@@ -46,7 +46,6 @@ export default function AgendaPage() {
         const todayEvents = events.filter(
             event => event.date.getDate() === date.getDate() &&
                      event.date.getMonth() === date.getMonth() &&
-                     // For birthdays, we ignore the year to make them recurring
                      (event.type === 'birthday' ? true : event.date.getFullYear() === date.getFullYear())
         );
 
@@ -57,8 +56,8 @@ export default function AgendaPage() {
                     <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1">
                         {todayEvents.slice(0, 2).map(event => (
                              <div 
-                                key={`${event.title}-${event.date}`} 
-                                className={`h-1.5 w-1.5 rounded-full ${event.type === 'trip' ? 'bg-primary' : 'bg-accent'}`}
+                                key={`${event.title}-${event.date.toISOString()}`} 
+                                className={`h-1.5 w-1.5 rounded-full ${event.type === 'trip' ? 'bg-event-trip' : 'bg-event-birthday'}`}
                                 title={event.title}
                             />
                         ))}
@@ -79,14 +78,15 @@ export default function AgendaPage() {
                     <CardTitle>Calendário de Eventos</CardTitle>
                     <CardDescription>
                         <div className="flex items-center gap-4 mt-2">
-                            <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-primary" /> Viagens</div>
-                            <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-accent" /> Aniversários</div>
+                            <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-trip" /> Viagens</div>
+                            <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-birthday" /> Aniversários</div>
                         </div>
                     </CardDescription>
                 </CardHeader>
                  <CardContent>
                     <Calendar
-                        mode="single"
+                        month={month}
+                        onMonthChange={setMonth}
                         className="rounded-md border p-0"
                         components={{
                             Day: ({ date }) => date ? <DayContent date={date} /> : null,
@@ -97,4 +97,3 @@ export default function AgendaPage() {
         </>
     )
 }
-

@@ -29,6 +29,8 @@
     --chart-3: 47 22% 60%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+    --event-trip: 45 93% 47%; /* Amarelo */
+    --event-birthday: 262 83% 58%; /* Roxo */
     --sidebar-background: 80 25% 10%;
     --sidebar-foreground: 0 0% 95%;
     --sidebar-primary: 80 39% 45%;
@@ -63,6 +65,8 @@
     --chart-3: 47 22% 60%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+    --event-trip: 45 93% 47%; /* Amarelo */
+    --event-birthday: 262 83% 58%; /* Roxo */
     --sidebar-background: 80 25% 10%;
     --sidebar-foreground: 0 0% 95%;
     --sidebar-primary: 80 39% 45%;
