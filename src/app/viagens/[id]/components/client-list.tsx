@@ -198,28 +198,27 @@ export function ClientList({ trip }: ClientListProps) {
                 <Accordion type="single" collapsible className="w-full">
                     {filteredPageClients.map((client) => (
                         <AccordionItem value={client.id} key={client.id}>
-                            <AccordionTrigger className="px-4 py-2 hover:bg-muted/50">
-                                <div className="flex flex-1 items-center justify-between">
-                                    <span className="font-medium">{client.name}</span>
-                                    <div className="flex items-center gap-4">
+                            <div className="flex items-center pr-4">
+                                <AccordionTrigger className="flex-1 px-4 py-2 hover:bg-muted/50">
+                                    <div className="flex flex-1 items-center justify-between">
+                                        <span className="font-medium">{client.name}</span>
                                         <Badge variant={getStatusVariant(client.paymentStatus)}>
                                             {client.paymentStatus || 'N/A'}
                                         </Badge>
-                                        <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="text-destructive hover:bg-destructive/10"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleRemoveClientFromTrip(client.id);
-                                            }}
-                                        >
-                                            <Trash2 className="h-4 w-4"/>
-                                            <span className="sr-only">Remover da Viagem</span>
-                                        </Button>
                                     </div>
+                                </AccordionTrigger>
+                                <div onClick={(e) => e.stopPropagation()}>
+                                    <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="text-destructive hover:bg-destructive/10"
+                                        onClick={() => handleRemoveClientFromTrip(client.id)}
+                                    >
+                                        <Trash2 className="h-4 w-4"/>
+                                        <span className="sr-only">Remover da Viagem</span>
+                                    </Button>
                                 </div>
-                            </AccordionTrigger>
+                            </div>
                             <AccordionContent className="p-4 bg-muted/20">
                                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                                     <div>
