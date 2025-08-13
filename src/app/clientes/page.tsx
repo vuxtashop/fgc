@@ -33,10 +33,11 @@ export default function ClientesPage() {
         if (!lowercasedFilter) {
             return mockClients;
         }
-        return mockClients.filter(client => 
-            client.name.toLowerCase().includes(lowercasedFilter) ||
-            client.cpf.replace(/[^\d]/g, '').includes(lowercasedFilter.replace(/[^\d]/g, ''))
-        );
+        return mockClients.filter(client => {
+            const nameMatch = client.name.toLowerCase().includes(lowercasedFilter);
+            const cpfMatch = client.cpf.replace(/[^\d]/g, '').includes(lowercasedFilter.replace(/[^\d]/g, ''));
+            return nameMatch || cpfMatch;
+        });
     }, [searchTerm]);
 
     return (
