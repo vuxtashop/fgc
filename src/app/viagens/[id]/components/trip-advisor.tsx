@@ -51,7 +51,7 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
       tripTitle: trip.title,
       destination: trip.destination,
       estimatedValue: trip.estimatedValue,
-      numberOfReservations: trip.reservations,
+      numberOfReservations: trip.clients.length,
       clientList: trip.clients.map((c) => c.name),
       paperworkComplete,
       paymentsComplete,

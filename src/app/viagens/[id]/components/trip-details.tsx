@@ -1,22 +1,19 @@
 "use client"
 
-import type { Trip, TripPartner, OtherCost, Client } from "@/lib/types"
+import type { Trip, TripPartner, OtherCost } from "@/lib/types"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter,
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
-import { DollarSign, Edit, PlusCircle, Trash2 } from "lucide-react"
+import { Edit, PlusCircle, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -95,12 +92,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
-    if (client.paymentStatus === 'Pago' || client.paymentStatus === 'Parcelado') {
-        const totalValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-        const paidAmount = client.installments ? (totalValue / client.installments) * (client.paidInstallments || 0) : 0;
-        return sum + paidAmount;
-    }
-    return sum;
+    return sum + (client.amountPaid || 0);
   }, 0);
   
   const estimatedProfit = estimatedRevenue - totalCost;

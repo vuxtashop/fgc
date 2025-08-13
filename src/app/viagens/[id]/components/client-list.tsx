@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2 } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -43,8 +43,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   const { toast } = useToast()
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClient, setSelectedClient] = useState<Client | null>(null)
-  const [installments, setInstallments] = useState<string>("1")
-  const [paidInstallments, setPaidInstallments] = useState<number>(0)
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false)
   const [currentPaymentStatus, setCurrentPaymentStatus] = useState<PaymentStatus | undefined>(undefined)
@@ -52,6 +50,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   const [searchClientTerm, setSearchClientTerm] = useState('');
   const [isHalfPrice, setIsHalfPrice] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
+  const [paymentValue, setPaymentValue] = useState<string>('');
 
 
   const handleGenerateReceipt = (clientName: string) => {
@@ -65,8 +64,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   const handleOpenPaymentDialog = (client: Client) => {
     setSelectedClient(client)
     setIsPaymentDialogOpen(true)
-    setInstallments(client.installments?.toString() || "1")
-    setPaidInstallments(client.paidInstallments || 0)
+    setPaymentValue('');
   }
 
   const handleOpenStatusDialog = (client: Client) => {
@@ -78,25 +76,28 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   const handleProcessPayment = () => {
     if (!selectedClient) return
 
-    const numInstallments = parseInt(installments, 10);
+    const amountPaid = parseFloat(paymentValue);
+    if (isNaN(amountPaid) || amountPaid <= 0) {
+      toast({ title: "Valor Inválido", description: "Por favor, insira um valor de pagamento válido.", variant: "destructive" });
+      return;
+    }
+    
+    const totalPaid = (selectedClient.amountPaid || 0) + amountPaid;
+    const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+
     let newStatus: PaymentStatus = 'Pendente';
-    if (numInstallments === 1 && paidInstallments === 1) {
-        newStatus = 'Pago';
-    } else if (paidInstallments > 0 && paidInstallments < numInstallments) {
-        newStatus = 'Parcelado';
-    } else if (paidInstallments === numInstallments && numInstallments > 0) {
+    if (totalPaid >= totalValue) {
         newStatus = 'Pago';
     }
 
     const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? {
         ...c,
-        installments: numInstallments,
-        paidInstallments,
+        amountPaid: totalPaid,
         paymentStatus: newStatus,
     } : c);
     onClientListUpdate(updatedClients);
 
-    console.log(`Processando pagamento para ${selectedClient.name} em ${installments}x`)
+    console.log(`Processando pagamento de R$ ${amountPaid} para ${selectedClient.name}`)
     toast({
         title: "Pagamento Processado",
         description: `O pagamento para ${selectedClient.name} foi atualizado.`,
@@ -104,8 +105,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
     
     setIsPaymentDialogOpen(false)
     setSelectedClient(null)
-    setInstallments("1")
-    setPaidInstallments(0)
   }
     
   const handleUpdatePaymentStatus = () => {
@@ -134,8 +133,13 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         })
         return;
     }
-    const clientWithPriceType = { ...clientToAdd, isHalfPrice };
-    const updatedClients = [...trip.clients, clientWithPriceType];
+    const clientWithDetails: Client = { 
+        ...clientToAdd, 
+        isHalfPrice, 
+        paymentStatus: 'Pendente', 
+        amountPaid: 0 
+    };
+    const updatedClients = [...trip.clients, clientWithDetails];
     onClientListUpdate(updatedClients);
 
     toast({
@@ -164,8 +168,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         return 'secondary'
       case 'Atrasado':
         return 'destructive'
-      case 'Parcelado':
-        return 'outline'
       default:
         return 'outline'
     }
@@ -211,7 +213,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                     <SelectItem value="Pago">Pago</SelectItem>
                     <SelectItem value="Pendente">Pendente</SelectItem>
                     <SelectItem value="Atrasado">Atrasado</SelectItem>
-                    <SelectItem value="Parcelado">Parcelado</SelectItem>
                 </SelectContent>
             </Select>
             <Button onClick={() => setIsAddClientDialogOpen(true)}>
@@ -222,7 +223,12 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         <div className="rounded-md border">
             {filteredPageClients.length > 0 ? (
                 <Accordion type="single" collapsible className="w-full">
-                    {filteredPageClients.map((client) => (
+                    {filteredPageClients.map((client) => {
+                       const totalValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+                       const amountPaid = client.amountPaid || 0;
+                       const remainingBalance = totalValue - amountPaid;
+
+                        return (
                         <AccordionItem value={client.id} key={client.id}>
                            <div className="flex items-center pr-4">
                                 <AccordionTrigger className="flex-1 px-4 py-2 hover:bg-muted/50">
@@ -250,13 +256,14 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                                     <div>
                                         <h4 className="font-semibold mb-2">Detalhes do Pagamento</h4>
                                         <div className="text-sm">Status: <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus}</Badge></div>
-                                        {client.paymentStatus === 'Parcelado' && client.installments && (
-                                            <div className="text-sm">
-                                                Parcelas: {client.paidInstallments || 0} de {client.installments} pagas
-                                            </div>
-                                        )}
                                         <div className="text-sm">
-                                            Valor: {client.isHalfPrice ? `R$ ${(trip.halfPriceValue || trip.estimatedValue).toFixed(2)} (Meia)` : `R$ ${trip.estimatedValue.toFixed(2)} (Inteira)`}
+                                            Valor Total: R$ {totalValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
+                                        </div>
+                                         <div className="text-sm">
+                                            Valor Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span>
+                                        </div>
+                                         <div className="text-sm">
+                                            Saldo Devedor: <span className="text-red-600">R$ {remainingBalance.toFixed(2)}</span>
                                         </div>
                                     </div>
                                     <div className="flex flex-col md:flex-row gap-2 md:items-center">
@@ -274,13 +281,13 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                                             onClick={() => handleOpenPaymentDialog(client)}
                                         >
                                             <CreditCard className="mr-2 h-4 w-4" />
-                                            Processar Pagamento
+                                            Lançar Pagamento
                                         </Button>
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             onClick={() => handleGenerateReceipt(client.name)}
-                                            disabled={client.paymentStatus !== 'Pago' && client.paymentStatus !== 'Parcelado'}
+                                            disabled={!amountPaid || amountPaid <= 0}
                                         >
                                             <FileText className="mr-2 h-4 w-4" />
                                             Gerar Recibo
@@ -289,7 +296,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                                 </div>
                             </AccordionContent>
                         </AccordionItem>
-                    ))}
+                    )})}
                 </Accordion>
             ) : (
                 <div className="h-24 text-center flex items-center justify-center">
@@ -304,49 +311,22 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Processar Pagamento</DialogTitle>
+                <DialogTitle>Lançar Pagamento</DialogTitle>
                 <DialogDescription>
-                    Gerencie o pagamento de {selectedClient?.name}.
+                    Registre um novo pagamento para {selectedClient?.name}.
                 </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
                 <div>
-                    <Label htmlFor="installments">Número de Parcelas</Label>
-                    <Select value={installments} onValueChange={setInstallments}>
-                        <SelectTrigger id="installments">
-                            <SelectValue placeholder="Selecione as parcelas" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {Array.from({ length: 10 }, (_, i) => (
-                                <SelectItem key={i + 1} value={`${i + 1}`}>
-                                    {i + 1}x
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    <Label htmlFor="payment-value">Valor do Pagamento (R$)</Label>
+                    <Input 
+                        id="payment-value" 
+                        type="number"
+                        placeholder="Ex: 820.00"
+                        value={paymentValue}
+                        onChange={(e) => setPaymentValue(e.target.value)}
+                    />
                 </div>
-                {parseInt(installments, 10) > 0 && (
-                  <div>
-                    <Label>Parcelas Pagas ({paidInstallments}/{installments})</Label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 rounded-md border p-2 mt-2">
-                      {Array.from({length: parseInt(installments, 10)}, (_, i) => (
-                        <div key={i} className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`inst-${i}`} 
-                            checked={i < paidInstallments}
-                            onCheckedChange={(checked) => {
-                                const newPaidCount = checked
-                                ? Math.max(paidInstallments, i + 1)
-                                : i;
-                                setPaidInstallments(newPaidCount)
-                            }}
-                          />
-                          <Label htmlFor={`inst-${i}`}>Parcela {i + 1}</Label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
             </div>
             <DialogFooter>
                 <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>Cancelar</Button>
@@ -374,7 +354,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                        <SelectItem value="Pago">Pago</SelectItem>
                        <SelectItem value="Pendente">Pendente</SelectItem>
                        <SelectItem value="Atrasado">Atrasado</SelectItem>
-                       <SelectItem value="Parcelado">Parcelado</SelectItem>
                     </SelectContent>
                 </Select>
             </div>

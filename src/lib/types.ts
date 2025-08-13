@@ -5,7 +5,7 @@ export interface EmergencyContact {
   relationship: string;
 }
 
-export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado' | 'Parcelado';
+export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado';
 
 export interface LinkedClient {
   clientId: string;
@@ -25,8 +25,7 @@ export interface Client {
   hasDisability: boolean;
   disabilityDetails?: string;
   paymentStatus?: PaymentStatus;
-  installments?: number;
-  paidInstallments?: number;
+  amountPaid?: number; // Valor total pago pelo cliente para uma viagem específica
   linkedClients?: LinkedClient[];
   isHalfPrice?: boolean; // Adicionado para identificar se o cliente paga meia
 }
