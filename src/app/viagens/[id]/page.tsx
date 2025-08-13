@@ -16,8 +16,9 @@ import { TripDetails } from "./components/trip-details";
 import { useState, useEffect } from "react";
 import type { Trip, Client } from "@/lib/types";
 
-export default function TripDetailsPage({ params: { id } }: { params: { id: string } }) {
+export default function TripDetailsPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | undefined>(undefined);
+  const { id } = params;
 
   useEffect(() => {
     const foundTrip = mockTrips.find((t) => t.id === id);
@@ -33,7 +34,9 @@ export default function TripDetailsPage({ params: { id } }: { params: { id: stri
      }
      // For server-side rendering, to avoid flash of notFound
      if (!trip) {
-        setTrip(tripData);
+        // This is a bit of a hack to avoid a flash of 404 on initial load.
+        // In a real app, this would be handled by a loading state.
+        return null;
      }
   }
   
@@ -43,7 +46,7 @@ export default function TripDetailsPage({ params: { id } }: { params: { id: stri
 
   const handleClientListUpdate = (updatedClients: Client[]) => {
     if (trip) {
-      const updatedTrip = { ...trip, clients: updatedClients };
+      const updatedTrip = { ...trip, clients: updatedClients, reservations: updatedClients.length };
       setTrip(updatedTrip);
       // Aqui você também atualizaria os dados no seu "banco de dados" (mockTrips) se necessário
       const tripIndex = mockTrips.findIndex(t => t.id === trip.id);
