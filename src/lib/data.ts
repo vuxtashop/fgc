@@ -14,6 +14,9 @@ export const mockClients: Client[] = [
     hasDisability: false,
     paymentStatus: 'Pago',
     linkedClients: [{clientId: '2', relationship: 'Amiga'}],
+    isHalfPrice: false,
+    paidInstallments: 1,
+    installments: 1,
   },
   {
     id: '2',
@@ -29,6 +32,7 @@ export const mockClients: Client[] = [
     disabilityDetails: "Cadeirante, necessita de rampas de acesso e banheiro adaptado.",
     paymentStatus: 'Pendente',
     linkedClients: [{clientId: '1', relationship: 'Amigo'}],
+    isHalfPrice: false,
   },
   {
     id: '3',
@@ -43,6 +47,7 @@ export const mockClients: Client[] = [
     hasDisability: false,
     paymentStatus: 'Pago',
     linkedClients: [],
+    isHalfPrice: false,
   },
   {
     id: '4',
@@ -60,6 +65,7 @@ export const mockClients: Client[] = [
     hasDisability: false,
     paymentStatus: 'Atrasado',
     linkedClients: [],
+    isHalfPrice: true,
   },
   {
     id: '5',
@@ -76,6 +82,7 @@ export const mockClients: Client[] = [
     installments: 6,
     paidInstallments: 3,
     linkedClients: [],
+    isHalfPrice: false,
   },
   {
     id: '6',
@@ -90,6 +97,7 @@ export const mockClients: Client[] = [
     hasDisability: false,
     paymentStatus: 'Pendente',
     linkedClients: [],
+    isHalfPrice: false,
   },
 ];
 
@@ -100,6 +108,7 @@ export const mockTrips: Trip[] = [
     title: 'Expedição Serras Gaúchas',
     destination: 'Gramado & Canela, RS',
     estimatedValue: 2500,
+    halfPriceValue: 1250,
     reservations: 2,
     maxReservations: 40,
     startDate: new Date('2024-08-15'),
@@ -122,6 +131,7 @@ export const mockTrips: Trip[] = [
     title: 'Sol & Mar em Porto de Galinhas',
     destination: 'Porto de Galinhas, PE',
     estimatedValue: 3200,
+    halfPriceValue: 1600,
     reservations: 2,
     maxReservations: 40,
     startDate: new Date('2024-09-10'),
@@ -139,6 +149,7 @@ export const mockTrips: Trip[] = [
     title: 'Aventura na Amazônia',
     destination: 'Manaus, AM',
     estimatedValue: 4500,
+    halfPriceValue: 2250,
     reservations: 12,
     maxReservations: 20,
     startDate: new Date('2024-05-05'),
@@ -156,6 +167,7 @@ export const mockTrips: Trip[] = [
     title: 'Cidades Históricas de Minas',
     destination: 'Ouro Preto & Tiradentes, MG',
     estimatedValue: 1800,
+    halfPriceValue: 900,
     reservations: 30,
     maxReservations: 35,
     startDate: new Date('2024-06-20'),

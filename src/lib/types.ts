@@ -28,6 +28,7 @@ export interface Client {
   installments?: number;
   paidInstallments?: number;
   linkedClients?: LinkedClient[];
+  isHalfPrice?: boolean; // Adicionado para identificar se o cliente paga meia
 }
 
 export type TripStatus = 'Em andamento' | 'Finalizada' | 'Cancelada';
@@ -50,6 +51,7 @@ export interface Trip {
   title: string;
   destination: string;
   estimatedValue: number;
+  halfPriceValue?: number; // Adicionado para valor de meia entrada
   reservations: number;
   maxReservations: number;
   startDate: Date;

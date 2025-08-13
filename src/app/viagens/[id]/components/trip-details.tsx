@@ -1,12 +1,13 @@
 "use client"
 
-import type { Trip, TripPartner, OtherCost } from "@/lib/types"
+import type { Trip, TripPartner, OtherCost, Client } from "@/lib/types"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,18 +16,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
-import { CalendarIcon, DollarSign, PlusCircle, Trash2 } from "lucide-react"
+import { DollarSign, Edit, PlusCircle, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
+import { EditTripForm } from "./edit-trip-form"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 interface TripDetailsProps {
   trip: Trip
+  onTripUpdate: (updatedTrip: Trip) => void
 }
 
-export function TripDetails({ trip: initialTrip }: TripDetailsProps) {
+export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const { toast } = useToast()
-  const [trip, setTrip] = useState(initialTrip)
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   // States for adding new items
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '' });
@@ -43,13 +47,15 @@ export function TripDetails({ trip: initialTrip }: TripDetailsProps) {
         type: newPartner.type,
         cost: parseFloat(newPartner.cost),
     };
-    setTrip(prev => ({ ...prev, partners: [...prev.partners, partnerToAdd] }));
+    const updatedTrip = { ...trip, partners: [...trip.partners, partnerToAdd] };
+    onTripUpdate(updatedTrip);
     setNewPartner({ name: '', type: 'Outro', cost: '' });
     toast({ title: "Sucesso", description: "Parceiro adicionado." });
   }
   
   const handleRemovePartner = (id: string) => {
-    setTrip(prev => ({ ...prev, partners: prev.partners.filter(p => p.id !== id) }));
+    const updatedTrip = { ...trip, partners: trip.partners.filter(p => p.id !== id) };
+    onTripUpdate(updatedTrip);
   }
 
   const handleAddCost = () => {
@@ -62,19 +68,41 @@ export function TripDetails({ trip: initialTrip }: TripDetailsProps) {
         description: newCost.description,
         cost: parseFloat(newCost.cost),
     };
-    setTrip(prev => ({ ...prev, otherCosts: [...prev.otherCosts, costToAdd] }));
+    const updatedTrip = { ...trip, otherCosts: [...trip.otherCosts, costToAdd] };
+    onTripUpdate(updatedTrip);
     setNewCost({ description: '', cost: '' });
     toast({ title: "Sucesso", description: "Custo adicional adicionado." });
   }
 
   const handleRemoveCost = (id: string) => {
-    setTrip(prev => ({ ...prev, otherCosts: prev.otherCosts.filter(c => c.id !== id) }));
+    const updatedTrip = { ...trip, otherCosts: trip.otherCosts.filter(c => c.id !== id) };
+    onTripUpdate(updatedTrip);
+  }
+  
+  const handleSaveTripChanges = (updatedTripData: Trip) => {
+    onTripUpdate(updatedTripData);
+    setIsEditDialogOpen(false);
+    toast({ title: "Sucesso!", description: "Dados da viagem atualizados." });
   }
 
   const totalPartnerCost = trip.partners.reduce((sum, p) => sum + p.cost, 0);
   const totalOtherCost = trip.otherCosts.reduce((sum, c) => sum + c.cost, 0);
   const totalCost = totalPartnerCost + totalOtherCost;
-  const estimatedRevenue = trip.estimatedValue * trip.reservations;
+
+  const estimatedRevenue = trip.clients.reduce((sum, client) => {
+      const value = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+      return sum + value;
+  }, 0);
+
+  const totalReceived = trip.clients.reduce((sum, client) => {
+    if (client.paymentStatus === 'Pago' || client.paymentStatus === 'Parcelado') {
+        const totalValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+        const paidAmount = client.installments ? (totalValue / client.installments) * (client.paidInstallments || 0) : 0;
+        return sum + paidAmount;
+    }
+    return sum;
+  }, 0);
+  
   const estimatedProfit = estimatedRevenue - totalCost;
 
   return (
@@ -145,22 +173,43 @@ export function TripDetails({ trip: initialTrip }: TripDetailsProps) {
             </Card>
         </div>
         <div className="space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Informações Gerais</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4 text-sm">
-                    <p><strong>Destino:</strong> {trip.destination}</p>
-                    <p><strong>Período:</strong> {format(trip.startDate, "PPP", { locale: ptBR })} a {format(trip.endDate, "PPP", { locale: ptBR })}</p>
-                    <p><strong>Valor por pessoa:</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
-                    <p><strong>Reservas:</strong> {trip.reservations} / {trip.maxReservations}</p>
-                </CardContent>
-            </Card>
+            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                <Card>
+                    <CardHeader className="flex-row items-start justify-between">
+                        <div>
+                            <CardTitle>Informações Gerais</CardTitle>
+                        </div>
+                        <DialogTrigger asChild>
+                             <Button variant="outline" size="icon" className="h-8 w-8">
+                                <Edit className="h-4 w-4" />
+                                <span className="sr-only">Editar Viagem</span>
+                            </Button>
+                        </DialogTrigger>
+                    </CardHeader>
+                    <CardContent className="space-y-4 text-sm">
+                        <p><strong>Destino:</strong> {trip.destination}</p>
+                        <p><strong>Período:</strong> {format(trip.startDate, "PPP", { locale: ptBR })} a {format(trip.endDate, "PPP", { locale: ptBR })}</p>
+                        <p><strong>Valor por pessoa (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
+                        <p><strong>Valor por pessoa (Meia):</strong> R$ {trip.halfPriceValue?.toFixed(2) || 'N/A'}</p>
+                        <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
+                    </CardContent>
+                </Card>
+                 <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Editar Viagem</DialogTitle>
+                    </DialogHeader>
+                    <EditTripForm trip={trip} onSave={handleSaveTripChanges} />
+                </DialogContent>
+            </Dialog>
             <Card>
                 <CardHeader>
                     <CardTitle>Resumo Financeiro</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                     <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Valor Recebido</span>
+                        <span className="font-medium text-blue-600">R$ {totalReceived.toFixed(2)}</span>
+                    </div>
                     <div className="flex justify-between items-center text-sm">
                         <span className="text-muted-foreground">Receita Estimada</span>
                         <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>

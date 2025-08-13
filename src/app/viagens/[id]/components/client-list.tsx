@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, CheckCircle, UserPlus, Trash2 } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -29,19 +29,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { mockClients } from "@/lib/data"
-import { Separator } from "@/components/ui/separator"
 
 interface ClientListProps {
-  trip: Trip
+  trip: Trip;
+  onClientListUpdate: (updatedClients: Client[]) => void;
 }
 
-export function ClientList({ trip }: ClientListProps) {
+export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   const { toast } = useToast()
-  const [clients, setClients] = useState<Client[]>(trip.clients)
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClient, setSelectedClient] = useState<Client | null>(null)
   const [installments, setInstallments] = useState<string>("1")
@@ -51,6 +50,9 @@ export function ClientList({ trip }: ClientListProps) {
   const [currentPaymentStatus, setCurrentPaymentStatus] = useState<PaymentStatus | undefined>(undefined)
   const [isAddClientDialogOpen, setIsAddClientDialogOpen] = useState(false);
   const [searchClientTerm, setSearchClientTerm] = useState('');
+  const [isHalfPrice, setIsHalfPrice] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
+
 
   const handleGenerateReceipt = (clientName: string) => {
     toast({
@@ -82,16 +84,17 @@ export function ClientList({ trip }: ClientListProps) {
         newStatus = 'Pago';
     } else if (paidInstallments > 0 && paidInstallments < numInstallments) {
         newStatus = 'Parcelado';
-    } else if (paidInstallments === numInstallments) {
+    } else if (paidInstallments === numInstallments && numInstallments > 0) {
         newStatus = 'Pago';
     }
 
-    setClients(clients.map(c => c.id === selectedClient.id ? {
+    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? {
         ...c,
         installments: numInstallments,
         paidInstallments,
         paymentStatus: newStatus,
-    } : c));
+    } : c);
+    onClientListUpdate(updatedClients);
 
     console.log(`Processando pagamento para ${selectedClient.name} em ${installments}x`)
     toast({
@@ -108,7 +111,9 @@ export function ClientList({ trip }: ClientListProps) {
   const handleUpdatePaymentStatus = () => {
     if (!selectedClient || !currentPaymentStatus) return
 
-    setClients(clients.map(c => c.id === selectedClient.id ? { ...c, paymentStatus: currentPaymentStatus } : c));
+    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? { ...c, paymentStatus: currentPaymentStatus } : c);
+    onClientListUpdate(updatedClients);
+
 
     toast({
         title: "Status Atualizado",
@@ -121,7 +126,7 @@ export function ClientList({ trip }: ClientListProps) {
   }
 
   const handleAddClientToTrip = (clientToAdd: Client) => {
-    if (clients.some(c => c.id === clientToAdd.id)) {
+    if (trip.clients.some(c => c.id === clientToAdd.id)) {
         toast({
             title: "Cliente já adicionado",
             description: `${clientToAdd.name} já está na lista desta viagem.`,
@@ -129,15 +134,21 @@ export function ClientList({ trip }: ClientListProps) {
         })
         return;
     }
-    setClients([...clients, clientToAdd]);
+    const clientWithPriceType = { ...clientToAdd, isHalfPrice };
+    const updatedClients = [...trip.clients, clientWithPriceType];
+    onClientListUpdate(updatedClients);
+
     toast({
         title: "Cliente Adicionado!",
         description: `${clientToAdd.name} foi adicionado(a) à viagem.`
     })
+    setIsAddClientDialogOpen(false);
   }
 
   const handleRemoveClientFromTrip = (clientId: string) => {
-    setClients(clients.filter(c => c.id !== clientId));
+    const updatedClients = trip.clients.filter(c => c.id !== clientId);
+    onClientListUpdate(updatedClients);
+
     toast({
         title: "Cliente Removido",
         description: "O cliente foi removido da viagem.",
@@ -160,13 +171,16 @@ export function ClientList({ trip }: ClientListProps) {
     }
   }
 
-  const filteredPageClients = clients.filter(client =>
-    client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    client.cpf.includes(searchTerm)
-  );
+  const filteredPageClients = useMemo(() => {
+    return trip.clients.filter(client => {
+      const searchTermMatch = client.name.toLowerCase().includes(searchTerm.toLowerCase()) || client.cpf.includes(searchTerm);
+      const statusMatch = statusFilter === 'all' || client.paymentStatus === statusFilter;
+      return searchTermMatch && statusMatch;
+    });
+  }, [trip.clients, searchTerm, statusFilter]);
   
   const availableClientsToAdd = mockClients.filter(
-      mc => !clients.some(c => c.id === mc.id) &&
+      mc => !trip.clients.some(c => c.id === mc.id) &&
       (mc.name.toLowerCase().includes(searchClientTerm.toLowerCase()) || mc.cpf.includes(searchClientTerm))
   );
 
@@ -174,7 +188,7 @@ export function ClientList({ trip }: ClientListProps) {
     <>
     <Card>
       <CardHeader>
-        <CardTitle>Clientes na Viagem</CardTitle>
+        <CardTitle>Clientes na Viagem ({trip.clients.length} / {trip.maxReservations})</CardTitle>
         <CardDescription>Adicione e gerencie os clientes para esta viagem.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -188,6 +202,18 @@ export function ClientList({ trip }: ClientListProps) {
                     onChange={(e) => setSearchTerm(e.target.value)}
                 />
             </div>
+             <Select onValueChange={(value: PaymentStatus | 'all') => setStatusFilter(value)} defaultValue="all">
+                <SelectTrigger className="w-full md:w-[180px]">
+                    <SelectValue placeholder="Filtrar por status" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Todos os Status</SelectItem>
+                    <SelectItem value="Pago">Pago</SelectItem>
+                    <SelectItem value="Pendente">Pendente</SelectItem>
+                    <SelectItem value="Atrasado">Atrasado</SelectItem>
+                    <SelectItem value="Parcelado">Parcelado</SelectItem>
+                </SelectContent>
+            </Select>
             <Button onClick={() => setIsAddClientDialogOpen(true)}>
                 <UserPlus className="mr-2 h-4 w-4"/>
                 Adicionar Cliente
@@ -198,7 +224,7 @@ export function ClientList({ trip }: ClientListProps) {
                 <Accordion type="single" collapsible className="w-full">
                     {filteredPageClients.map((client) => (
                         <AccordionItem value={client.id} key={client.id}>
-                            <div className="flex items-center pr-4">
+                           <div className="flex items-center pr-4">
                                 <AccordionTrigger className="flex-1 px-4 py-2 hover:bg-muted/50">
                                     <div className="flex flex-1 items-center justify-between">
                                         <span className="font-medium">{client.name}</span>
@@ -225,10 +251,13 @@ export function ClientList({ trip }: ClientListProps) {
                                         <h4 className="font-semibold mb-2">Detalhes do Pagamento</h4>
                                         <div className="text-sm">Status: <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus}</Badge></div>
                                         {client.paymentStatus === 'Parcelado' && client.installments && (
-                                            <p className="text-sm">
+                                            <div className="text-sm">
                                                 Parcelas: {client.paidInstallments || 0} de {client.installments} pagas
-                                            </p>
+                                            </div>
                                         )}
+                                        <div className="text-sm">
+                                            Valor: {client.isHalfPrice ? `R$ ${(trip.halfPriceValue || trip.estimatedValue).toFixed(2)} (Meia)` : `R$ ${trip.estimatedValue.toFixed(2)} (Inteira)`}
+                                        </div>
                                     </div>
                                     <div className="flex flex-col md:flex-row gap-2 md:items-center">
                                         <Button
@@ -290,7 +319,7 @@ export function ClientList({ trip }: ClientListProps) {
                         <SelectContent>
                             {Array.from({ length: 10 }, (_, i) => (
                                 <SelectItem key={i + 1} value={`${i + 1}`}>
-                                    {i + 1}x sem juros
+                                    {i + 1}x
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -365,6 +394,15 @@ export function ClientList({ trip }: ClientListProps) {
                     Busque por nome ou CPF e adicione clientes a esta viagem.
                 </DialogDescription>
             </DialogHeader>
+             <div className="flex items-center space-x-2 my-4">
+                <Checkbox id="isHalfPrice" checked={isHalfPrice} onCheckedChange={(checked) => setIsHalfPrice(Boolean(checked))} />
+                <label
+                    htmlFor="isHalfPrice"
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                    Este cliente pagará meia-entrada?
+                </label>
+            </div>
             <div className="relative my-4">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input

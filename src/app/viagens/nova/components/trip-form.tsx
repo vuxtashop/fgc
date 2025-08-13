@@ -6,6 +6,7 @@ import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,12 +37,14 @@ const formSchema = z.object({
     to: z.date({ required_error: "Data de término é obrigatória." })
   }),
   estimatedValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
+  halfPriceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   maxReservations: z.coerce.number().int().min(1, { message: "Mínimo de 1 reserva." }),
   description: z.string().optional(),
 });
 
 export function TripForm() {
   const { toast } = useToast();
+  const router = useRouter();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -60,7 +63,9 @@ export function TripForm() {
       description: "Viagem cadastrada com sucesso.",
       variant: "default",
     });
-    form.reset();
+    // Aqui seria a chamada para a API para salvar os dados
+    // mockTrips.push(...)
+    router.push("/viagens");
   }
 
   return (
@@ -145,9 +150,22 @@ export function TripForm() {
                 name="estimatedValue"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Valor por Pessoa (R$)</FormLabel>
+                        <FormLabel>Valor por Pessoa (Inteira)</FormLabel>
                         <FormControl>
                         <Input type="number" placeholder="2500.00" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+             <FormField
+                control={form.control}
+                name="halfPriceValue"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Valor por Pessoa (Meia)</FormLabel>
+                        <FormControl>
+                        <Input type="number" placeholder="1250.00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
