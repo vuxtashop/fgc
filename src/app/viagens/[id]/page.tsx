@@ -16,8 +16,7 @@ import {
 } from "@/components/ui/card";
 import { ClientList } from "./components/client-list";
 import { TripAdvisor } from "./components/trip-advisor";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { TripDetails } from "./components/trip-details";
 
 export default function TripDetailsPage({ params }: { params: { id: string } }) {
   const trip = mockTrips.find((t) => t.id === params.id);
@@ -34,22 +33,12 @@ export default function TripDetailsPage({ params }: { params: { id: string } }) 
       />
       <Tabs defaultValue="clients" className="w-full">
         <TabsList className="grid w-full grid-cols-3 md:w-[400px]">
-          <TabsTrigger value="details">Detalhes</TabsTrigger>
+          <TabsTrigger value="details">Detalhes e Custos</TabsTrigger>
           <TabsTrigger value="clients">Clientes</TabsTrigger>
           <TabsTrigger value="advisor">Consultor AI</TabsTrigger>
         </TabsList>
         <TabsContent value="details">
-          <Card>
-            <CardHeader>
-              <CardTitle>Informações da Viagem</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p><strong>Destino:</strong> {trip.destination}</p>
-              <p><strong>Data de Início:</strong> {format(trip.startDate, "PPP", { locale: ptBR })}</p>
-              <p><strong>Valor Estimado:</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
-              <p><strong>Reservas:</strong> {trip.reservations} / {trip.maxReservations}</p>
-            </CardContent>
-          </Card>
+          <TripDetails trip={trip} />
         </TabsContent>
         <TabsContent value="clients">
           <ClientList trip={trip} />

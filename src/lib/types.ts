@@ -32,6 +32,19 @@ export interface Client {
 
 export type TripStatus = 'Em andamento' | 'Finalizada' | 'Cancelada';
 
+export interface TripPartner {
+  id: string;
+  name: string;
+  type: 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Outro';
+  cost: number;
+}
+
+export interface OtherCost {
+  id: string;
+  description: string;
+  cost: number;
+}
+
 export interface Trip {
   id: string;
   title: string;
@@ -40,7 +53,10 @@ export interface Trip {
   reservations: number;
   maxReservations: number;
   startDate: Date;
+  endDate: Date;
   clients: Client[];
+  partners: TripPartner[];
+  otherCosts: OtherCost[];
   paperworkComplete: boolean;
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
