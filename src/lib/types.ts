@@ -1,3 +1,4 @@
+
 export interface EmergencyContact {
   id: string;
   name: string;
@@ -51,7 +52,6 @@ export interface Trip {
   destination: string;
   estimatedValue: number;
   halfPriceValue?: number; // Adicionado para valor de meia entrada
-  reservations: number;
   maxReservations: number;
   startDate: Date;
   endDate: Date;
@@ -62,4 +62,30 @@ export interface Trip {
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
   status: TripStatus;
+}
+
+export type PartnerCategory = 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Guias' | 'Seguros' | 'Outro';
+
+export interface Partner {
+  id: string;
+  name: string;
+  category: PartnerCategory;
+  phone: string;
+  email: string;
+  cnpj?: string;
+  pixKey?: string;
+}
+
+export interface ManualEvent {
+    id: string;
+    title: string;
+    date: Date;
+}
+
+export interface ManualTransaction {
+    id: string;
+    description: string;
+    amount: number;
+    type: 'income' | 'expense';
+    date: Date;
 }

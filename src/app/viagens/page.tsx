@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useMemo } from 'react';
@@ -21,7 +22,7 @@ export default function ViagensPage() {
     const [trips, setTrips] = useState<Trip[]>(mockTrips);
     const [searchTerm, setSearchTerm] = useState('');
     const [dateRange, setDateRange] = useState<DateRange | undefined>();
-    const [statusFilter, setStatusFilter] = useState<TripStatus | 'all'>('Em andamento');
+    const [statusFilter, setStatusFilter] = useState<TripStatus | 'all'>('all');
 
     const handleUpdateTripStatus = (tripId: string, status: TripStatus) => {
         setTrips(prevTrips => prevTrips.map(trip => 
@@ -52,7 +53,7 @@ export default function ViagensPage() {
             Status: t.status,
             'Data de Início': t.startDate,
             'Data de Fim': t.endDate,
-            Reservas: t.reservations,
+            Reservas: t.clients.length,
             'Máximo de Reservas': t.maxReservations,
             'Valor (Inteira)': t.estimatedValue,
             'Valor (Meia)': t.halfPriceValue,
@@ -128,7 +129,7 @@ export default function ViagensPage() {
                     </PopoverContent>
                 </Popover>
 
-                <Select onValueChange={(value: TripStatus | 'all') => setStatusFilter(value)} defaultValue="Em andamento">
+                <Select onValueChange={(value: TripStatus | 'all') => setStatusFilter(value)} defaultValue="all">
                     <SelectTrigger>
                         <SelectValue placeholder="Filtrar por status" />
                     </SelectTrigger>

@@ -1,4 +1,5 @@
-import type { Trip, Client } from '@/lib/types';
+
+import type { Trip, Client, Partner, ManualEvent, ManualTransaction } from '@/lib/types';
 
 export const mockClients: Client[] = [
   {
@@ -48,6 +49,7 @@ export const mockClients: Client[] = [
     paymentStatus: 'Pago',
     linkedClients: [],
     isHalfPrice: false,
+    amountPaid: 3200,
   },
   {
     id: '4',
@@ -66,6 +68,7 @@ export const mockClients: Client[] = [
     paymentStatus: 'Atrasado',
     linkedClients: [],
     isHalfPrice: true,
+    amountPaid: 0,
   },
   {
     id: '5',
@@ -108,7 +111,6 @@ export const mockTrips: Trip[] = [
     destination: 'Gramado & Canela, RS',
     estimatedValue: 2500,
     halfPriceValue: 1250,
-    reservations: 2,
     maxReservations: 40,
     startDate: new Date('2024-08-15'),
     endDate: new Date('2024-08-20'),
@@ -131,7 +133,6 @@ export const mockTrips: Trip[] = [
     destination: 'Porto de Galinhas, PE',
     estimatedValue: 3200,
     halfPriceValue: 1600,
-    reservations: 2,
     maxReservations: 40,
     startDate: new Date('2024-09-10'),
     endDate: new Date('2024-09-17'),
@@ -149,7 +150,6 @@ export const mockTrips: Trip[] = [
     destination: 'Manaus, AM',
     estimatedValue: 4500,
     halfPriceValue: 2250,
-    reservations: 12,
     maxReservations: 20,
     startDate: new Date('2024-05-05'),
     endDate: new Date('2024-05-12'),
@@ -167,7 +167,6 @@ export const mockTrips: Trip[] = [
     destination: 'Ouro Preto & Tiradentes, MG',
     estimatedValue: 1800,
     halfPriceValue: 900,
-    reservations: 30,
     maxReservations: 35,
     startDate: new Date('2024-06-20'),
     endDate: new Date('2024-06-25'),
@@ -179,4 +178,22 @@ export const mockTrips: Trip[] = [
     schedulingConflicts: false,
     status: 'Cancelada',
   },
+];
+
+export const mockPartners: Partner[] = [
+    { id: 'partner-1', name: 'Viação Andorinha', category: 'Transporte', phone: '(11) 98765-4321', email: 'contato@andorinha.com', cnpj: '12.345.678/0001-99', pixKey: 'cnpj@andorinha.com'},
+    { id: 'partner-2', name: 'Hotel Vista Bela', category: 'Hospedagem', phone: '(21) 91234-5678', email: 'reservas@vistabela.com', cnpj: '98.765.432/0001-11', pixKey: 'reservas@vistabela.com'},
+    { id: 'partner-3', name: 'Restaurante Sabor da Terra', category: 'Alimentação', phone: '(31) 99999-8888', email: 'sabordaterra@email.com' },
+    { id: 'partner-4', name: 'Aventura Segura', category: 'Seguros', phone: '(41) 97654-3210', email: 'contato@aventurasegura.com', cnpj: '11.222.333/0001-44', pixKey: '11222333000144'},
+];
+
+export const manualEvents: ManualEvent[] = [
+    { id: 'me-1', title: 'Reunião com fornecedor de hotelaria', date: new Date(new Date().setDate(new Date().getDate() + 1))},
+    { id: 'me-2', title: 'Confirmar pagamentos da viagem X', date: new Date(new Date().setDate(new Date().getDate() + 3))},
+    { id: 'me-3', title: 'Enviar vouchers para clientes', date: new Date(new Date().setDate(new Date().getDate() + 7))},
+];
+
+export let manualTransactions: ManualTransaction[] = [
+    { id: 'mt-1', description: 'Adiantamento Fotógrafo', amount: 500, type: 'expense', date: new Date('2024-07-15')},
+    { id: 'mt-2', description: 'Venda de camiseta', amount: 50, type: 'income', date: new Date('2024-07-18')},
 ];

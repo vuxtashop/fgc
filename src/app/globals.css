@@ -4,77 +4,80 @@
 
 @layer base {
   :root {
-    --background: 47 22% 92%;
-    --foreground: 80 25% 10%;
-    --card: 47 22% 95%;
-    --card-foreground: 80 25% 10%;
-    --popover: 47 22% 95%;
-    --popover-foreground: 80 25% 10%;
-    --primary: 80 39% 45%;
+    --background: 240 10% 96%;
+    --foreground: 240 10% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 226 71% 45%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 80 15% 89%;
-    --secondary-foreground: 80 25% 10%;
-    --muted: 80 15% 89%;
-    --muted-foreground: 80 25% 40%;
-    --accent: 80 39% 60%;
-    --accent-foreground: 80 25% 10%;
-    --destructive: 0 72% 51%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+    --accent: 101 52% 60%;
+    --accent-foreground: 240 5.9% 10%;
+    --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 80 20% 80%;
-    --input: 80 20% 80%;
-    --ring: 80 39% 45%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 226 71% 45%;
     --radius: 0.5rem;
-    --chart-1: 80 39% 45%;
-    --chart-2: 80 39% 60%;
-    --chart-3: 47 22% 60%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --event-trip: 45 93% 47%; /* Amarelo */
-    --event-birthday: 262 83% 58%; /* Roxo */
-    --sidebar-background: 80 25% 10%;
-    --sidebar-foreground: 0 0% 95%;
-    --sidebar-primary: 80 39% 45%;
+    --chart-1: 226 71% 45%;
+    --chart-2: 101 52% 60%;
+    --chart-3: 47 89% 61%;
+    --chart-4: 262 83% 58%;
+    --chart-5: 340 82% 61%;
+    --event-trip: 45 93% 47%;
+    --event-birthday: 262 83% 58%;
+    --event-manual: 180 82% 45%;
+    --sidebar-background: 240 10% 3.9%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 226 71% 45%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 80 25% 20%;
+    --sidebar-accent: 240 3.7% 15.9%;
     --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 80 25% 20%;
-    --sidebar-ring: 80 39% 45%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 226 71% 45%;
   }
+
   .dark {
-    --background: 80 25% 10%;
-    --foreground: 0 0% 95%;
-    --card: 80 25% 10%;
-    --card-foreground: 0 0% 95%;
-    --popover: 80 25% 10%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 80 39% 45%;
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 10% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 226 71% 45%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 80 25% 20%;
+    --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 80 25% 20%;
-    --muted-foreground: 80 25% 65%;
-    --accent: 80 39% 30%;
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 101 52% 60%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 63% 31%;
+    --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 80 25% 20%;
-    --input: 80 25% 20%;
-    --ring: 80 39% 45%;
-    --chart-1: 80 39% 45%;
-    --chart-2: 80 39% 60%;
-    --chart-3: 47 22% 60%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --event-trip: 45 93% 47%; /* Amarelo */
-    --event-birthday: 262 83% 58%; /* Roxo */
-    --sidebar-background: 80 25% 10%;
-    --sidebar-foreground: 0 0% 95%;
-    --sidebar-primary: 80 39% 45%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 226 71% 45%;
+    --chart-1: 226 71% 45%;
+    --chart-2: 101 52% 60%;
+    --chart-3: 47 89% 61%;
+    --chart-4: 262 83% 58%;
+    --chart-5: 340 82% 61%;
+    --event-trip: 45 93% 47%;
+    --event-birthday: 262 83% 58%;
+    --event-manual: 180 82% 45%;
+    --sidebar-background: 240 10% 3.9%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 226 71% 45%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 80 25% 20%;
+    --sidebar-accent: 240 3.7% 15.9%;
     --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 80 25% 20%;
-    --sidebar-ring: 80 39% 45%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 226 71% 45%;
   }
 }
 

@@ -1,7 +1,10 @@
+
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, MapPin, Users, DollarSign, MoreVertical, CheckCircle, XCircle } from "lucide-react";
+import { ArrowRight, Users, MoreVertical, CheckCircle, XCircle, Calendar } from "lucide-react";
 import type { Trip, TripStatus } from "@/lib/types";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
 import {
   Card,
   CardContent,
@@ -26,7 +29,7 @@ interface TripCardProps {
 }
 
 export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
-  const reservationPercentage = (trip.reservations / trip.maxReservations) * 100;
+  const reservationPercentage = (trip.clients.length / trip.maxReservations) * 100;
 
   const getStatusVariant = (status: TripStatus) => {
     switch (status) {
@@ -43,7 +46,7 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
 
   return (
     <Card className="flex flex-col overflow-hidden shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-xl">
-      <CardHeader className="relative">
+      <CardHeader className="relative pb-4">
         <div className="absolute top-2 right-2 z-10">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -70,29 +73,17 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="relative h-40 w-full">
-            <Image
-                src={`https://placehold.co/600x400.png`}
-                alt={trip.title}
-                layout="fill"
-                objectFit="cover"
-                className="rounded-t-lg"
-                data-ai-hint="travel destination"
-            />
-        </div>
-        <CardTitle className="pt-4 font-headline text-xl">{trip.title}</CardTitle>
-        <CardDescription className="flex items-center justify-between pt-1 text-sm">
-            <div className="flex items-center">
-                <MapPin className="mr-2 size-4" />
-                {trip.destination}
-            </div>
-            <Badge variant={getStatusVariant(trip.status)}>{trip.status}</Badge>
+        <CardTitle className="pr-8 font-headline text-xl">{trip.title}</CardTitle>
+        <CardDescription className="flex items-center pt-1 text-sm text-muted-foreground">
+            {trip.destination}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow space-y-4">
-        <div className="flex items-center text-sm text-muted-foreground">
-          <DollarSign className="mr-2 size-4" />
-          <span>Valor estimado: R$ {trip.estimatedValue.toFixed(2)}</span>
+         <div className="flex items-center text-sm text-muted-foreground">
+            <Calendar className="mr-2 size-4" />
+            <span>
+                {format(trip.startDate, "dd/MM/yy", { locale: ptBR })} - {format(trip.endDate, "dd/MM/yy", { locale: ptBR })}
+            </span>
         </div>
         <div className="space-y-2">
             <div className="flex justify-between text-sm text-muted-foreground">
@@ -100,9 +91,13 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
                     <Users className="mr-2 size-4" />
                     <span>Reservas</span>
                 </div>
-                <span>{trip.reservations} / {trip.maxReservations}</span>
+                <span>{trip.clients.length} / {trip.maxReservations}</span>
             </div>
           <Progress value={reservationPercentage} aria-label={`${reservationPercentage}% de reservas preenchidas`} />
+        </div>
+         <div className="flex items-center justify-between pt-1 text-sm">
+            <span className="text-muted-foreground">Status</span>
+            <Badge variant={getStatusVariant(trip.status)}>{trip.status}</Badge>
         </div>
       </CardContent>
       <CardFooter>
@@ -116,3 +111,4 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
     </Card>
   );
 }
+

@@ -39,7 +39,7 @@ export default function TripDetailsPage({ params }: { params: { id: string } }) 
 
   const handleClientListUpdate = (updatedClients: Client[]) => {
     if (trip) {
-      const updatedTrip = { ...trip, clients: updatedClients, reservations: updatedClients.length };
+      const updatedTrip = { ...trip, clients: updatedClients };
       setTrip(updatedTrip);
       // Aqui você também atualizaria os dados no seu "banco de dados" (mockTrips) se necessário
       const tripIndex = mockTrips.findIndex(t => t.id === trip.id);
