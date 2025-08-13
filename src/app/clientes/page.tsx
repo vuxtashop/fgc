@@ -29,12 +29,13 @@ export default function ClientesPage() {
     const [searchTerm, setSearchTerm] = useState('');
 
     const filteredClients = useMemo(() => {
-        if (!searchTerm) {
+        const lowercasedFilter = searchTerm.toLowerCase();
+        if (!lowercasedFilter) {
             return mockClients;
         }
         return mockClients.filter(client => 
-            client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            client.cpf.replace(/[^\d]/g, '').includes(searchTerm.replace(/[^\d]/g, ''))
+            client.name.toLowerCase().includes(lowercasedFilter) ||
+            client.cpf.replace(/[^\d]/g, '').includes(lowercasedFilter.replace(/[^\d]/g, ''))
         );
     }, [searchTerm]);
 
