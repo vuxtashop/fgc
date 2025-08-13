@@ -1,3 +1,4 @@
+
 "use client"
 
 import { notFound } from "next/navigation";
@@ -15,18 +16,18 @@ import { TripDetails } from "./components/trip-details";
 import { useState, useEffect } from "react";
 import type { Trip, Client } from "@/lib/types";
 
-export default function TripDetailsPage({ params }: { params: { id: string } }) {
+export default function TripDetailsPage({ params: { id } }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | undefined>(undefined);
 
   useEffect(() => {
-    const foundTrip = mockTrips.find((t) => t.id === params.id);
+    const foundTrip = mockTrips.find((t) => t.id === id);
     setTrip(foundTrip);
-  }, [params.id]);
+  }, [id]);
 
 
   if (!trip) {
     // Pode mostrar um loader aqui enquanto `trip` é indefinido
-    const tripData = mockTrips.find((t) => t.id === params.id);
+    const tripData = mockTrips.find((t) => t.id === id);
      if (!tripData) {
         notFound();
      }
