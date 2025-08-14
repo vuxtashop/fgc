@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { Edit, PlusCircle, Search, FileDown } from "lucide-react";
 import * as XLSX from 'xlsx';
@@ -26,11 +26,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { mockClients } from "@/lib/data";
 import { Label } from "@/components/ui/label";
+import { useSearchParams } from "next/navigation";
 
 export default function ClientesPage() {
     const [clients, setClients] = useState(mockClients);
     const [nameSearchTerm, setNameSearchTerm] = useState('');
     const [cpfSearchTerm, setCpfSearchTerm] = useState('');
+    const searchParams = useSearchParams();
+
+    useEffect(() => {
+        // This effect will run when the page is reloaded or navigated to,
+        // ensuring the client list is up-to-date from the mock data source.
+        setClients([...mockClients]);
+    }, [searchParams]);
 
     const filteredClients = useMemo(() => {
         const lowercasedName = nameSearchTerm.toLowerCase();

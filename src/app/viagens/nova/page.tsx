@@ -27,7 +27,7 @@ export default function NovaViagemPage() {
       status: 'Em andamento',
     };
     mockTrips.push(newTrip);
-    router.push('/viagens');
+    router.push(`/viagens/${newTrip.id}`);
   };
 
   return (
