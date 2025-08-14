@@ -5,63 +5,64 @@ import { useMemo, useState, useEffect, useCallback } from 'react';
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
-import { addDays, format, parseISO } from 'date-fns';
-import { Button } from '@/components/ui/button';
-import { Loader2, PlusCircle } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { EventForm } from './components/event-form';
-import type { ManualEvent, Trip, Client } from '@/lib/types';
+import { addDays, format, parse, parseISO } from 'date-fns';
+import { Loader2 } from 'lucide-react';
+import type { Trip, Client } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
-import { getTrips, getClients, getManualEvents, addManualEvent } from '@/lib/firebase/firestore';
+import { getTrips, getClients } from '@/lib/firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { ptBR } from 'date-fns/locale';
 
 interface Event {
     date: Date;
     title: string;
-    type: 'trip' | 'birthday' | 'manual';
+    type: 'trip' | 'birthday';
 }
 
 export default function AgendaPage() {
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [events, setEvents] = useState<Event[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isFormOpen, setIsFormOpen] = useState(false);
     const { toast } = useToast();
 
     const fetchEvents = useCallback(async () => {
         setIsLoading(true);
         try {
-            const [tripsData, clientsData, manualEventsData] = await Promise.all([
+            const [tripsData, clientsData] = await Promise.all([
                 getTrips(),
                 getClients(),
-                getManualEvents()
             ]);
 
             const tripEvents: Event[] = [];
             tripsData.forEach((trip: Trip) => {
                 let currentDate = parseISO(trip.startDate);
                 const endDate = parseISO(trip.endDate);
-                while(currentDate <= endDate) {
+                 // Adiciona um dia para incluir a data final no loop
+                const inclusiveEndDate = addDays(endDate, 1);
+                
+                while(currentDate < inclusiveEndDate) {
                     tripEvents.push({ date: new Date(currentDate), title: trip.title, type: 'trip' });
                     currentDate = addDays(currentDate, 1);
                 }
             });
             
-            const birthdayEvents: Event[] = clientsData.map((client: Client) => ({
-                date: parseISO(client.birthDate),
-                title: `Aniversário de ${client.name}`,
-                type: 'birthday'
-            }));
+            const birthdayEvents: Event[] = clientsData.map((client: Client) => {
+                const birthDate = parse(client.birthDate, 'dd/MM/yyyy', new Date());
+                const currentYear = new Date().getFullYear();
+                let nextBirthday = new Date(currentYear, birthDate.getMonth(), birthDate.getDate());
+                if (nextBirthday < new Date()) {
+                    nextBirthday.setFullYear(currentYear + 1);
+                }
+                return {
+                    date: nextBirthday,
+                    title: `Aniversário de ${client.name}`,
+                    type: 'birthday'
+                };
+            });
 
-            const manualEvs: Event[] = manualEventsData.map((e: ManualEvent) => ({
-                ...e,
-                date: parseISO(e.date),
-                type: 'manual' as 'manual'
-            }));
-
-            setEvents([...tripEvents, ...birthdayEvents, ...manualEvs]);
+            setEvents([...tripEvents, ...birthdayEvents]);
         } catch (error) {
+            console.error(error);
             toast({ title: "Erro", description: "Não foi possível carregar os eventos.", variant: "destructive" });
         } finally {
             setIsLoading(false);
@@ -74,38 +75,38 @@ export default function AgendaPage() {
 
     const selectedDayEvents = useMemo(() => {
         if (!date) return [];
+        const selectedDateStr = format(date, 'yyyy-MM-dd');
+
         return events
-            .filter(event => format(event.date, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'))
+            .filter(event => {
+                // For birthdays, we need to check if the event date falls on the selected date, regardless of year.
+                if (event.type === 'birthday') {
+                    return format(event.date, 'MM-dd') === format(date, 'MM-dd');
+                }
+                // For trips, we match the exact date.
+                return format(event.date, 'yyyy-MM-dd') === selectedDateStr;
+            })
             .sort((a,b) => a.title.localeCompare(b.title));
     }, [date, events]);
+    
+    // Custom Day component to show dots for events
+    const DayWithDot: React.FC<{ date: Date }> = ({ date }) => {
+        const dayEvents = events.filter(event => format(event.date, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
+        const eventTypes = Array.from(new Set(dayEvents.map(e => e.type)));
 
-    const handleSaveEvent = async (event: Omit<ManualEvent, 'id'>) => {
-        try {
-            await addManualEvent(event);
-            await fetchEvents();
-            toast({ title: "Sucesso", description: "Evento adicionado com sucesso!"});
-            setIsFormOpen(false);
-        } catch (error) {
-            toast({ title: "Erro", description: "Não foi possível salvar o evento.", variant: "destructive" });
-        }
-    };
-
-    const DayContent = ({ date }: { date: Date }) => {
-        const todayEvents = events.filter(
-            event => format(event.date, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd')
-        );
+        // Use DayPicker's internal Day component to keep all its functionality
+        const Day = require('react-day-picker').Day;
 
         return (
-            <div className="relative h-full w-full">
-                <span>{date.getDate()}</span>
-                {todayEvents.length > 0 && (
-                    <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1">
-                        {Array.from(new Set(todayEvents.map(e => e.type))).slice(0, 3).map(type => (
-                             <div 
+            <div className="relative">
+                <Day date={date} />
+                {eventTypes.length > 0 && (
+                    <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1 pointer-events-none">
+                        {eventTypes.map(type => (
+                            <div 
                                 key={type} 
                                 className={`h-1.5 w-1.5 rounded-full ${
-                                    type === 'trip' ? 'bg-event-trip' : 
-                                    type === 'birthday' ? 'bg-event-birthday' : 'bg-event-manual'
+                                    type === 'trip' ? 'bg-event-trip' : 'bg-event-birthday'
                                 }`}
                             />
                         ))}
@@ -115,17 +116,13 @@ export default function AgendaPage() {
         );
     };
 
+
     return (
         <>
             <PageHeader 
                 title="Agenda"
-                description="Gerencie seus compromissos, visualize viagens e aniversários."
-            >
-                <Button onClick={() => setIsFormOpen(true)}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Criar Evento
-                </Button>
-            </PageHeader>
+                description="Visualize as datas das suas viagens e os aniversários dos clientes."
+            />
             <Card className="p-0">
                 <div className="flex flex-col md:flex-row">
                     <div className="p-4 border-b md:border-r md:border-b-0">
@@ -139,35 +136,7 @@ export default function AgendaPage() {
                                 className="rounded-md"
                                 locale={ptBR}
                                 components={{
-                                    Day: ({ date, ...props }) => {
-                                        // Find events for this day
-                                        const dayEvents = events.filter(event => format(event.date, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
-                                        
-                                        // Get unique event types for the dots
-                                        const eventTypes = Array.from(new Set(dayEvents.map(e => e.type))).slice(0, 3);
-
-                                        // Use DayPicker's internal Day component to keep all its functionality (like click handlers)
-                                        const Day = require('react-day-picker').Day;
-                                        
-                                        return (
-                                            <div className="relative">
-                                                <Day date={date} {...props} />
-                                                {eventTypes.length > 0 && (
-                                                    <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1 pointer-events-none">
-                                                        {eventTypes.map(type => (
-                                                            <div 
-                                                                key={type} 
-                                                                className={`h-1.5 w-1.5 rounded-full ${
-                                                                    type === 'trip' ? 'bg-event-trip' : 
-                                                                    type === 'birthday' ? 'bg-event-birthday' : 'bg-event-manual'
-                                                                }`}
-                                                            />
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    },
+                                    Day: ({ date }) => <DayWithDot date={date} />,
                                 }}
                             />
                         )}
@@ -181,13 +150,12 @@ export default function AgendaPage() {
                                 {selectedDayEvents.map((event, index) => (
                                 <li key={index} className="flex items-start gap-3">
                                     <div className={`mt-1.5 h-3 w-3 rounded-full shrink-0 ${
-                                        event.type === 'trip' ? 'bg-event-trip' : 
-                                        event.type === 'birthday' ? 'bg-event-birthday' : 'bg-event-manual'
+                                        event.type === 'trip' ? 'bg-event-trip' : 'bg-event-birthday'
                                     }`} />
                                     <div>
                                         <p className="font-medium leading-tight">{event.title}</p>
                                         <p className="text-sm capitalize text-muted-foreground">
-                                            {event.type === 'manual' ? 'Compromisso' : event.type === 'trip' ? 'Viagem' : 'Aniversário'}
+                                            {event.type === 'trip' ? 'Viagem' : 'Aniversário'}
                                         </p>
                                     </div>
                                 </li>
@@ -203,19 +171,9 @@ export default function AgendaPage() {
                     <div className="flex items-center gap-6 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-trip" /> Viagens</div>
                         <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-birthday" /> Aniversários</div>
-                        <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-manual" /> Compromissos</div>
                     </div>
                 </CardContent>
             </Card>
-
-             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Criar Novo Evento</DialogTitle>
-                </DialogHeader>
-                <EventForm onSave={handleSaveEvent} onCancel={() => setIsFormOpen(false)} />
-                </DialogContent>
-            </Dialog>
         </>
     )
 }
