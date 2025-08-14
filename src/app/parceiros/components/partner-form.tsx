@@ -29,7 +29,7 @@ const formSchema = z.object({
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
   category: z.enum(['Transporte', 'Hospedagem', 'Alimentação', 'Passeio', 'Guias', 'Seguros', 'Outro']),
   phone: z.string().min(10, { message: "Telefone inválido." }),
-  email: z.string().email({ message: "E-mail inválido." }),
+  email: z.string().email({ message: "E-mail inválido." }).optional().or(z.literal('')),
   cnpj: z.string().optional(),
   pixKey: z.string().optional(),
 });
@@ -38,7 +38,7 @@ type PartnerFormData = Omit<Partner, 'id'> & { id?: string };
 
 interface PartnerFormProps {
   partner: Partner | null;
-  onSave: (partnerData: PartnerFormData) => void;
+  onSave: (partnerData: Omit<Partner, 'id'>) => void;
   onCancel: () => void;
 }
 
@@ -57,7 +57,12 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
   
   useEffect(() => {
     if (partner) {
-      form.reset(partner);
+      form.reset({
+        ...partner,
+        email: partner.email || "",
+        cnpj: partner.cnpj || "",
+        pixKey: partner.pixKey || "",
+      });
     } else {
         form.reset({
             name: "",
@@ -72,10 +77,13 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
 
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    onSave({
+    const dataToSave = {
         id: partner?.id,
         ...values
-    });
+    };
+    // The onSave function in the parent doesn't need the id for creation.
+    const { id, ...rest } = dataToSave;
+    onSave(rest);
   }
 
   return (
@@ -139,7 +147,7 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
                 name="email"
                 render={({ field }) => (
                 <FormItem className="md:col-span-2">
-                    <FormLabel>E-mail de Contato</FormLabel>
+                    <FormLabel>E-mail de Contato (Opcional)</FormLabel>
                     <FormControl>
                     <Input placeholder="contato@parceiro.com" {...field} />
                     </FormControl>

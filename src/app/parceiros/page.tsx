@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -57,43 +57,39 @@ export default function ParceirosPage() {
   const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
   const { toast } = useToast();
 
-  useEffect(() => {
-    async function fetchPartners() {
-      setIsLoading(true);
-      try {
-        const partnersData = await getPartners();
-        setPartners(partnersData);
-      } catch (error) {
-        toast({
-          title: "Erro ao buscar parceiros",
-          description: "Não foi possível carregar a lista de parceiros.",
-          variant: "destructive"
-        })
-      } finally {
-        setIsLoading(false);
-      }
+  const fetchPartners = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const partnersData = await getPartners();
+      setPartners(partnersData);
+    } catch (error) {
+      toast({
+        title: "Erro ao buscar parceiros",
+        description: "Não foi possível carregar a lista de parceiros.",
+        variant: "destructive"
+      })
+    } finally {
+      setIsLoading(false);
     }
-    fetchPartners();
   }, [toast]);
+
+  useEffect(() => {
+    fetchPartners();
+  }, [fetchPartners]);
   
 
-  const handleSave = async (partnerData: Omit<Partner, 'id'> & { id?: string }) => {
+  const handleSave = async (partnerData: Omit<Partner, 'id'>) => {
     try {
-      if (selectedPartner && partnerData.id) {
+      if (selectedPartner) {
         // Edit
-        await updatePartner(partnerData.id, partnerData);
-        setPartners(
-          partners.map((p) => (p.id === partnerData.id ? {...p, ...partnerData} : p))
-        );
+        await updatePartner(selectedPartner.id, partnerData);
         toast({ title: "Sucesso", description: "Parceiro atualizado." });
       } else {
         // Create
         await addPartner(partnerData);
-        // We re-fetch to get the new ID from firestore
-        const partnersData = await getPartners();
-        setPartners(partnersData);
         toast({ title: "Sucesso", description: "Parceiro adicionado." });
       }
+      fetchPartners(); // Re-fetch partners to update the list
     } catch(error) {
        toast({ title: "Erro", description: "Não foi possível salvar o parceiro.", variant: "destructive" });
     }
