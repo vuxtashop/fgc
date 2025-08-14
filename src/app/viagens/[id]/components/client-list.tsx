@@ -36,6 +36,10 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import * as XLSX from 'xlsx';
 import Link from "next/link"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 interface ClientListProps {
   trip: Trip;
@@ -69,12 +73,44 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     return parseFloat(paymentValue) > remainingBalance;
   }, [paymentValue, selectedClient, remainingBalance]);
 
-  const handleGenerateReceipt = (clientName: string) => {
+  const handleGenerateReceipt = (client: TripClient) => {
+    const doc = new jsPDF();
+    const amountPaid = client.amountPaid || 0;
+
+    doc.setFontSize(22);
+    doc.text("Recibo de Pagamento", 105, 20, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.text(`Viagem: ${trip.title}`, 20, 40);
+    doc.text(`Destino: ${trip.destination}`, 20, 50);
+    doc.text(`Data: ${format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`, 20, 60);
+
+    doc.line(20, 70, 190, 70); // separator
+
+    doc.setFontSize(14);
+    doc.text("Recebemos de:", 20, 80);
+    doc.setFontSize(12);
+    doc.text(client.name, 22, 87);
+    doc.text(`CPF: ${client.cpf}`, 22, 94);
+
+    doc.setFontSize(14);
+    doc.text("O valor de:", 20, 110);
+    doc.setFontSize(12);
+    doc.text(`R$ ${amountPaid.toFixed(2)}`, 22, 117);
+    
+    doc.setFontSize(10);
+    doc.text(
+      "Este recibo é referente ao pagamento (parcial ou total) da viagem mencionada acima.",
+      20,
+      140
+    );
+    
+    doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
+
     toast({
       title: "Recibo Gerado",
-      description: `O recibo para ${clientName} foi gerado com sucesso (simulação).`,
+      description: `O recibo para ${client.name} foi gerado e o download foi iniciado.`,
     })
-    console.log(`Gerar recibo em PDF para ${clientName}`)
   }
 
   const handleOpenPaymentDialog = (client: TripClient) => {
@@ -366,7 +402,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => handleGenerateReceipt(client.name)}
+                                            onClick={() => handleGenerateReceipt(client)}
                                             disabled={!amountPaid || amountPaid <= 0}
                                         >
                                             <FileText className="mr-2 h-4 w-4" />
