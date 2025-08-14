@@ -200,10 +200,15 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   
   const availableClientsToAdd = useMemo(() => {
     const lowercasedTerm = searchClientTerm.toLowerCase();
-    if (!lowercasedTerm) return [];
-    return mockClients.filter(
-        mc => !trip.clients.some(c => c.id === mc.id) &&
-        (mc.name.toLowerCase().includes(lowercasedTerm) || mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, '')))
+    const allAvailable = mockClients.filter(mc => !trip.clients.some(c => c.id === mc.id));
+
+    if (!lowercasedTerm) {
+      return allAvailable;
+    }
+
+    return allAvailable.filter(
+        mc => mc.name.toLowerCase().includes(lowercasedTerm) || 
+              mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, ''))
     );
   }, [searchClientTerm, trip.clients]);
 
