@@ -28,7 +28,7 @@ import { ptBR } from "date-fns/locale";
 import type { ManualTransaction } from "@/lib/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TransactionForm } from "./components/transaction-form";
+import { TransactionForm } from "@/app/financeiro/components/transaction-form";
 
 
 interface Transaction {
@@ -263,3 +263,5 @@ export default function FinanceiroPage() {
         </>
     )
 }
+
+    
