@@ -87,11 +87,3 @@ export interface ManualEvent {
     title: string;
     date: string; // Changed from Date to string
 }
-
-export interface ManualTransaction {
-    id: string;
-    description: string;
-    amount: number;
-    type: 'income' | 'expense';
-    date: string; // Changed from Date to string
-}

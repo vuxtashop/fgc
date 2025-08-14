@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  Banknote,
   BarChart,
   Calendar,
   Handshake,
@@ -32,7 +31,6 @@ const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/viagens", label: "Viagens", icon: Plane },
-  { href: "/financeiro", label: "Financeiro", icon: Banknote },
   { href: "/agenda", label: "Agenda", icon: Calendar },
   { href: "/parceiros", label: "Parceiros", icon: Handshake },
   { href: "/relatorios", label: "Relatórios", icon: BarChart },

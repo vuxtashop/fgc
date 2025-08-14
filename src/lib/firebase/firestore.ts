@@ -3,7 +3,7 @@
 
 import { db } from './config';
 import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, runTransaction } from 'firebase/firestore';
-import type { Partner, PartnerCategory, Client, Trip, ManualEvent, ManualTransaction } from '@/lib/types';
+import type { Partner, PartnerCategory, Client, Trip, ManualEvent } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
 // --- PARTNER FUNCTIONS ---
@@ -214,35 +214,5 @@ export async function addManualEvent(eventData: Omit<ManualEvent, 'id'>): Promis
     } catch (error) {
         console.error("Error adding manual event: ", error);
         throw new Error("Failed to add manual event.");
-    }
-}
-
-// --- MANUAL TRANSACTION FUNCTIONS ---
-
-const docToManualTransaction = (doc: QueryDocumentSnapshot<DocumentData>): ManualTransaction => {
-    const data = doc.data();
-    return {
-        id: doc.id,
-        description: data.description || '',
-        amount: data.amount || 0,
-        type: data.type || 'expense',
-        date: data.date || '',
-    };
-}
-
-export async function getManualTransactions(): Promise<ManualTransaction[]> {
-    const transactionsCol = collection(db, 'manualTransactions');
-    const transactionSnapshot = await getDocs(transactionsCol);
-    return transactionSnapshot.docs.map(docToManualTransaction);
-}
-
-export async function addManualTransaction(transactionData: Omit<ManualTransaction, 'id'>): Promise<string> {
-    try {
-        const docRef = await addDoc(collection(db, 'manualTransactions'), transactionData);
-        revalidatePath('/financeiro');
-        return docRef.id;
-    } catch (error) {
-        console.error("Error adding manual transaction: ", error);
-        throw new Error("Failed to add manual transaction.");
     }
 }
