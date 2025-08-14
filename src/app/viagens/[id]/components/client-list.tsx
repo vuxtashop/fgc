@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, AlertCircle } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, AlertCircle, ShieldCheck } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -30,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useState, useMemo } from "react"
+import { useState, useMemo, useCallback } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import * as XLSX from 'xlsx';
@@ -53,6 +53,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [isAddClientDialogOpen, setIsAddClientDialogOpen] = useState(false);
   const [searchClientTerm, setSearchClientTerm] = useState('');
   const [isHalfPrice, setIsHalfPrice] = useState(false);
+  const [hasInsurance, setHasInsurance] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [paymentValue, setPaymentValue] = useState<string>('');
   
@@ -149,6 +150,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const clientWithDetails: TripClient = { 
         ...clientToAdd, 
         isHalfPrice, 
+        hasInsurance,
         paymentStatus: 'Pendente', 
         amountPaid: 0 
     };
@@ -172,6 +174,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         variant: 'destructive'
     })
   }
+  
+  const handleToggleInsurance = useCallback((clientId: string) => {
+      const updatedClients = trip.clients.map(c => 
+        c.id === clientId ? { ...c, hasInsurance: !c.hasInsurance } : c
+      );
+      onClientListUpdate(updatedClients);
+  }, [trip.clients, onClientListUpdate]);
+
 
   const getStatusVariant = (status: PaymentStatus | undefined) => {
     switch (status) {
@@ -220,7 +230,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             'Valor Total': totalValue,
             'Valor Pago': amountPaid,
             'Saldo Devedor': remainingBalance,
-            'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não'
+            'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não',
+            'Seguro Viagem?': c.hasInsurance ? 'Sim' : 'Não',
         }
     }));
     const workbook = XLSX.utils.book_new();
@@ -291,7 +302,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                            <div className="flex items-center pr-4">
                                 <AccordionTrigger className="flex-1 px-4 py-2 hover:bg-muted/50">
                                     <div className="flex flex-1 items-center justify-between">
-                                        <span className="font-medium">{client.name}</span>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-medium">{client.name}</span>
+                                            {client.hasInsurance && <Badge variant="outline" className="border-green-600 text-green-600"><ShieldCheck className="h-3 w-3 mr-1"/>Com Seguro</Badge>}
+                                        </div>
                                         <Badge variant={getStatusVariant(client.paymentStatus)}>
                                             {client.paymentStatus || 'N/A'}
                                         </Badge>
@@ -325,6 +339,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         </div>
                                     </div>
                                     <div className="flex flex-col md:flex-row gap-2 md:items-center">
+                                         <Button
+                                            variant={client.hasInsurance ? "secondary" : "outline"}
+                                            size="sm"
+                                            onClick={() => handleToggleInsurance(client.id)}
+                                        >
+                                            <ShieldCheck className="mr-2 h-4 w-4" />
+                                            {client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}
+                                        </Button>
                                         <Button
                                             variant="ghost"
                                             size="sm"
@@ -443,14 +465,25 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     Busque por nome ou CPF e adicione clientes a esta viagem.
                 </DialogDescription>
             </DialogHeader>
-             <div className="flex items-center space-x-2 my-4">
-                <Checkbox id="isHalfPrice" checked={isHalfPrice} onCheckedChange={(checked) => setIsHalfPrice(Boolean(checked))} />
-                <label
-                    htmlFor="isHalfPrice"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                >
-                    Este cliente pagará meia-entrada?
-                </label>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 my-4">
+                 <div className="flex items-center space-x-2">
+                    <Checkbox id="isHalfPrice" checked={isHalfPrice} onCheckedChange={(checked) => setIsHalfPrice(Boolean(checked))} />
+                    <label
+                        htmlFor="isHalfPrice"
+                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                        Paga meia-entrada?
+                    </label>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Checkbox id="hasInsurance" checked={hasInsurance} onCheckedChange={(checked) => setHasInsurance(Boolean(checked))} />
+                    <label
+                        htmlFor="hasInsurance"
+                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                        Contratou seguro?
+                    </label>
+                </div>
             </div>
             <div className="relative my-4">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

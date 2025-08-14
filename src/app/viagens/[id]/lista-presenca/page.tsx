@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import type { Trip } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Printer } from "lucide-react";
+import { Loader2, Printer, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
@@ -80,6 +80,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                     <TableRow>
                         <TableHead className="w-[50px]">Nº</TableHead>
                         <TableHead>Nome do Cliente</TableHead>
+                        <TableHead className="w-[150px] text-center">Seguro Viagem</TableHead>
                         <TableHead className="w-[150px] text-center">Presente</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -92,13 +93,23 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                                     <TableCell className="font-medium">{index + 1}</TableCell>
                                     <TableCell>{client.name}</TableCell>
                                     <TableCell className="text-center">
+                                        {client.hasInsurance ? (
+                                            <div className="flex items-center justify-center gap-1 text-green-600">
+                                                <ShieldCheck className="h-4 w-4" />
+                                                <span>Sim</span>
+                                            </div>
+                                        ) : (
+                                            <span>Não</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-center">
                                         <div className="mx-auto h-6 w-24 border-b border-gray-400"></div>
                                     </TableCell>
                                 </TableRow>
                         ))
                     ) : (
                          <TableRow>
-                            <TableCell colSpan={3} className="h-24 text-center">
+                            <TableCell colSpan={4} className="h-24 text-center">
                                 Nenhum cliente nesta viagem.
                             </TableCell>
                         </TableRow>
