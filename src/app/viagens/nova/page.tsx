@@ -10,7 +10,6 @@ import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { Trip } from "@/lib/types";
 import { addTrip } from "@/lib/firebase/firestore";
-import { format } from "date-fns";
 
 export default function NovaViagemPage() {
   const router = useRouter();

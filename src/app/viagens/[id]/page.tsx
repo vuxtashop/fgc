@@ -9,13 +9,15 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { ClientList } from "./components/client-list";
-import { TripAdvisor } from "./components/trip-advisor";
-import { TripDetails } from "./components/trip-details";
 import { useState, useEffect } from "react";
 import type { Trip, Client, TripClient } from "@/lib/types";
 import { getTripById, updateTrip, getClients } from "@/lib/firebase/firestore";
 import { Loader2 } from "lucide-react";
+import dynamic from "next/dynamic";
+
+const TripDetails = dynamic(() => import('./components/trip-details').then(mod => mod.TripDetails));
+const ClientList = dynamic(() => import('./components/client-list').then(mod => mod.ClientList));
+const TripAdvisor = dynamic(() => import('./components/trip-advisor').then(mod => mod.TripAdvisor));
 
 export default function TripDetailsPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | null>(null);

@@ -10,8 +10,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['"PT Sans"', 'sans-serif'],
-        headline: ['"PT Sans"', 'sans-serif'],
+        body: ['var(--font-pt-sans)', 'sans-serif'],
+        headline: ['var(--font-pt-sans)', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
@@ -50,6 +50,7 @@ export default {
         ring: 'hsl(var(--ring))',
         'event-trip': 'hsl(var(--event-trip))',
         'event-birthday': 'hsl(var(--event-birthday))',
+        'event-manual': 'hsl(var(--event-manual))',
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',

@@ -15,7 +15,7 @@ export default function NovoClientePage() {
     try {
       const newClientId = await addClient(newClientData);
       // Optional: Redirect to the edit page of the new client or back to the list
-      router.push('/clientes');
+      router.push(`/clientes/${newClientId}/editar`);
     } catch (error) {
       console.error("Failed to save client:", error);
       // Handle error, maybe show a toast message

@@ -6,13 +6,9 @@ import type { Client } from "@/lib/types";
 import { EditClientForm } from "./components/edit-client-form";
 import { notFound } from "next/navigation";
 
-// Re-exporting to make it a dynamic page
-export async function generateStaticParams() {
-  const clients = await getClients();
-  return clients.map((client) => ({
-    id: client.id,
-  }));
-}
+// This page is now a server component by default
+// export const dynamic = "force-dynamic"; // Use if data needs to be fresh on every request
+export const revalidate = 60; // Revalidate data every 60 seconds
 
 async function getClientData(id: string): Promise<{ client: Client | null; otherClients: Client[] }> {
     try {
@@ -25,7 +21,6 @@ async function getClientData(id: string): Promise<{ client: Client | null; other
         return { client: null, otherClients: [] };
     }
 }
-
 
 export default async function EditarClientePage({ params }: { params: { id: string } }) {
   const { client, otherClients } = await getClientData(params.id);
