@@ -58,10 +58,12 @@ export default function FinanceiroPage() {
                 getTrips(),
                 getManualTransactions()
             ]);
-            setTrips(tripsData);
-            setManualTransactions(transactionsData);
+            setTrips(tripsData || []);
+            setManualTransactions(transactionsData || []);
         } catch (error) {
             toast({ title: "Erro", description: "Falha ao carregar dados financeiros.", variant: "destructive" });
+            setTrips([]);
+            setManualTransactions([]);
         } finally {
             setIsLoading(false);
         }
@@ -72,11 +74,13 @@ export default function FinanceiroPage() {
     }, [fetchData]);
 
     const allTransactions = useMemo((): Transaction[] => {
+        if (isLoading) return [];
+        
         const tripTransactions: Transaction[] = [];
 
-        trips.forEach(trip => {
+        (trips || []).forEach(trip => {
             // Expenses
-            trip.partners.forEach(partner => {
+            (trip.partners || []).forEach(partner => {
                 tripTransactions.push({
                     type: 'expense',
                     description: `Custo Parceiro: ${partner.name} (${partner.type})`,
@@ -85,7 +89,7 @@ export default function FinanceiroPage() {
                     tripTitle: trip.title,
                 });
             });
-            trip.otherCosts.forEach(cost => {
+            (trip.otherCosts || []).forEach(cost => {
                 tripTransactions.push({
                     type: 'expense',
                     description: `Custo Adicional: ${cost.description}`,
@@ -96,7 +100,7 @@ export default function FinanceiroPage() {
             });
 
             // Incomes
-            trip.clients.forEach(client => {
+            (trip.clients || []).forEach(client => {
                 if (client.amountPaid && client.amountPaid > 0) {
                     tripTransactions.push({
                         type: 'income',
@@ -109,14 +113,14 @@ export default function FinanceiroPage() {
             });
         });
         
-        const manualTransformed: Transaction[] = manualTransactions.map(t => ({
+        const manualTransformed: Transaction[] = (manualTransactions || []).map(t => ({
             ...t,
             date: parseISO(t.date),
             tripTitle: 'N/A'
         }))
 
         return [...tripTransactions, ...manualTransformed].sort((a, b) => b.date.getTime() - a.date.getTime());
-    }, [trips, manualTransactions]);
+    }, [trips, manualTransactions, isLoading]);
 
     const filteredTransactions = useMemo(() => {
         return allTransactions.filter(t => {
@@ -297,4 +301,5 @@ export default function FinanceiroPage() {
             </Dialog>
         </>
     )
- 
+
+    
