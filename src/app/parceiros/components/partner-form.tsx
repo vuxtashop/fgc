@@ -4,6 +4,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Partner, PartnerCategory } from "@/lib/types";
-import { useEffect } from "react";
+import type { Partner } from "@/lib/types";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
@@ -34,9 +34,11 @@ const formSchema = z.object({
   pixKey: z.string().optional(),
 });
 
+type PartnerFormData = Omit<Partner, 'id'> & { id?: string };
+
 interface PartnerFormProps {
   partner: Partner | null;
-  onSave: (partnerData: Partner) => void;
+  onSave: (partnerData: PartnerFormData) => void;
   onCancel: () => void;
 }
 
@@ -71,7 +73,7 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     onSave({
-        id: partner?.id || '', // ID will be generated in parent if new
+        id: partner?.id,
         ...values
     });
   }

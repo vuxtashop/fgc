@@ -180,13 +180,6 @@ export const mockTrips: Trip[] = [
   },
 ];
 
-export const mockPartners: Partner[] = [
-    { id: 'partner-1', name: 'Viação Andorinha', category: 'Transporte', phone: '(11) 98765-4321', email: 'contato@andorinha.com', cnpj: '12.345.678/0001-99', pixKey: 'cnpj@andorinha.com'},
-    { id: 'partner-2', name: 'Hotel Vista Bela', category: 'Hospedagem', phone: '(21) 91234-5678', email: 'reservas@vistabela.com', cnpj: '98.765.432/0001-11', pixKey: 'reservas@vistabela.com'},
-    { id: 'partner-3', name: 'Restaurante Sabor da Terra', category: 'Alimentação', phone: '(31) 99999-8888', email: 'sabordaterra@email.com' },
-    { id: 'partner-4', name: 'Aventura Segura', category: 'Seguros', phone: '(41) 97654-3210', email: 'contato@aventurasegura.com', cnpj: '11.222.333/0001-44', pixKey: '11222333000144'},
-];
-
 export const manualEvents: ManualEvent[] = [
     { id: 'me-1', title: 'Reunião com fornecedor de hotelaria', date: new Date(new Date().setDate(new Date().getDate() + 1))},
     { id: 'me-2', title: 'Confirmar pagamentos da viagem X', date: new Date(new Date().setDate(new Date().getDate() + 3))},
