@@ -63,9 +63,10 @@ export default function ParceirosPage() {
       const partnersData = await getPartners();
       setPartners(partnersData);
     } catch (error) {
+      console.error("Error fetching partners: ", error)
       toast({
         title: "Erro ao buscar parceiros",
-        description: "Não foi possível carregar a lista de parceiros.",
+        description: "Não foi possível carregar a lista de parceiros. Verifique as regras do Firestore.",
         variant: "destructive"
       })
     } finally {
@@ -81,15 +82,13 @@ export default function ParceirosPage() {
   const handleSave = async (partnerData: Omit<Partner, 'id'>) => {
     try {
       if (selectedPartner) {
-        // Edit
         await updatePartner(selectedPartner.id, partnerData);
         toast({ title: "Sucesso", description: "Parceiro atualizado." });
       } else {
-        // Create
         await addPartner(partnerData);
         toast({ title: "Sucesso", description: "Parceiro adicionado." });
       }
-      fetchPartners(); // Re-fetch partners to update the list
+      await fetchPartners();
     } catch(error) {
        toast({ title: "Erro", description: "Não foi possível salvar o parceiro.", variant: "destructive" });
     }
@@ -110,7 +109,7 @@ export default function ParceirosPage() {
   const handleDelete = async (id: string) => {
     try {
       await deletePartner(id);
-      setPartners(partners.filter((p) => p.id !== id));
+      await fetchPartners();
       toast({ title: "Sucesso", description: "Parceiro excluído." });
     } catch(error) {
       toast({ title: "Erro", description: "Não foi possível excluir o parceiro.", variant: "destructive" });
