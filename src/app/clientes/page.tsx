@@ -28,6 +28,7 @@ import { mockClients } from "@/lib/data";
 import { Label } from "@/components/ui/label";
 
 export default function ClientesPage() {
+    const [clients, setClients] = useState(mockClients);
     const [nameSearchTerm, setNameSearchTerm] = useState('');
     const [cpfSearchTerm, setCpfSearchTerm] = useState('');
 
@@ -35,7 +36,7 @@ export default function ClientesPage() {
         const lowercasedName = nameSearchTerm.toLowerCase();
         const cleanedCpf = cpfSearchTerm.replace(/[^\d]/g, '');
 
-        return mockClients.filter(client => {
+        return clients.filter(client => {
             const nameMatch = lowercasedName 
                 ? client.name.toLowerCase().includes(lowercasedName)
                 : true;
@@ -46,7 +47,7 @@ export default function ClientesPage() {
 
             return nameMatch && cpfMatch;
         });
-    }, [nameSearchTerm, cpfSearchTerm]);
+    }, [clients, nameSearchTerm, cpfSearchTerm]);
 
     const handleExport = () => {
         const worksheet = XLSX.utils.json_to_sheet(filteredClients.map(c => ({

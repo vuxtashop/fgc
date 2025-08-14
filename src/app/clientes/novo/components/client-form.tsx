@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { mockClients } from "@/lib/data";
+import type { Client } from "@/lib/types";
 
 const emergencyContactSchema = z.object({
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
@@ -52,7 +54,12 @@ const formSchema = z.object({
   disabilityDetails: z.string().optional(),
 });
 
-export function ClientForm() {
+interface ClientFormProps {
+  onSave: (clientData: Omit<Client, 'id'>) => void;
+}
+
+
+export function ClientForm({ onSave }: ClientFormProps) {
   const { toast } = useToast();
   const [isVerifying, setIsVerifying] = React.useState(false);
   const [cpfVerified, setCpfVerified] = React.useState(false);
@@ -100,6 +107,7 @@ export function ClientForm() {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     console.log(values);
+    onSave(values);
     toast({
       title: "Sucesso!",
       description: "Cliente cadastrado com sucesso.",

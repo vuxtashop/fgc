@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +7,6 @@ import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { useToast } from "@/hooks/use-toast";
 import { DateRange } from "react-day-picker";
+import type { Trip } from "@/lib/types";
+
 
 const formSchema = z.object({
   title: z.string().min(5, { message: "Título deve ter no mínimo 5 caracteres." }),
@@ -42,9 +44,17 @@ const formSchema = z.object({
   description: z.string().optional(),
 });
 
-export function TripForm() {
+type TripFormData = Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status' | 'startDate' | 'endDate'> & {
+    dateRange: { from: Date; to: Date };
+};
+
+
+interface TripFormProps {
+    onSave: (data: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => void;
+}
+
+export function TripForm({ onSave }: TripFormProps) {
   const { toast } = useToast();
-  const router = useRouter();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -57,15 +67,17 @@ export function TripForm() {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values);
+    const { dateRange, ...rest } = values;
+    onSave({
+        ...rest,
+        startDate: dateRange.from,
+        endDate: dateRange.to,
+    });
     toast({
       title: "Sucesso!",
       description: "Viagem cadastrada com sucesso.",
       variant: "default",
     });
-    // Aqui seria a chamada para a API para salvar os dados
-    // mockTrips.push(...)
-    router.push("/viagens");
   }
 
   return (

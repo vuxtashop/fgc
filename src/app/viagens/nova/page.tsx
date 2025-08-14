@@ -1,11 +1,35 @@
+
+"use client";
+
 import { PageHeader } from "@/components/page-header";
 import { TripForm } from "./components/trip-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { mockTrips } from "@/lib/data";
+import type { Trip } from "@/lib/types";
 
 export default function NovaViagemPage() {
+  const router = useRouter();
+
+  const handleSaveTrip = (tripData: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => {
+    const newTrip: Trip = {
+      ...tripData,
+      id: `trip-${Date.now()}`,
+      clients: [],
+      partners: [],
+      otherCosts: [],
+      paperworkComplete: false,
+      paymentsComplete: false,
+      schedulingConflicts: false,
+      status: 'Em andamento',
+    };
+    mockTrips.push(newTrip);
+    router.push('/viagens');
+  };
+
   return (
     <>
       <PageHeader
@@ -21,7 +45,7 @@ export default function NovaViagemPage() {
       </PageHeader>
       <Card>
         <CardContent className="pt-6">
-          <TripForm />
+          <TripForm onSave={handleSaveTrip} />
         </CardContent>
       </Card>
     </>

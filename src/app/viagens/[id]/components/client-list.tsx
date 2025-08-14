@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, AlertCircle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -36,6 +36,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { mockClients } from "@/lib/data"
 import * as XLSX from 'xlsx';
 import Link from "next/link"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 interface ClientListProps {
   trip: Trip;
@@ -54,6 +55,18 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   const [isHalfPrice, setIsHalfPrice] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [paymentValue, setPaymentValue] = useState<string>('');
+  
+  const remainingBalance = useMemo(() => {
+    if (!selectedClient) return 0;
+    const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const amountPaid = selectedClient.amountPaid || 0;
+    return totalValue - amountPaid;
+  }, [selectedClient, trip]);
+
+  const showPaymentWarning = useMemo(() => {
+    if (!paymentValue || !selectedClient) return false;
+    return parseFloat(paymentValue) > remainingBalance;
+  }, [paymentValue, selectedClient, remainingBalance]);
 
 
   const handleGenerateReceipt = (clientName: string) => {
@@ -149,7 +162,8 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         title: "Cliente Adicionado!",
         description: `${clientToAdd.name} foi adicionado(a) à viagem.`
     })
-    setIsAddClientDialogOpen(false);
+    // Do not close dialog, allow adding multiple clients
+    setSearchClientTerm('');
   }
 
   const handleRemoveClientFromTrip = (clientId: string) => {
@@ -186,6 +200,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   
   const availableClientsToAdd = useMemo(() => {
     const lowercasedTerm = searchClientTerm.toLowerCase();
+    if (!lowercasedTerm) return [];
     return mockClients.filter(
         mc => !trip.clients.some(c => c.id === mc.id) &&
         (mc.name.toLowerCase().includes(lowercasedTerm) || mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, '')))
@@ -359,6 +374,10 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                 </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
+                <div className="text-center">
+                    <p className="text-sm text-muted-foreground">Saldo Remanescente</p>
+                    <p className="text-2xl font-bold text-red-600">R$ {remainingBalance.toFixed(2)}</p>
+                </div>
                 <div>
                     <Label htmlFor="payment-value">Valor do Pagamento (R$)</Label>
                     <Input 
@@ -369,6 +388,14 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                         onChange={(e) => setPaymentValue(e.target.value)}
                     />
                 </div>
+                 {showPaymentWarning && (
+                    <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>
+                            O valor inserido é maior que o saldo devedor.
+                        </AlertDescription>
+                    </Alert>
+                )}
             </div>
             <DialogFooter>
                 <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>Cancelar</Button>
@@ -448,7 +475,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
                         </div>
                     ))
                 ) : (
-                    <p className="text-center text-muted-foreground py-4">Nenhum cliente encontrado ou todos já foram adicionados.</p>
+                    <p className="text-center text-muted-foreground py-4">Digite para buscar clientes ou todos já foram adicionados.</p>
                 )}
             </div>
             <DialogFooter>
