@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/page-header";
 import {
     Card,
@@ -19,15 +19,17 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowDownCircle, ArrowUpCircle, DollarSign, FileDown, PlusCircle } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, DollarSign, FileDown, PlusCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import * as XLSX from 'xlsx';
-import { mockTrips, manualTransactions } from "@/lib/data";
-import { format } from "date-fns";
-import type { ManualTransaction } from "@/lib/types";
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import type { ManualTransaction, Trip } from "@/lib/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TransactionForm } from "./components/transaction-form";
+import { getTrips, getManualTransactions, addManualTransaction } from "@/lib/firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 
 interface Transaction {
@@ -39,24 +41,47 @@ interface Transaction {
 }
 
 export default function FinanceiroPage() {
-    const [transactions, setTransactions] = useState(manualTransactions);
+    const [manualTransactions, setManualTransactions] = useState<ManualTransaction[]>([]);
+    const [trips, setTrips] = useState<Trip[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const { toast } = useToast();
     
     const currentYear = new Date().getFullYear();
     const [filterYear, setFilterYear] = useState<string>(String(currentYear));
     const [filterMonth, setFilterMonth] = useState<string>('all');
 
+    const fetchData = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const [tripsData, transactionsData] = await Promise.all([
+                getTrips(),
+                getManualTransactions()
+            ]);
+            setTrips(tripsData);
+            setManualTransactions(transactionsData);
+        } catch (error) {
+            toast({ title: "Erro", description: "Falha ao carregar dados financeiros.", variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [toast]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
     const allTransactions = useMemo((): Transaction[] => {
         const tripTransactions: Transaction[] = [];
 
-        mockTrips.forEach(trip => {
+        trips.forEach(trip => {
             // Expenses
             trip.partners.forEach(partner => {
                 tripTransactions.push({
                     type: 'expense',
                     description: `Custo Parceiro: ${partner.name} (${partner.type})`,
                     amount: partner.cost,
-                    date: trip.startDate,
+                    date: parseISO(trip.startDate),
                     tripTitle: trip.title,
                 });
             });
@@ -65,7 +90,7 @@ export default function FinanceiroPage() {
                     type: 'expense',
                     description: `Custo Adicional: ${cost.description}`,
                     amount: cost.cost,
-                    date: trip.startDate,
+                    date: parseISO(trip.startDate),
                     tripTitle: trip.title,
                 });
             });
@@ -77,20 +102,21 @@ export default function FinanceiroPage() {
                         type: 'income',
                         description: `Pagamento Cliente: ${client.name}`,
                         amount: client.amountPaid,
-                        date: new Date(), // Simulating payment date
+                        date: new Date(), // Simulating payment date - should be stored with payment
                         tripTitle: trip.title,
                     });
                 }
             });
         });
         
-        const manualTransformed: Transaction[] = transactions.map(t => ({
+        const manualTransformed: Transaction[] = manualTransactions.map(t => ({
             ...t,
+            date: parseISO(t.date),
             tripTitle: 'N/A'
         }))
 
         return [...tripTransactions, ...manualTransformed].sort((a, b) => b.date.getTime() - a.date.getTime());
-    }, [transactions]);
+    }, [trips, manualTransactions]);
 
     const filteredTransactions = useMemo(() => {
         return allTransactions.filter(t => {
@@ -129,11 +155,15 @@ export default function FinanceiroPage() {
         XLSX.utils.writeFile(workbook, "Transacoes_Financeiras.xlsx");
     };
 
-    const handleSaveTransaction = (transaction: Omit<ManualTransaction, 'id'>) => {
-        const newTransaction = { ...transaction, id: `manual-${Date.now()}` };
-        setTransactions(prev => [...prev, newTransaction]);
-        manualTransactions.push(newTransaction); // Mutating mock
-        setIsFormOpen(false);
+    const handleSaveTransaction = async (transaction: Omit<ManualTransaction, 'id'>) => {
+        try {
+            await addManualTransaction(transaction);
+            await fetchData();
+            toast({ title: "Sucesso", description: "Transação salva." });
+            setIsFormOpen(false);
+        } catch (error) {
+            toast({ title: "Erro", description: "Não foi possível salvar a transação.", variant: "destructive" });
+        }
     };
 
     const availableYears = useMemo(() => {
@@ -224,7 +254,13 @@ export default function FinanceiroPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filteredTransactions.length > 0 ? (
+                                {isLoading ? (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="h-24 text-center">
+                                            <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                                        </TableCell>
+                                    </TableRow>
+                                ) : filteredTransactions.length > 0 ? (
                                     filteredTransactions.map((t, i) => (
                                         <TableRow key={i}>
                                             <TableCell className="font-medium">{t.description}</TableCell>

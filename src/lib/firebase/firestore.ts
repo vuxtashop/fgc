@@ -2,18 +2,18 @@
 "use server"
 
 import { db } from './config';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import type { Partner, PartnerCategory } from '@/lib/types';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, runTransaction } from 'firebase/firestore';
+import type { Partner, PartnerCategory, Client, Trip, ManualEvent, ManualTransaction } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
-// Type guard to check if a string is a valid PartnerCategory
+// --- PARTNER FUNCTIONS ---
+
 function isPartnerCategory(category: string): category is PartnerCategory {
   const categories: PartnerCategory[] = ['Transporte', 'Hospedagem', 'Alimentação', 'Passeio', 'Guias', 'Seguros', 'Outro'];
   return categories.includes(category as PartnerCategory);
 }
 
-// Helper function to convert a Firestore document to a Partner object
-const docToPartner = (doc: QueryDocumentSnapshot<DocumentData>): Partner => {
+const docToPartner = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Partner => {
   const data = doc.data();
   const category = isPartnerCategory(data.category) ? data.category : 'Outro';
   return {
@@ -27,28 +27,24 @@ const docToPartner = (doc: QueryDocumentSnapshot<DocumentData>): Partner => {
   };
 };
 
-
-// Function to get all partners from Firestore
 export async function getPartners(): Promise<Partner[]> {
   const partnersCol = collection(db, 'partners');
   const partnerSnapshot = await getDocs(partnersCol);
-  const partnerList = partnerSnapshot.docs.map(docToPartner);
-  return partnerList;
+  return partnerSnapshot.docs.map(docToPartner);
 }
 
-// Function to add a new partner to Firestore
 export async function addPartner(partnerData: Omit<Partner, 'id'>) {
     try {
-        await addDoc(collection(db, 'partners'), partnerData);
+        const docRef = await addDoc(collection(db, 'partners'), partnerData);
         revalidatePath('/parceiros');
+        return docRef.id;
     } catch (error) {
         console.error("Error adding partner: ", error);
         throw new Error("Failed to add partner.");
     }
 }
 
-// Function to update an existing partner in Firestore
-export async function updatePartner(partnerId: string, partnerData: Partial<Partner>) {
+export async function updatePartner(partnerId: string, partnerData: Partial<Omit<Partner, 'id'>>) {
     try {
         const partnerRef = doc(db, 'partners', partnerId);
         await updateDoc(partnerRef, partnerData);
@@ -59,7 +55,6 @@ export async function updatePartner(partnerId: string, partnerData: Partial<Part
     }
 }
 
-// Function to delete a partner from Firestore
 export async function deletePartner(partnerId: string) {
     try {
         const partnerRef = doc(db, 'partners', partnerId);
@@ -68,5 +63,186 @@ export async function deletePartner(partnerId: string) {
     } catch (error) {
         console.error("Error deleting partner: ", error);
         throw new Error("Failed to delete partner.");
+    }
+}
+
+// --- CLIENT FUNCTIONS ---
+
+const docToClient = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Client => {
+    const data = doc.data();
+    return {
+        id: doc.id,
+        name: data.name || '',
+        birthDate: data.birthDate || '',
+        rg: data.rg || '',
+        cpf: data.cpf || '',
+        address: data.address || '',
+        whatsapp: data.whatsapp || '',
+        email: data.email || '',
+        emergencyContacts: data.emergencyContacts || [],
+        hasDisability: data.hasDisability || false,
+        disabilityDetails: data.disabilityDetails || '',
+        paymentStatus: data.paymentStatus || 'Pendente',
+        amountPaid: data.amountPaid || 0,
+        linkedClients: data.linkedClients || [],
+        isHalfPrice: data.isHalfPrice || false,
+    };
+}
+
+export async function getClients(): Promise<Client[]> {
+    const clientsCol = collection(db, 'clients');
+    const clientSnapshot = await getDocs(clientsCol);
+    return clientSnapshot.docs.map(docToClient);
+}
+
+export async function getClientById(clientId: string): Promise<Client | null> {
+    const clientRef = doc(db, 'clients', clientId);
+    const clientSnap = await getDoc(clientRef);
+    if (clientSnap.exists()) {
+        return docToClient(clientSnap);
+    }
+    return null;
+}
+
+
+export async function addClient(clientData: Omit<Client, 'id'>): Promise<string> {
+    try {
+        const docRef = await addDoc(collection(db, 'clients'), clientData);
+        revalidatePath('/clientes');
+        return docRef.id;
+    } catch (error) {
+        console.error("Error adding client: ", error);
+        throw new Error("Failed to add client.");
+    }
+}
+
+export async function updateClient(clientId: string, clientData: Partial<Omit<Client, 'id'>>) {
+    try {
+        const clientRef = doc(db, 'clients', clientId);
+        await updateDoc(clientRef, clientData);
+        revalidatePath('/clientes');
+        revalidatePath(`/clientes/${clientId}/editar`);
+    } catch (error) {
+        console.error("Error updating client: ", error);
+        throw new Error("Failed to update client.");
+    }
+}
+
+// --- TRIP FUNCTIONS ---
+
+const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Trip => {
+    const data = doc.data();
+    return {
+        id: doc.id,
+        title: data.title || '',
+        destination: data.destination || '',
+        estimatedValue: data.estimatedValue || 0,
+        halfPriceValue: data.halfPriceValue,
+        maxReservations: data.maxReservations || 0,
+        startDate: data.startDate || '',
+        endDate: data.endDate || '',
+        clients: data.clients || [],
+        partners: data.partners || [],
+        otherCosts: data.otherCosts || [],
+        paperworkComplete: data.paperworkComplete || false,
+        paymentsComplete: data.paymentsComplete || false,
+        schedulingConflicts: data.schedulingConflicts || false,
+        status: data.status || 'Em andamento',
+    }
+}
+
+export async function getTrips(): Promise<Trip[]> {
+    const tripsCol = collection(db, 'trips');
+    const tripSnapshot = await getDocs(tripsCol);
+    return tripSnapshot.docs.map(docToTrip);
+}
+
+export async function getTripById(tripId: string): Promise<Trip | null> {
+    const tripRef = doc(db, 'trips', tripId);
+    const tripSnap = await getDoc(tripRef);
+    if (tripSnap.exists()) {
+        return docToTrip(tripSnap);
+    }
+    return null;
+}
+
+export async function addTrip(tripData: Omit<Trip, 'id'>): Promise<string> {
+    try {
+        const docRef = await addDoc(collection(db, 'trips'), tripData);
+        revalidatePath('/viagens');
+        return docRef.id;
+    } catch (error) {
+        console.error("Error adding trip: ", error);
+        throw new Error("Failed to add trip.");
+    }
+}
+
+export async function updateTrip(tripId: string, tripData: Partial<Omit<Trip, 'id'>>) {
+    try {
+        const tripRef = doc(db, 'trips', tripId);
+        await updateDoc(tripRef, tripData);
+        revalidatePath('/viagens');
+        revalidatePath(`/viagens/${tripId}`);
+    } catch (error) {
+        console.error("Error updating trip: ", error);
+        throw new Error("Failed to update trip.");
+    }
+}
+
+// --- MANUAL EVENT FUNCTIONS ---
+
+const docToManualEvent = (doc: QueryDocumentSnapshot<DocumentData>): ManualEvent => {
+    const data = doc.data();
+    return {
+        id: doc.id,
+        title: data.title || '',
+        date: data.date || '',
+    };
+}
+
+export async function getManualEvents(): Promise<ManualEvent[]> {
+    const eventsCol = collection(db, 'manualEvents');
+    const eventSnapshot = await getDocs(eventsCol);
+    return eventSnapshot.docs.map(docToManualEvent);
+}
+
+export async function addManualEvent(eventData: Omit<ManualEvent, 'id'>): Promise<string> {
+    try {
+        const docRef = await addDoc(collection(db, 'manualEvents'), eventData);
+        revalidatePath('/agenda');
+        return docRef.id;
+    } catch (error) {
+        console.error("Error adding manual event: ", error);
+        throw new Error("Failed to add manual event.");
+    }
+}
+
+// --- MANUAL TRANSACTION FUNCTIONS ---
+
+const docToManualTransaction = (doc: QueryDocumentSnapshot<DocumentData>): ManualTransaction => {
+    const data = doc.data();
+    return {
+        id: doc.id,
+        description: data.description || '',
+        amount: data.amount || 0,
+        type: data.type || 'expense',
+        date: data.date || '',
+    };
+}
+
+export async function getManualTransactions(): Promise<ManualTransaction[]> {
+    const transactionsCol = collection(db, 'manualTransactions');
+    const transactionSnapshot = await getDocs(transactionsCol);
+    return transactionSnapshot.docs.map(docToManualTransaction);
+}
+
+export async function addManualTransaction(transactionData: Omit<ManualTransaction, 'id'>): Promise<string> {
+    try {
+        const docRef = await addDoc(collection(db, 'manualTransactions'), transactionData);
+        revalidatePath('/financeiro');
+        return docRef.id;
+    } catch (error) {
+        console.error("Error adding manual transaction: ", error);
+        throw new Error("Failed to add manual transaction.");
     }
 }

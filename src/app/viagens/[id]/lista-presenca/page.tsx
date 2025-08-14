@@ -3,26 +3,37 @@
 
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
-import { mockTrips } from "@/lib/data";
 import type { Trip } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Printer } from "lucide-react";
+import { Loader2, Printer } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { getTripById } from "@/lib/firebase/firestore";
 
 export default function ListaPresencaPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const foundTrip = mockTrips.find((t) => t.id === params.id);
-    if (foundTrip) {
-      setTrip(foundTrip);
+    async function fetchTrip() {
+        setIsLoading(true);
+        try {
+            const foundTrip = await getTripById(params.id);
+            if (foundTrip) {
+                setTrip(foundTrip);
+            }
+        } catch (error) {
+            console.error("Failed to fetch trip", error);
+        } finally {
+            setIsLoading(false);
+        }
     }
+    fetchTrip();
   }, [params.id]);
 
-  if (trip === null) {
-    return <div>Carregando...</div>; 
+  if (isLoading) {
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>; 
   }
 
   if (!trip) {
@@ -51,7 +62,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                  <h1 className="text-3xl font-bold">{trip.title}</h1>
                  <p className="text-muted-foreground">{trip.destination}</p>
                  <p className="text-sm text-muted-foreground">
-                    {format(trip.startDate, "dd 'de' LLLL 'de' yyyy", { locale: ptBR })} a {format(trip.endDate, "dd 'de' LLLL 'de' yyyy", { locale: ptBR })}
+                    {format(new Date(trip.startDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })} a {format(new Date(trip.endDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })}
                 </p>
             </div>
             <Button onClick={handlePrint} className="no-print">

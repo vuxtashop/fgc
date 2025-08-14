@@ -1,3 +1,4 @@
+
 "use client"
 
 import type { Trip, TripPartner, OtherCost } from "@/lib/types"
@@ -22,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 
 interface TripDetailsProps {
   trip: Trip
-  onTripUpdate: (updatedTrip: Trip) => void
+  onTripUpdate: (updatedTrip: Partial<Omit<Trip, 'id'>>) => Promise<void>;
 }
 
 export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
@@ -44,15 +45,15 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
         type: newPartner.type,
         cost: parseFloat(newPartner.cost),
     };
-    const updatedTrip = { ...trip, partners: [...trip.partners, partnerToAdd] };
-    onTripUpdate(updatedTrip);
+    const updatedPartners = [...trip.partners, partnerToAdd];
+    onTripUpdate({ partners: updatedPartners });
     setNewPartner({ name: '', type: 'Outro', cost: '' });
     toast({ title: "Sucesso", description: "Parceiro adicionado." });
   }
   
   const handleRemovePartner = (id: string) => {
-    const updatedTrip = { ...trip, partners: trip.partners.filter(p => p.id !== id) };
-    onTripUpdate(updatedTrip);
+    const updatedPartners = trip.partners.filter(p => p.id !== id);
+    onTripUpdate({ partners: updatedPartners });
   }
 
   const handleAddCost = () => {
@@ -65,21 +66,20 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
         description: newCost.description,
         cost: parseFloat(newCost.cost),
     };
-    const updatedTrip = { ...trip, otherCosts: [...trip.otherCosts, costToAdd] };
-    onTripUpdate(updatedTrip);
+    const updatedOtherCosts = [...trip.otherCosts, costToAdd];
+    onTripUpdate({ otherCosts: updatedOtherCosts });
     setNewCost({ description: '', cost: '' });
     toast({ title: "Sucesso", description: "Custo adicional adicionado." });
   }
 
   const handleRemoveCost = (id: string) => {
-    const updatedTrip = { ...trip, otherCosts: trip.otherCosts.filter(c => c.id !== id) };
-    onTripUpdate(updatedTrip);
+    const updatedOtherCosts = trip.otherCosts.filter(c => c.id !== id);
+    onTripUpdate({ otherCosts: updatedOtherCosts });
   }
   
-  const handleSaveTripChanges = (updatedTripData: Trip) => {
-    onTripUpdate(updatedTripData);
+  const handleSaveTripChanges = async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
+    await onTripUpdate(updatedTripData);
     setIsEditDialogOpen(false);
-    toast({ title: "Sucesso!", description: "Dados da viagem atualizados." });
   }
 
   const totalPartnerCost = trip.partners.reduce((sum, p) => sum + p.cost, 0);
@@ -180,7 +180,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                     </CardHeader>
                     <CardContent className="space-y-4 text-sm">
                         <p><strong>Destino:</strong> {trip.destination}</p>
-                        <p><strong>Período:</strong> {format(trip.startDate, "PPP", { locale: ptBR })} a {format(trip.endDate, "PPP", { locale: ptBR })}</p>
+                        <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
                         <p><strong>Valor por pessoa (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
                         <p><strong>Valor por pessoa (Meia):</strong> R$ {trip.halfPriceValue?.toFixed(2) || 'N/A'}</p>
                         <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>

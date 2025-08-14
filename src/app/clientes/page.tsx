@@ -24,21 +24,31 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { mockClients } from "@/lib/data";
 import { Label } from "@/components/ui/label";
-import { useSearchParams } from "next/navigation";
+import { getClients } from "@/lib/firebase/firestore";
+import type { Client } from "@/lib/types";
 
 function ClientListComponent() {
-    const [clients, setClients] = useState(mockClients);
+    const [clients, setClients] = useState<Client[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [nameSearchTerm, setNameSearchTerm] = useState('');
     const [cpfSearchTerm, setCpfSearchTerm] = useState('');
-    const searchParams = useSearchParams();
-
+    
     useEffect(() => {
-        // This effect will run when the page is reloaded or navigated to,
-        // ensuring the client list is up-to-date from the mock data source.
-        setClients([...mockClients]);
-    }, [searchParams]);
+        async function fetchClients() {
+            setIsLoading(true);
+            try {
+                const clientList = await getClients();
+                setClients(clientList);
+            } catch (error) {
+                console.error("Failed to fetch clients", error);
+                // Optionally show a toast message here
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        fetchClients();
+    }, []);
 
     const filteredClients = useMemo(() => {
         return clients.filter(client => {
@@ -132,7 +142,13 @@ function ClientListComponent() {
                                 </TableRow>
                             </TableHeader>
                              <TableBody>
-                                {filteredClients.length > 0 ? (
+                                {isLoading ? (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="h-24 text-center">
+                                            <Loader2 className="animate-spin h-6 w-6 mx-auto" />
+                                        </TableCell>
+                                    </TableRow>
+                                ) : filteredClients.length > 0 ? (
                                     filteredClients.map(client => (
                                         <TableRow key={client.id}>
                                             <TableCell className="font-medium">{client.name}</TableCell>

@@ -6,7 +6,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Loader2 } from "lucide-react";
+import React from "react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,6 @@ import { useToast } from "@/hooks/use-toast";
 import { DateRange } from "react-day-picker";
 import type { Trip } from "@/lib/types";
 
-
 const formSchema = z.object({
   title: z.string().min(5, { message: "Título deve ter no mínimo 5 caracteres." }),
   destination: z.string().min(3, { message: "Destino deve ter no mínimo 3 caracteres." }),
@@ -50,11 +50,13 @@ type TripFormData = Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'p
 
 
 interface TripFormProps {
-    onSave: (data: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => void;
+    onSave: (data: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => Promise<void>;
 }
 
 export function TripForm({ onSave }: TripFormProps) {
   const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -66,18 +68,29 @@ export function TripForm({ onSave }: TripFormProps) {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
     const { dateRange, ...rest } = values;
-    onSave({
-        ...rest,
-        startDate: dateRange.from,
-        endDate: dateRange.to,
-    });
-    toast({
-      title: "Sucesso!",
-      description: "Viagem cadastrada com sucesso.",
-      variant: "default",
-    });
+    try {
+        await onSave({
+            ...rest,
+            startDate: dateRange.from.toISOString(),
+            endDate: dateRange.to.toISOString(),
+        });
+        toast({
+            title: "Sucesso!",
+            description: "Viagem cadastrada com sucesso.",
+            variant: "default",
+        });
+    } catch(e) {
+        toast({
+            title: "Erro!",
+            description: "Não foi possível cadastrar a viagem.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
 
   return (
@@ -215,7 +228,8 @@ export function TripForm({ onSave }: TripFormProps) {
             />
         </div>
 
-        <Button type="submit" className="w-full md:w-auto">
+        <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Salvar Viagem
         </Button>
       </form>

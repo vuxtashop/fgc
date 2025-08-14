@@ -1,7 +1,7 @@
 
 "use client"
 
-import type { Trip, PaymentStatus, Client } from "@/lib/types"
+import type { Trip, PaymentStatus, Client, TripClient } from "@/lib/types"
 import {
   Card,
   CardContent,
@@ -33,20 +33,20 @@ import {
 import { useState, useMemo } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { mockClients } from "@/lib/data"
 import * as XLSX from 'xlsx';
 import Link from "next/link"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
 interface ClientListProps {
   trip: Trip;
-  onClientListUpdate: (updatedClients: Client[]) => void;
+  allClients: Client[]; // All clients from the database
+  onClientListUpdate: (updatedClients: TripClient[]) => void;
 }
 
-export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
+export function ClientList({ trip, allClients, onClientListUpdate }: ClientListProps) {
   const { toast } = useToast()
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedClient, setSelectedClient] = useState<Client | null>(null)
+  const [selectedClient, setSelectedClient] = useState<TripClient | null>(null)
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false)
   const [currentPaymentStatus, setCurrentPaymentStatus] = useState<PaymentStatus | undefined>(undefined)
@@ -68,7 +68,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
     return parseFloat(paymentValue) > remainingBalance;
   }, [paymentValue, selectedClient, remainingBalance]);
 
-
   const handleGenerateReceipt = (clientName: string) => {
     toast({
       title: "Recibo Gerado",
@@ -77,13 +76,13 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
     console.log(`Gerar recibo em PDF para ${clientName}`)
   }
 
-  const handleOpenPaymentDialog = (client: Client) => {
+  const handleOpenPaymentDialog = (client: TripClient) => {
     setSelectedClient(client)
     setIsPaymentDialogOpen(true)
     setPaymentValue('');
   }
 
-  const handleOpenStatusDialog = (client: Client) => {
+  const handleOpenStatusDialog = (client: TripClient) => {
     setSelectedClient(client)
     setCurrentPaymentStatus(client.paymentStatus)
     setIsStatusDialogOpen(true);
@@ -113,7 +112,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
     } : c);
     onClientListUpdate(updatedClients);
 
-    console.log(`Processando pagamento de R$ ${amountPaid} para ${selectedClient.name}`)
     toast({
         title: "Pagamento Processado",
         description: `O pagamento para ${selectedClient.name} foi atualizado.`,
@@ -128,7 +126,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
 
     const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? { ...c, paymentStatus: currentPaymentStatus } : c);
     onClientListUpdate(updatedClients);
-
 
     toast({
         title: "Status Atualizado",
@@ -149,7 +146,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         })
         return;
     }
-    const clientWithDetails: Client = { 
+    const clientWithDetails: TripClient = { 
         ...clientToAdd, 
         isHalfPrice, 
         paymentStatus: 'Pendente', 
@@ -162,7 +159,6 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         title: "Cliente Adicionado!",
         description: `${clientToAdd.name} foi adicionado(a) à viagem.`
     })
-    // Do not close dialog, allow adding multiple clients
     setSearchClientTerm('');
   }
 
@@ -200,7 +196,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
   
   const availableClientsToAdd = useMemo(() => {
     const lowercasedTerm = searchClientTerm.toLowerCase();
-    const allAvailable = mockClients.filter(mc => !trip.clients.some(c => c.id === mc.id));
+    const allAvailable = allClients.filter(mc => !trip.clients.some(c => c.id === mc.id));
 
     if (!lowercasedTerm) {
       return allAvailable;
@@ -210,7 +206,7 @@ export function ClientList({ trip, onClientListUpdate }: ClientListProps) {
         mc => mc.name.toLowerCase().includes(lowercasedTerm) || 
               mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, ''))
     );
-  }, [searchClientTerm, trip.clients]);
+  }, [searchClientTerm, trip.clients, allClients]);
 
   const handleExport = () => {
     const worksheet = XLSX.utils.json_to_sheet(filteredPageClients.map(c => {

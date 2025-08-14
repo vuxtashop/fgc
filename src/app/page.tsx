@@ -9,9 +9,10 @@ import {
   PlusCircle,
   User,
   AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
-import { format, isFuture, startOfToday } from 'date-fns';
+import { format, isFuture, startOfToday, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
@@ -23,10 +24,9 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { PageHeader } from '@/components/page-header';
-import { mockTrips, mockClients, manualEvents } from '@/lib/data';
-import type { Trip, Client } from '@/lib/types';
+import type { Trip, Client, ManualEvent } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
-
+import { getTrips, getClients, getManualEvents } from '@/lib/firebase/firestore';
 
 interface UpcomingEvent {
   date: Date;
@@ -35,9 +35,31 @@ interface UpcomingEvent {
 }
 
 function DashboardComponent() {
-  const [trips, setTrips] = useState(mockTrips);
-  const [clients, setClients] = useState(mockClients);
-  const [manualEvs, setManualEvs] = useState(manualEvents);
+    const [trips, setTrips] = useState<Trip[]>([]);
+    const [clients, setClients] = useState<Client[]>([]);
+    const [manualEvs, setManualEvs] = useState<ManualEvent[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchData() {
+            setIsLoading(true);
+            try {
+                const [tripsData, clientsData, manualEventsData] = await Promise.all([
+                    getTrips(),
+                    getClients(),
+                    getManualEvents()
+                ]);
+                setTrips(tripsData);
+                setClients(clientsData);
+                setManualEvs(manualEventsData);
+            } catch (error) {
+                console.error("Failed to fetch dashboard data:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        fetchData();
+    }, []);
 
   const upcomingTrip = useMemo(() => {
     const today = startOfToday();
@@ -59,11 +81,10 @@ function DashboardComponent() {
 
     const birthdayEvents: UpcomingEvent[] = clients
         .map(client => {
-            const birthDate = new Date(client.birthDate);
+            const birthDate = parseISO(client.birthDate);
             const currentYear = today.getFullYear();
             let nextBirthday = new Date(currentYear, birthDate.getMonth(), birthDate.getDate());
             
-            // Adjust for timezones by working with dates only
             nextBirthday.setHours(0,0,0,0);
             const todayDateOnly = new Date(today);
             todayDateOnly.setHours(0,0,0,0);
@@ -79,7 +100,7 @@ function DashboardComponent() {
             };
         });
         
-    const manualEvts = manualEvs.map(e => ({...e, date: new Date(e.date), type: 'manual' as 'manual'}));
+    const manualEvts = manualEvs.map(e => ({...e, date: parseISO(e.date), description: e.title, type: 'manual' as 'manual'}));
 
     return [...tripEvents, ...birthdayEvents, ...manualEvts]
       .filter(event => isFuture(event.date) || format(event.date, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd'))
@@ -89,14 +110,23 @@ function DashboardComponent() {
   }, [trips, clients, manualEvs]);
 
   const pendingItems = useMemo(() => {
-    return clients
-      .filter(client => client.paymentStatus === 'Atrasado')
-      .map(client => ({
-        id: client.id,
-        description: `Pagamento do cliente ${client.name} atrasado.`
-      }));
-  }, [clients]);
+    return trips.flatMap(trip => 
+        trip.clients
+            .filter(client => client.paymentStatus === 'Atrasado')
+            .map(client => ({
+                id: `${trip.id}-${client.id}`,
+                description: `Pagamento de ${client.name} para ${trip.title} atrasado.`
+            }))
+    );
+  }, [trips]);
   
+  if (isLoading) {
+    return (
+        <div className="flex items-center justify-center h-full">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    );
+  }
 
   return (
     <>
@@ -105,9 +135,9 @@ function DashboardComponent() {
         description="Bem-vindo ao FGC Viagens. Aqui está um resumo das suas atividades."
       >
         <Button asChild>
-          <Link href="/clientes/novo">
+          <Link href="/viagens/nova">
             <PlusCircle />
-            Novo Cliente
+            Nova Viagem
           </Link>
         </Button>
       </PageHeader>
@@ -127,7 +157,7 @@ function DashboardComponent() {
                 <div className="space-y-4">
                 <h3 className="text-xl font-bold">{upcomingTrip.title}</h3>
                 <p className="text-muted-foreground">
-                    Partida em {format(upcomingTrip.startDate, "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
+                    Partida em {format(new Date(upcomingTrip.startDate), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
                 </p>
                 <div className="flex items-center justify-between">
                     <div className="flex items-center">
@@ -230,16 +260,5 @@ function DashboardComponent() {
 
 
 export default function Dashboard() {
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  if (!isClient) {
-    // Pode retornar um skeleton/loader aqui se preferir
-    return null; 
-  }
-
   return <DashboardComponent />;
 }

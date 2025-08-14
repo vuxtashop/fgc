@@ -6,7 +6,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Loader2 } from "lucide-react";
+import React from "react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -33,11 +34,13 @@ const formSchema = z.object({
 });
 
 interface EventFormProps {
-  onSave: (event: Omit<ManualEvent, 'id'>) => void;
+  onSave: (event: Omit<ManualEvent, 'id'>) => Promise<void>;
   onCancel: () => void;
 }
 
 export function EventForm({ onSave, onCancel }: EventFormProps) {
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -46,8 +49,13 @@ export function EventForm({ onSave, onCancel }: EventFormProps) {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    onSave(values);
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
+    await onSave({
+        title: values.title,
+        date: values.date.toISOString(),
+    });
+    setIsSubmitting(false);
   }
 
   return (
@@ -105,11 +113,13 @@ export function EventForm({ onSave, onCancel }: EventFormProps) {
           )}
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onCancel}>Cancelar</Button>
-          <Button type="submit">Salvar Evento</Button>
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+            Salvar Evento
+          </Button>
         </div>
       </form>
     </Form>
   );
 }
-

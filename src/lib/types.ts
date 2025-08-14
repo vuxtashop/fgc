@@ -13,10 +13,12 @@ export interface LinkedClient {
   relationship: string;
 }
 
+// Firestore requires serializable data, so Date objects are often stored as Timestamps or ISO strings.
+// We'll use string for simplicity in the client-side type definitions.
 export interface Client {
   id: string;
   name: string;
-  birthDate: Date;
+  birthDate: string; // Changed from Date to string
   rg: string;
   cpf: string;
   address: string;
@@ -26,9 +28,9 @@ export interface Client {
   hasDisability: boolean;
   disabilityDetails?: string;
   paymentStatus?: PaymentStatus;
-  amountPaid?: number; // Valor total pago pelo cliente para uma viagem específica
+  amountPaid?: number;
   linkedClients?: LinkedClient[];
-  isHalfPrice?: boolean; // Adicionado para identificar se o cliente paga meia
+  isHalfPrice?: boolean;
 }
 
 export type TripStatus = 'Em andamento' | 'Finalizada' | 'Cancelada';
@@ -46,16 +48,20 @@ export interface OtherCost {
   cost: number;
 }
 
+export interface TripClient extends Client {
+    // Trip-specific details for a client
+}
+
 export interface Trip {
   id: string;
   title: string;
   destination: string;
   estimatedValue: number;
-  halfPriceValue?: number; // Adicionado para valor de meia entrada
+  halfPriceValue?: number;
   maxReservations: number;
-  startDate: Date;
-  endDate: Date;
-  clients: Client[];
+  startDate: string; // Changed from Date to string
+  endDate: string; // Changed from Date to string
+  clients: TripClient[];
   partners: TripPartner[];
   otherCosts: OtherCost[];
   paperworkComplete: boolean;
@@ -71,7 +77,7 @@ export interface Partner {
   name: string;
   category: PartnerCategory;
   phone: string;
-  email: string;
+  email?: string;
   cnpj?: string;
   pixKey?: string;
 }
@@ -79,7 +85,7 @@ export interface Partner {
 export interface ManualEvent {
     id: string;
     title: string;
-    date: Date;
+    date: string; // Changed from Date to string
 }
 
 export interface ManualTransaction {
@@ -87,5 +93,5 @@ export interface ManualTransaction {
     description: string;
     amount: number;
     type: 'income' | 'expense';
-    date: Date;
+    date: string; // Changed from Date to string
 }

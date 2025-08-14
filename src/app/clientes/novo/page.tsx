@@ -5,25 +5,21 @@ import { PageHeader } from "@/components/page-header";
 import { ClientForm } from "./components/client-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
-import { mockClients } from "@/lib/data";
 import type { Client } from "@/lib/types";
-import { parse } from "date-fns";
+import { addClient } from "@/lib/firebase/firestore";
 
 export default function NovoClientePage() {
   const router = useRouter();
 
-  const handleClientSave = (newClientData: Omit<Client, 'id'>) => {
-    const newClient: Client = {
-      ...newClientData,
-      id: `client-${Date.now()}`,
-      // The form now passes a Date object directly, so no need to parse again
-      // birthDate: parse(newClientData.birthDate, 'dd/MM/yyyy', new Date()), 
-      paymentStatus: 'Pendente',
-      amountPaid: 0,
-      linkedClients: [],
-    };
-    mockClients.push(newClient);
-    router.push('/clientes');
+  const handleClientSave = async (newClientData: Omit<Client, 'id'>) => {
+    try {
+      const newClientId = await addClient(newClientData);
+      // Optional: Redirect to the edit page of the new client or back to the list
+      router.push('/clientes');
+    } catch (error) {
+      console.error("Failed to save client:", error);
+      // Handle error, maybe show a toast message
+    }
   };
 
   return (

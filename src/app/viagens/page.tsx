@@ -1,12 +1,11 @@
 
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { PageHeader } from "@/components/page-header";
-import { mockTrips } from "@/lib/data";
 import { TripCard } from "./components/trip-card";
 import { Input } from '@/components/ui/input';
-import { Calendar as CalendarIcon, Search, PlusCircle, FileDown } from 'lucide-react';
+import { Calendar as CalendarIcon, Search, PlusCircle, FileDown, Loader2 } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -17,26 +16,52 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { Trip, TripStatus } from '@/lib/types';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
+import { getTrips, updateTrip } from '@/lib/firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ViagensPage() {
-    const [trips, setTrips] = useState<Trip[]>(mockTrips);
+    const [trips, setTrips] = useState<Trip[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [dateRange, setDateRange] = useState<DateRange | undefined>();
     const [statusFilter, setStatusFilter] = useState<TripStatus | 'all'>('all');
+    const { toast } = useToast();
 
-    const handleUpdateTripStatus = (tripId: string, status: TripStatus) => {
-        setTrips(prevTrips => prevTrips.map(trip => 
-            trip.id === tripId ? { ...trip, status } : trip
-        ));
+    useEffect(() => {
+        const fetchTrips = async () => {
+            setIsLoading(true);
+            try {
+                const tripsData = await getTrips();
+                setTrips(tripsData);
+            } catch (error) {
+                toast({ title: "Erro", description: "Não foi possível carregar as viagens.", variant: "destructive" });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchTrips();
+    }, [toast]);
+
+    const handleUpdateTripStatus = async (tripId: string, status: TripStatus) => {
+        try {
+            await updateTrip(tripId, { status });
+            setTrips(prevTrips => prevTrips.map(trip => 
+                trip.id === tripId ? { ...trip, status } : trip
+            ));
+            toast({ title: "Sucesso", description: "Status da viagem atualizado." });
+        } catch (error) {
+            toast({ title: "Erro", description: "Não foi possível atualizar o status.", variant: "destructive" });
+        }
     };
 
     const filteredTrips = useMemo(() => {
         return trips.filter(trip => {
             const searchTermMatch = trip.title.toLowerCase().includes(searchTerm.toLowerCase());
             
+            const tripStartDate = new Date(trip.startDate);
             const dateMatch = !dateRange || (
                 !dateRange.from || !dateRange.to || (
-                    (trip.startDate >= dateRange.from) && (trip.startDate <= dateRange.to)
+                    (tripStartDate >= dateRange.from) && (tripStartDate <= dateRange.to)
                 )
             );
 
@@ -142,7 +167,11 @@ export default function ViagensPage() {
                 </Select>
             </div>
             
-            {filteredTrips.length > 0 ? (
+            {isLoading ? (
+                 <div className="flex justify-center items-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            ) : filteredTrips.length > 0 ? (
                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {filteredTrips.map((trip) => (
                         <TripCard 

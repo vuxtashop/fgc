@@ -6,7 +6,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Loader2 } from "lucide-react";
+import React from "react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,11 +37,13 @@ const formSchema = z.object({
 });
 
 interface TransactionFormProps {
-  onSave: (transaction: Omit<ManualTransaction, 'id'>) => void;
+  onSave: (transaction: Omit<ManualTransaction, 'id'>) => Promise<void>;
   onCancel: () => void;
 }
 
 export function TransactionForm({ onSave, onCancel }: TransactionFormProps) {
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -50,8 +53,13 @@ export function TransactionForm({ onSave, onCancel }: TransactionFormProps) {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    onSave(values);
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
+    await onSave({
+        ...values,
+        date: values.date.toISOString(),
+    });
+    setIsSubmitting(false);
   }
 
   return (
@@ -152,8 +160,11 @@ export function TransactionForm({ onSave, onCancel }: TransactionFormProps) {
           )}
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onCancel}>Cancelar</Button>
-          <Button type="submit">Salvar Transação</Button>
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className='mr-2 h-4 w-4 animate-spin'/>}
+            Salvar Transação
+          </Button>
         </div>
       </form>
     </Form>

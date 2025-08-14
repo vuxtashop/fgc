@@ -6,7 +6,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Loader2 } from "lucide-react";
+import React from "react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { DateRange } from "react-day-picker";
 import type { Trip } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z.object({
   title: z.string().min(5, { message: "Título deve ter no mínimo 5 caracteres." }),
@@ -42,18 +44,21 @@ const formSchema = z.object({
 
 interface EditTripFormProps {
     trip: Trip;
-    onSave: (updatedTrip: Trip) => void;
+    onSave: (updatedTrip: Partial<Omit<Trip, 'id'>>) => Promise<void>;
 }
 
 export function EditTripForm({ trip, onSave }: EditTripFormProps) {
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
         title: trip.title,
         destination: trip.destination,
         dateRange: {
-            from: trip.startDate,
-            to: trip.endDate
+            from: new Date(trip.startDate),
+            to: new Date(trip.endDate)
         },
         estimatedValue: trip.estimatedValue,
         halfPriceValue: trip.halfPriceValue,
@@ -61,18 +66,25 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    const updatedTrip = {
-        ...trip,
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
+    const updatedTripData = {
         title: values.title,
         destination: values.destination,
-        startDate: values.dateRange.from,
-        endDate: values.dateRange.to,
+        startDate: values.dateRange.from.toISOString(),
+        endDate: values.dateRange.to.toISOString(),
         estimatedValue: values.estimatedValue,
         halfPriceValue: values.halfPriceValue,
         maxReservations: values.maxReservations,
     };
-    onSave(updatedTrip);
+    try {
+        await onSave(updatedTripData);
+        toast({ title: "Sucesso!", description: "Dados da viagem atualizados." });
+    } catch(e) {
+        toast({ title: "Erro!", description: "Não foi possível salvar as alterações.", variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
 
   return (
@@ -193,7 +205,8 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
             />
         </div>
 
-        <Button type="submit" className="w-full md:w-auto">
+        <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Salvar Alterações
         </Button>
       </form>

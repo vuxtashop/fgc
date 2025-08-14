@@ -8,16 +8,17 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { mockTrips } from "@/lib/data";
 import type { Trip } from "@/lib/types";
+import { addTrip } from "@/lib/firebase/firestore";
+import { format } from "date-fns";
 
 export default function NovaViagemPage() {
   const router = useRouter();
 
-  const handleSaveTrip = (tripData: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => {
-    const newTrip: Trip = {
+  const handleSaveTrip = async (tripData: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => {
+    
+    const newTrip: Omit<Trip, 'id'> = {
       ...tripData,
-      id: `trip-${Date.now()}`,
       clients: [],
       partners: [],
       otherCosts: [],
@@ -26,8 +27,14 @@ export default function NovaViagemPage() {
       schedulingConflicts: false,
       status: 'Em andamento',
     };
-    mockTrips.push(newTrip);
-    router.push(`/viagens/${newTrip.id}`);
+
+    try {
+      const newTripId = await addTrip(newTrip);
+      router.push(`/viagens/${newTripId}`);
+    } catch (error) {
+      console.error("Failed to save trip", error);
+      // Show error toast
+    }
   };
 
   return (

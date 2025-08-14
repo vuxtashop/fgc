@@ -4,11 +4,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { format, parse } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { CalendarIcon, PlusCircle, Trash2, Users, Briefcase, DollarSign } from "lucide-react";
-import React, { useMemo } from "react";
-import { notFound } from "next/navigation";
+import { PlusCircle, Trash2, Users, Briefcase, DollarSign, Loader2 } from "lucide-react";
+import React from "react";
+import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,11 +32,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { mockClients, mockTrips } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
+import { updateClient } from "@/lib/firebase/firestore";
 
 const emergencyContactSchema = z.object({
-  id: z.string(),
+  id: z.string().optional(),
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
   phone: z.string().min(10, { message: "Telefone inválido." }),
   relationship: z.string().min(2, { message: "Parentesco deve ser preenchido." }),
@@ -67,17 +65,18 @@ const formSchema = z.object({
 
 interface EditClientFormProps {
   client: Client;
+  otherClients: Client[];
 }
 
-export function EditClientForm({ client }: EditClientFormProps) {
+export function EditClientForm({ client, otherClients }: EditClientFormProps) {
   const { toast } = useToast();
-  if (!client) notFound();
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       ...client,
-      birthDate: format(client.birthDate, "dd/MM/yyyy"),
       disabilityDetails: client.disabilityDetails || "",
       emergencyContacts: client.emergencyContacts || [],
       linkedClients: client.linkedClients || [],
@@ -94,39 +93,32 @@ export function EditClientForm({ client }: EditClientFormProps) {
     name: "linkedClients",
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log({
-        ...values,
-        birthDate: parse(values.birthDate, 'dd/MM/yyyy', new Date())
-    });
-    toast({
-      title: "Sucesso!",
-      description: "Dados do cliente atualizados com sucesso.",
-      variant: "default",
-    });
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
+    try {
+        const { ...dataToSave } = values;
+        await updateClient(client.id, dataToSave);
+        toast({
+            title: "Sucesso!",
+            description: "Dados do cliente atualizados com sucesso.",
+            variant: "default",
+        });
+        router.refresh(); // Re-fetch server-side data
+    } catch (error) {
+        toast({
+            title: "Erro!",
+            description: "Não foi possível atualizar o cliente.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
   
-  const clientTripHistory = useMemo(() => {
-    return mockTrips
-      .map(trip => {
-        const clientInTrip = trip.clients.find(c => c.id === client.id);
-        if (clientInTrip) {
-          return {
-            tripTitle: trip.title,
-            tripStatus: trip.status,
-            clientPaymentStatus: clientInTrip.paymentStatus,
-          };
-        }
-        return null;
-      })
-      .filter(Boolean);
-  }, [client.id]);
-
   const watchHasDisability = form.watch("hasDisability");
-  const otherClients = mockClients.filter(c => c.id !== client.id);
-
+  
   const getClientName = (clientId: string) => {
-    return mockClients.find(c => c.id === clientId)?.name || "Cliente desconhecido";
+    return otherClients.find(c => c.id === clientId)?.name || client.name || "Cliente desconhecido";
   };
   
   const getStatusVariant = (status: string | undefined) => {
@@ -404,30 +396,15 @@ export function EditClientForm({ client }: EditClientFormProps) {
           
           <Separator />
 
+          {/* Histórico de Viagens needs to be implemented with data from Firestore */}
           <div>
               <h3 className="text-lg font-medium mb-2 flex items-center"><Briefcase className="mr-2 h-5 w-5" /> Histórico de Viagens</h3>
-              {clientTripHistory.length > 0 ? (
-                <div className="space-y-2 rounded-md border p-4">
-                  {clientTripHistory.map((trip, index) => (
-                    <div key={index} className="flex justify-between items-center">
-                        <div>
-                            <p className="font-medium">{trip?.tripTitle}</p>
-                            <p className="text-sm text-muted-foreground">Status da Viagem: {trip?.tripStatus}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
-                            <Badge variant={getStatusVariant(trip?.clientPaymentStatus)}>{trip?.clientPaymentStatus}</Badge>
-                        </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
                 <p className="text-sm text-muted-foreground">Este cliente ainda não participou de nenhuma viagem.</p>
-              )}
           </div>
 
 
-          <Button type="submit" className="w-full md:w-auto">
+          <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Salvar Alterações
           </Button>
         </div>

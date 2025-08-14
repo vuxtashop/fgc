@@ -82,7 +82,7 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
          <div className="flex items-center text-sm text-muted-foreground">
             <Calendar className="mr-2 size-4" />
             <span>
-                {format(trip.startDate, "dd/MM/yy", { locale: ptBR })} - {format(trip.endDate, "dd/MM/yy", { locale: ptBR })}
+                {format(new Date(trip.startDate), "dd/MM/yy", { locale: ptBR })} - {format(new Date(trip.endDate), "dd/MM/yy", { locale: ptBR })}
             </span>
         </div>
         <div className="space-y-2">
@@ -111,4 +111,3 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
     </Card>
   );
 }
-

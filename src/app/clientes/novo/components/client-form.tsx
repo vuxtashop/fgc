@@ -4,9 +4,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { format, parse } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { CalendarIcon, PlusCircle, Trash2, Loader2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Loader2, Search } from "lucide-react";
 import React from "react";
 
 import { cn } from "@/lib/utils";
@@ -26,8 +24,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { mockClients } from "@/lib/data";
 import type { Client } from "@/lib/types";
+import { getClients } from "@/lib/firebase/firestore";
 
 const emergencyContactSchema = z.object({
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
@@ -54,12 +52,12 @@ interface ClientFormProps {
   onSave: (clientData: Omit<Client, 'id'>) => void;
 }
 
-
 export function ClientForm({ onSave }: ClientFormProps) {
   const { toast } = useToast();
   const [isVerifying, setIsVerifying] = React.useState(false);
   const [cpfVerified, setCpfVerified] = React.useState(false);
   const [cpfExists, setCpfExists] = React.useState<boolean | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -93,29 +91,49 @@ export function ClientForm({ onSave }: ClientFormProps) {
         return;
     }
     setIsVerifying(true);
-    // Simulating API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    const clientExists = mockClients.some(client => client.cpf.replace(/[^\d]/g, '') === cpf.replace(/[^\d]/g, ''));
-    
-    setCpfExists(clientExists);
-    setCpfVerified(true);
-    setIsVerifying(false);
+    try {
+        const clients = await getClients();
+        const clientExists = clients.some(client => client.cpf.replace(/[^\d]/g, '') === cpf.replace(/[^\d]/g, ''));
+        setCpfExists(clientExists);
+    } catch (error) {
+        toast({
+            title: "Erro na verificação",
+            description: "Não foi possível verificar o CPF. Tente novamente.",
+            variant: "destructive"
+        });
+    } finally {
+        setCpfVerified(true);
+        setIsVerifying(false);
+    }
   };
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    const clientData = {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
+    const clientData: Omit<Client, 'id'> = {
         ...values,
-        birthDate: parse(values.birthDate, 'dd/MM/yyyy', new Date())
+        linkedClients: [],
+        paymentStatus: 'Pendente',
+        amountPaid: 0,
     };
-    onSave(clientData);
-    toast({
-      title: "Sucesso!",
-      description: "Cliente cadastrado com sucesso.",
-      variant: "default",
-    });
-    form.reset();
-    setCpfVerified(false);
-    setCpfExists(null);
+    try {
+        await onSave(clientData);
+        toast({
+          title: "Sucesso!",
+          description: "Cliente cadastrado com sucesso.",
+          variant: "default",
+        });
+        form.reset();
+        setCpfVerified(false);
+        setCpfExists(null);
+    } catch(e) {
+        toast({
+          title: "Erro!",
+          description: "Não foi possível cadastrar o cliente.",
+          variant: "destructive",
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   }
   
   const watchHasDisability = form.watch("hasDisability");
@@ -354,7 +372,8 @@ export function ClientForm({ onSave }: ClientFormProps) {
               </Button>
             </div>
 
-            <Button type="submit" className="w-full md:w-auto">
+            <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Salvar Cliente
             </Button>
           </div>
