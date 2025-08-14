@@ -12,7 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
-import { format, isFuture, startOfToday, parseISO } from 'date-fns';
+import { format, isFuture, startOfToday, parse, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
@@ -81,7 +81,14 @@ function DashboardComponent() {
 
     const birthdayEvents: UpcomingEvent[] = clients
         .map(client => {
-            const birthDate = parseISO(client.birthDate);
+            // Correctly parse the DD/MM/YYYY format
+            const birthDate = parse(client.birthDate, 'dd/MM/yyyy', new Date());
+            
+            // Check if parsing was successful
+            if (isNaN(birthDate.getTime())) {
+                return null;
+            }
+
             const currentYear = today.getFullYear();
             let nextBirthday = new Date(currentYear, birthDate.getMonth(), birthDate.getDate());
             
@@ -98,7 +105,7 @@ function DashboardComponent() {
                 description: `Aniversário de ${client.name}`,
                 type: 'birthday' as 'birthday',
             };
-        });
+        }).filter((event): event is UpcomingEvent => event !== null); // Filter out nulls from failed parsing
         
     const manualEvts = manualEvs.map(e => ({...e, date: parseISO(e.date), description: e.title, type: 'manual' as 'manual'}));
 
