@@ -10,7 +10,7 @@ import {
   User,
   AlertTriangle,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { format, isFuture, startOfToday } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -34,19 +34,22 @@ interface UpcomingEvent {
   type: 'trip' | 'birthday' | 'manual';
 }
 
-export default function Dashboard() {
+function DashboardComponent() {
+  const [trips, setTrips] = useState(mockTrips);
+  const [clients, setClients] = useState(mockClients);
+  const [manualEvs, setManualEvs] = useState(manualEvents);
 
   const upcomingTrip = useMemo(() => {
     const today = startOfToday();
-    return mockTrips
+    return trips
       .filter(trip => trip.status === 'Em andamento' && new Date(trip.startDate) >= today)
       .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
-  }, []);
+  }, [trips]);
 
   const upcomingEvents = useMemo((): UpcomingEvent[] => {
     const today = startOfToday();
     
-    const tripEvents: UpcomingEvent[] = mockTrips
+    const tripEvents: UpcomingEvent[] = trips
       .filter(trip => new Date(trip.startDate) >= today)
       .map(trip => ({
         date: new Date(trip.startDate),
@@ -54,13 +57,18 @@ export default function Dashboard() {
         type: 'trip',
       }));
 
-    const birthdayEvents: UpcomingEvent[] = mockClients
+    const birthdayEvents: UpcomingEvent[] = clients
         .map(client => {
             const birthDate = new Date(client.birthDate);
             const currentYear = today.getFullYear();
-            const nextBirthday = new Date(currentYear, birthDate.getMonth(), birthDate.getDate());
+            let nextBirthday = new Date(currentYear, birthDate.getMonth(), birthDate.getDate());
             
-            if (nextBirthday < today) {
+            // Adjust for timezones by working with dates only
+            nextBirthday.setHours(0,0,0,0);
+            const todayDateOnly = new Date(today);
+            todayDateOnly.setHours(0,0,0,0);
+
+            if (nextBirthday < todayDateOnly) {
                 nextBirthday.setFullYear(currentYear + 1);
             }
 
@@ -71,23 +79,23 @@ export default function Dashboard() {
             };
         });
         
-    const manualEvts = manualEvents.map(e => ({...e, type: 'manual' as 'manual'}));
+    const manualEvts = manualEvs.map(e => ({...e, date: new Date(e.date), type: 'manual' as 'manual'}));
 
     return [...tripEvents, ...birthdayEvents, ...manualEvts]
       .filter(event => isFuture(event.date) || format(event.date, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd'))
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .slice(0, 4);
 
-  }, []);
+  }, [trips, clients, manualEvs]);
 
   const pendingItems = useMemo(() => {
-    return mockClients
+    return clients
       .filter(client => client.paymentStatus === 'Atrasado')
       .map(client => ({
         id: client.id,
         description: `Pagamento do cliente ${client.name} atrasado.`
       }));
-  }, []);
+  }, [clients]);
   
 
   return (
@@ -218,4 +226,20 @@ export default function Dashboard() {
       </div>
     </>
   );
+}
+
+
+export default function Dashboard() {
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    // Pode retornar um skeleton/loader aqui se preferir
+    return null; 
+  }
+
+  return <DashboardComponent />;
 }
