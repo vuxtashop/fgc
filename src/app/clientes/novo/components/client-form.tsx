@@ -4,7 +4,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { format } from "date-fns";
+import { format, parse } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarIcon, PlusCircle, Trash2, Loader2, Search } from "lucide-react";
 import React from "react";
@@ -22,12 +22,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
@@ -44,7 +38,9 @@ const emergencyContactSchema = z.object({
 const formSchema = z.object({
   cpf: z.string().min(11, { message: "CPF inválido." }),
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
-  birthDate: z.date({ required_error: "Data de nascimento é obrigatória." }),
+  birthDate: z.string().refine((val) => /^\d{2}\/\d{2}\/\d{4}$/.test(val), {
+    message: "Formato de data inválido. Use DD/MM/AAAA.",
+  }),
   rg: z.string().min(5, { message: "RG inválido." }),
   address: z.string().min(10, { message: "Endereço muito curto." }),
   whatsapp: z.string().min(10, { message: "Número de WhatsApp inválido." }),
@@ -70,6 +66,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
     defaultValues: {
       cpf: "",
       name: "",
+      birthDate: "",
       rg: "",
       address: "",
       whatsapp: "",
@@ -106,8 +103,11 @@ export function ClientForm({ onSave }: ClientFormProps) {
   };
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values);
-    onSave(values);
+    const clientData = {
+        ...values,
+        birthDate: parse(values.birthDate, 'dd/MM/yyyy', new Date())
+    };
+    onSave(clientData);
     toast({
       title: "Sucesso!",
       description: "Cliente cadastrado com sucesso.",
@@ -179,39 +179,11 @@ export function ClientForm({ onSave }: ClientFormProps) {
                 control={form.control}
                 name="birthDate"
                 render={({ field }) => (
-                  <FormItem className="flex flex-col">
+                  <FormItem>
                     <FormLabel>Data de Nascimento</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant={"outline"}
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground"
-                            )}
-                          >
-                            {field.value ? (
-                              format(field.value, "PPP", { locale: ptBR })
-                            ) : (
-                              <span>Escolha uma data</span>
-                            )}
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          disabled={(date) =>
-                            date > new Date() || date < new Date("1900-01-01")
-                          }
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <FormControl>
+                      <Input placeholder="DD/MM/AAAA" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
