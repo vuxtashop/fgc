@@ -1,9 +1,9 @@
 
 "use client"
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { Edit, PlusCircle, Search, FileDown } from "lucide-react";
+import { Edit, PlusCircle, Search, FileDown, Loader2 } from "lucide-react";
 import * as XLSX from 'xlsx';
 
 import { PageHeader } from "@/components/page-header";
@@ -28,7 +28,7 @@ import { mockClients } from "@/lib/data";
 import { Label } from "@/components/ui/label";
 import { useSearchParams } from "next/navigation";
 
-export default function ClientesPage() {
+function ClientListComponent() {
     const [clients, setClients] = useState(mockClients);
     const [nameSearchTerm, setNameSearchTerm] = useState('');
     const [cpfSearchTerm, setCpfSearchTerm] = useState('');
@@ -41,16 +41,13 @@ export default function ClientesPage() {
     }, [searchParams]);
 
     const filteredClients = useMemo(() => {
-        const lowercasedName = nameSearchTerm.toLowerCase();
-        const cleanedCpf = cpfSearchTerm.replace(/[^\d]/g, '');
-
         return clients.filter(client => {
-            const nameMatch = lowercasedName 
-                ? client.name.toLowerCase().includes(lowercasedName)
+            const nameMatch = nameSearchTerm 
+                ? client.name.toLowerCase().includes(nameSearchTerm.toLowerCase())
                 : true;
             
-            const cpfMatch = cleanedCpf
-                ? client.cpf.replace(/[^\d]/g, '').includes(cleanedCpf)
+            const cpfMatch = cpfSearchTerm
+                ? client.cpf.replace(/[^\d]/g, '').includes(cpfSearchTerm.replace(/[^\d]/g, ''))
                 : true;
 
             return nameMatch && cpfMatch;
@@ -164,5 +161,13 @@ export default function ClientesPage() {
                 </CardContent>
             </Card>
         </>
+    )
+}
+
+export default function ClientesPage() {
+    return (
+        <Suspense fallback={<div className="flex h-full w-full items-center justify-center"><Loader2 className="animate-spin h-8 w-8" /></div>}>
+            <ClientListComponent />
+        </Suspense>
     )
 }
