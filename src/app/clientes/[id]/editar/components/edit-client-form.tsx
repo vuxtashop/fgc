@@ -37,9 +37,9 @@ import { updateClient } from "@/lib/firebase/firestore";
 
 const emergencyContactSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
-  phone: z.string().min(10, { message: "Telefone inválido." }),
-  relationship: z.string().min(2, { message: "Parentesco deve ser preenchido." }),
+  name: z.string().optional(),
+  phone: z.string().optional(),
+  relationship: z.string().optional(),
 });
 
 const linkedClientSchema = z.object({
@@ -48,20 +48,19 @@ const linkedClientSchema = z.object({
 });
 
 const formSchema = z.object({
-  cpf: z.string().min(11, { message: "CPF inválido." }),
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
-  birthDate: z.string().refine((val) => /^\d{2}\/\d{2}\/\d{4}$/.test(val), {
-    message: "Formato de data inválido. Use DD/MM/AAAA.",
-  }),
-  rg: z.string().min(5, { message: "RG inválido." }),
-  address: z.string().min(10, { message: "Endereço muito curto." }),
-  whatsapp: z.string().min(10, { message: "Número de WhatsApp inválido." }),
-  email: z.string().email({ message: "E-mail inválido." }),
-  emergencyContacts: z.array(emergencyContactSchema),
+  cpf: z.string().optional(),
+  birthDate: z.string().optional(),
+  rg: z.string().optional(),
+  address: z.string().optional(),
+  whatsapp: z.string().optional(),
+  email: z.string().optional(),
+  emergencyContacts: z.array(emergencyContactSchema).optional(),
   hasDisability: z.boolean().default(false),
   disabilityDetails: z.string().optional(),
-  linkedClients: z.array(linkedClientSchema),
+  linkedClients: z.array(linkedClientSchema).optional(),
 });
+
 
 interface EditClientFormProps {
   client: Client;
@@ -141,19 +140,6 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
             <FormField
               control={form.control}
-              name="cpf"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>CPF</FormLabel>
-                  <FormControl>
-                    <Input {...field} disabled />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
               name="name"
               render={({ field }) => (
                 <FormItem>
@@ -167,10 +153,23 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
             />
             <FormField
               control={form.control}
+              name="cpf"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>CPF (Opcional)</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="birthDate"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Data de Nascimento</FormLabel>
+                  <FormLabel>Data de Nascimento (Opcional)</FormLabel>
                   <FormControl>
                     <Input placeholder="DD/MM/AAAA" {...field} />
                   </FormControl>
@@ -183,7 +182,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
               name="rg"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>RG</FormLabel>
+                  <FormLabel>RG (Opcional)</FormLabel>
                   <FormControl>
                     <Input placeholder="00.000.000-0" {...field} />
                   </FormControl>
@@ -196,7 +195,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
               name="whatsapp"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>WhatsApp</FormLabel>
+                  <FormLabel>WhatsApp (Opcional)</FormLabel>
                   <FormControl>
                     <Input placeholder="(00) 90000-0000" {...field} />
                   </FormControl>
@@ -209,7 +208,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>E-mail</FormLabel>
+                  <FormLabel>E-mail (Opcional)</FormLabel>
                   <FormControl>
                     <Input placeholder="cliente@email.com" {...field} />
                   </FormControl>
@@ -224,7 +223,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
             name="address"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Endereço Completo</FormLabel>
+                <FormLabel>Endereço Completo (Opcional)</FormLabel>
                 <FormControl>
                   <Textarea
                     placeholder="Rua, número, bairro, cidade, estado, CEP"
@@ -281,7 +280,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
           <Separator />
 
           <div>
-            <h3 className="text-lg font-medium">Contatos de Emergência</h3>
+            <h3 className="text-lg font-medium">Contatos de Emergência (Opcional)</h3>
             {emergencyContactFields.map((field, index) => (
               <div
                 key={field.id}
@@ -349,7 +348,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
           <div>
               <h3 className="text-lg font-medium mb-2 flex items-center"><Users className="mr-2 h-5 w-5" /> Clientes Vinculados</h3>
               <div className="space-y-4">
-                {linkedClientFields.map((field, index) => (
+                {(linkedClientFields || []).map((field, index) => (
                     <div key={field.id} className="flex items-end gap-4 rounded-md border p-4">
                         <div className="flex-1 space-y-2">
                              <Badge variant="secondary">{getClientName(form.getValues(`linkedClients.${index}.clientId`))}</Badge>
@@ -375,7 +374,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
                 ))}
                  <div className="flex items-end gap-2 pt-2">
                      <Select onValueChange={(clientId) => {
-                         if (clientId && !form.getValues('linkedClients').some(lc => lc.clientId === clientId)) {
+                         if (clientId && !form.getValues('linkedClients')?.some(lc => lc.clientId === clientId)) {
                             appendLinked({ clientId, relationship: "" })
                          }
                      }}>
@@ -384,7 +383,7 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
                         </SelectTrigger>
                         <SelectContent>
                             {otherClients.map(c => (
-                                <SelectItem key={c.id} value={c.id} disabled={form.getValues('linkedClients').some(lc => lc.clientId === c.id)}>
+                                <SelectItem key={c.id} value={c.id} disabled={form.getValues('linkedClients')?.some(lc => lc.clientId === c.id)}>
                                     {c.name}
                                 </SelectItem>
                             ))}

@@ -23,30 +23,27 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { Client } from "@/lib/types";
-import { getClients } from "@/lib/firebase/firestore";
 
 const emergencyContactSchema = z.object({
-  name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
-  phone: z.string().min(10, { message: "Telefone inválido." }),
-  relationship: z.string().min(2, { message: "Parentesco deve ser preenchido." }),
+  name: z.string().optional(),
+  phone: z.string().optional(),
+  relationship: z.string().optional(),
 });
 
 const formSchema = z.object({
-  cpf: z.string().min(11, { message: "CPF inválido." }),
   name: z.string().min(2, { message: "Nome deve ter no mínimo 2 caracteres." }),
-  birthDate: z.string().refine((val) => /^\d{2}\/\d{2}\/\d{4}$/.test(val), {
-    message: "Formato de data inválido. Use DD/MM/AAAA.",
-  }),
-  rg: z.string().min(5, { message: "RG inválido." }),
-  address: z.string().min(10, { message: "Endereço muito curto." }),
-  whatsapp: z.string().min(10, { message: "Número de WhatsApp inválido." }),
-  email: z.string().email({ message: "E-mail inválido." }),
-  emergencyContacts: z.array(emergencyContactSchema),
+  cpf: z.string().optional(),
+  birthDate: z.string().optional(),
+  rg: z.string().optional(),
+  address: z.string().optional(),
+  whatsapp: z.string().optional(),
+  email: z.string().optional(),
+  emergencyContacts: z.array(emergencyContactSchema).optional(),
   hasDisability: z.boolean().default(false),
   disabilityDetails: z.string().optional(),
 });
+
 
 interface ClientFormProps {
   onSave: (clientData: Omit<Client, 'id'>) => void;
@@ -54,16 +51,13 @@ interface ClientFormProps {
 
 export function ClientForm({ onSave }: ClientFormProps) {
   const { toast } = useToast();
-  const [isVerifying, setIsVerifying] = React.useState(false);
-  const [cpfVerified, setCpfVerified] = React.useState(false);
-  const [cpfExists, setCpfExists] = React.useState<boolean | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      cpf: "",
       name: "",
+      cpf: "",
       birthDate: "",
       rg: "",
       address: "",
@@ -80,33 +74,6 @@ export function ClientForm({ onSave }: ClientFormProps) {
     name: "emergencyContacts",
   });
   
-  const handleCpfVerification = async () => {
-    const cpf = form.getValues("cpf");
-    if (cpf.length < 11) {
-        toast({
-            title: "CPF Inválido",
-            description: "Por favor, insira um CPF válido para verificação.",
-            variant: "destructive"
-        })
-        return;
-    }
-    setIsVerifying(true);
-    try {
-        const clients = await getClients();
-        const clientExists = clients.some(client => client.cpf.replace(/[^\d]/g, '') === cpf.replace(/[^\d]/g, ''));
-        setCpfExists(clientExists);
-    } catch (error) {
-        toast({
-            title: "Erro na verificação",
-            description: "Não foi possível verificar o CPF. Tente novamente.",
-            variant: "destructive"
-        });
-    } finally {
-        setCpfVerified(true);
-        setIsVerifying(false);
-    }
-  };
-
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsSubmitting(true);
     const clientData: Omit<Client, 'id'> = {
@@ -123,8 +90,6 @@ export function ClientForm({ onSave }: ClientFormProps) {
           variant: "default",
         });
         form.reset();
-        setCpfVerified(false);
-        setCpfExists(null);
     } catch(e) {
         toast({
           title: "Erro!",
@@ -141,50 +106,13 @@ export function ClientForm({ onSave }: ClientFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-          control={form.control}
-          name="cpf"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>CPF</FormLabel>
-              <div className="flex gap-2">
-                <FormControl>
-                  <Input placeholder="000.000.000-00" {...field} disabled={cpfVerified} />
-                </FormControl>
-                <Button type="button" onClick={handleCpfVerification} disabled={isVerifying || cpfVerified}>
-                  {isVerifying ? <Loader2 className="animate-spin" /> : <Search />}
-                   Verificar
-                </Button>
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        
-        {cpfExists === true && (
-             <Alert variant="destructive">
-                <AlertTitle>Cliente já cadastrado!</AlertTitle>
-                <AlertDescription>
-                    Este CPF já pertence a um cliente. Verifique os dados ou edite o cliente existente.
-                </AlertDescription>
-            </Alert>
-        )}
-
-        {cpfVerified && cpfExists === false && (
           <div className="space-y-8 animate-in fade-in">
-             <Alert variant="default" className="bg-accent/50">
-                <AlertTitle>CPF disponível!</AlertTitle>
-                <AlertDescription>
-                    Pode prosseguir com o cadastro do novo cliente.
-                </AlertDescription>
-            </Alert>
-
             <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
               <FormField
                 control={form.control}
                 name="name"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="md:col-span-2">
                     <FormLabel>Nome Completo</FormLabel>
                     <FormControl>
                       <Input placeholder="Nome do cliente" {...field} />
@@ -195,10 +123,23 @@ export function ClientForm({ onSave }: ClientFormProps) {
               />
               <FormField
                 control={form.control}
+                name="cpf"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>CPF (Opcional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="000.000.000-00" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
                 name="birthDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Data de Nascimento</FormLabel>
+                    <FormLabel>Data de Nascimento (Opcional)</FormLabel>
                     <FormControl>
                       <Input placeholder="DD/MM/AAAA" {...field} />
                     </FormControl>
@@ -211,7 +152,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
                 name="rg"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>RG</FormLabel>
+                    <FormLabel>RG (Opcional)</FormLabel>
                     <FormControl>
                       <Input placeholder="00.000.000-0" {...field} />
                     </FormControl>
@@ -224,7 +165,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
                 name="whatsapp"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>WhatsApp</FormLabel>
+                    <FormLabel>WhatsApp (Opcional)</FormLabel>
                     <FormControl>
                       <Input placeholder="(00) 90000-0000" {...field} />
                     </FormControl>
@@ -237,7 +178,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>E-mail</FormLabel>
+                    <FormLabel>E-mail (Opcional)</FormLabel>
                     <FormControl>
                       <Input placeholder="cliente@email.com" {...field} />
                     </FormControl>
@@ -252,7 +193,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
               name="address"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Endereço Completo</FormLabel>
+                  <FormLabel>Endereço Completo (Opcional)</FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="Rua, número, bairro, cidade, estado, CEP"
@@ -309,7 +250,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
             <Separator />
 
             <div>
-              <h3 className="text-lg font-medium">Contatos de Emergência</h3>
+              <h3 className="text-lg font-medium">Contatos de Emergência (Opcional)</h3>
               {fields.map((field, index) => (
                 <div
                   key={field.id}
@@ -377,7 +318,6 @@ export function ClientForm({ onSave }: ClientFormProps) {
               Salvar Cliente
             </Button>
           </div>
-        )}
       </form>
     </Form>
   );
