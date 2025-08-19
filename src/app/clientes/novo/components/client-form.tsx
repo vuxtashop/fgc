@@ -46,7 +46,7 @@ const formSchema = z.object({
 
 
 interface ClientFormProps {
-  onSave: (clientData: Omit<Client, 'id'>) => void;
+  onSave: (clientData: Omit<Client, 'id'>) => Promise<void>;
 }
 
 export function ClientForm({ onSave }: ClientFormProps) {
@@ -86,7 +86,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
         await onSave(clientData);
         toast({
           title: "Sucesso!",
-          description: "Cliente cadastrado com sucesso.",
+          description: `Cliente "${values.name}" cadastrado com sucesso.`,
           variant: "default",
         });
         form.reset();

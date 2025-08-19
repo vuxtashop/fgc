@@ -7,18 +7,21 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import type { Client } from "@/lib/types";
 import { addClient } from "@/lib/firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 export default function NovoClientePage() {
   const router = useRouter();
+  const { toast } = useToast();
 
   const handleClientSave = async (newClientData: Omit<Client, 'id'>) => {
     try {
       const newClientId = await addClient(newClientData);
-      // Optional: Redirect to the edit page of the new client or back to the list
-      router.push(`/clientes/${newClientId}/editar`);
+      // A notificação de sucesso já é mostrada dentro do ClientForm
+      // Apenas a navegação é removida daqui
     } catch (error) {
       console.error("Failed to save client:", error);
-      // Handle error, maybe show a toast message
+      // O erro já é tratado no ClientForm, mas podemos adicionar um log aqui se necessário
+      throw error; // Propaga o erro para que o formulário saiba que a submissão falhou
     }
   };
 
