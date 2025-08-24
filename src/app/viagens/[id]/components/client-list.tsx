@@ -284,11 +284,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <CardTitle>Clientes na Viagem ({trip.clients.length} / {trip.maxReservations})</CardTitle>
                 <CardDescription>Adicione e gerencie os clientes para esta viagem.</CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
                  <Button asChild variant="secondary">
                     <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
                         <ListChecks className="mr-2 h-4 w-4"/>
                         Lista de Presença
+                    </Link>
+                 </Button>
+                 <Button asChild variant="secondary">
+                    <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
+                        <ShieldCheck className="mr-2 h-4 w-4"/>
+                        Lista Seguro
                     </Link>
                  </Button>
                  <Button onClick={handleExport} variant="outline">
