@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import { PageHeader } from "@/components/page-header";
 import { TripCard } from "./components/trip-card";
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,7 @@ import * as XLSX from 'xlsx';
 import { getTrips, updateTrip } from '@/lib/firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-export default function ViagensPage() {
+function TripsComponent() {
     const [trips, setTrips] = useState<Trip[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -85,7 +85,7 @@ export default function ViagensPage() {
         })));
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Viagens");
-        XLSX.utils.writeFile(workbook, "Viagens.xlsx");
+        XLSX.writeFile(workbook, "Viagens.xlsx");
     };
 
     return (
@@ -188,4 +188,12 @@ export default function ViagensPage() {
             )}
         </>
     )
+}
+
+export default function ViagensPage() {
+    return (
+        <Suspense fallback={<div className="flex h-full w-full items-center justify-center"><Loader2 className="animate-spin h-8 w-8" /></div>}>
+            <TripsComponent />
+        </Suspense>
+    );
 }

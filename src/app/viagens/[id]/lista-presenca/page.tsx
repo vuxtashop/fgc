@@ -80,6 +80,8 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                     <TableRow>
                         <TableHead className="w-[50px]">Nº</TableHead>
                         <TableHead>Nome do Cliente</TableHead>
+                        <TableHead className="w-[150px]">CPF</TableHead>
+                        <TableHead className="w-[180px]">Data de Nascimento</TableHead>
                         <TableHead className="w-[150px] text-center">Seguro Viagem</TableHead>
                         <TableHead className="w-[150px] text-center">Presente</TableHead>
                     </TableRow>
@@ -92,6 +94,8 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                                 <TableRow key={client.id}>
                                     <TableCell className="font-medium">{index + 1}</TableCell>
                                     <TableCell>{client.name}</TableCell>
+                                    <TableCell>{client.cpf}</TableCell>
+                                    <TableCell>{client.birthDate}</TableCell>
                                     <TableCell className="text-center">
                                         {client.hasInsurance ? (
                                             <div className="flex items-center justify-center gap-1 text-green-600">
@@ -109,7 +113,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                         ))
                     ) : (
                          <TableRow>
-                            <TableCell colSpan={4} className="h-24 text-center">
+                            <TableCell colSpan={6} className="h-24 text-center">
                                 Nenhum cliente nesta viagem.
                             </TableCell>
                         </TableRow>

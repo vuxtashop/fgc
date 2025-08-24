@@ -75,7 +75,7 @@ function ClientListComponent() {
         })));
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Clientes");
-        XLSX.utils.writeFile(workbook, "Clientes.xlsx");
+        XLSX.writeFile(workbook, "Clientes.xlsx");
     };
 
     return (

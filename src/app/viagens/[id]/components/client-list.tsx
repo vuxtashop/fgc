@@ -37,7 +37,6 @@ import * as XLSX from 'xlsx';
 import Link from "next/link"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -272,7 +271,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, `Clientes-${trip.title}`);
-    XLSX.utils.writeFile(workbook, `Clientes-${trip.title.replace(/\s+/g, '_')}.xlsx`);
+    XLSX.writeFile(workbook, `Clientes-${trip.title.replace(/\s+/g, '_')}.xlsx`);
   };
 
   return (
