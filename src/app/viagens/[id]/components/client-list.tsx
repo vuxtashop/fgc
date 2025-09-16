@@ -240,21 +240,24 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   }, [trip.clients, searchTerm, statusFilter]);
   
   const availableClientsToAdd = useMemo(() => {
-    const lowercasedTerm = searchClientTerm.toLowerCase();
-    
-    // First, get all clients that are not already in the trip
     const allAvailable = allClients.filter(mc => !trip.clients.some(c => c.id === mc.id));
-
-    // Then, if there is a search term, filter this available list
-    if (searchClientTerm) {
-        return allAvailable.filter(
-            mc => mc.name.toLowerCase().includes(lowercasedTerm) || 
-                  (mc.cpf && mc.cpf.replace(/[^\d]/g, '').includes(searchClientTerm.replace(/[^\d]/g, '')))
-        );
-    }
     
-    // Otherwise, return the full available list
-    return allAvailable;
+    if (!searchClientTerm) {
+        return allAvailable;
+    }
+
+    const normalizedSearchTerm = searchClientTerm
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+
+    return allAvailable.filter(
+        mc => mc.name
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .includes(normalizedSearchTerm)
+    );
   }, [searchClientTerm, trip.clients, allClients]);
 
   const handleExport = () => {
@@ -507,7 +510,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <DialogHeader>
                 <DialogTitle>Adicionar Cliente à Viagem</DialogTitle>
                 <DialogDescription>
-                    Busque por nome ou CPF e adicione clientes a esta viagem.
+                    Busque por nome e adicione clientes a esta viagem.
                 </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 my-4">
@@ -533,7 +536,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <div className="relative my-4">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                    placeholder="Buscar cliente por nome ou CPF..."
+                    placeholder="Buscar cliente por nome..."
                     className="pl-10"
                     value={searchClientTerm}
                     onChange={(e) => setSearchClientTerm(e.target.value)}
