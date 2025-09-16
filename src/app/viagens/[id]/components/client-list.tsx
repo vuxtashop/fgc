@@ -246,10 +246,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const allAvailable = allClients.filter(mc => !trip.clients.some(c => c.id === mc.id));
 
     // Then, if there is a search term, filter this available list
-    if (lowercasedTerm) {
+    if (searchClientTerm) {
         return allAvailable.filter(
             mc => mc.name.toLowerCase().includes(lowercasedTerm) || 
-                  (mc.cpf && mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, '')))
+                  (mc.cpf && mc.cpf.replace(/[^\d]/g, '').includes(searchClientTerm.replace(/[^\d]/g, '')))
         );
     }
     
