@@ -243,12 +243,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .includes(normalizedSearchTerm);
-
-      const cpfMatch = (client.cpf || '').replace(/[^\d]/g, '').includes(searchTerm.replace(/[^\d]/g, ''));
       
-      const searchTermMatch = nameMatch || cpfMatch;
       const statusMatch = statusFilter === 'all' || client.paymentStatus === statusFilter;
-      return searchTermMatch && statusMatch;
+      return nameMatch && statusMatch;
     });
   }, [trip.clients, searchTerm, statusFilter]);
   
@@ -332,7 +329,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <div className="relative flex-grow">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
-                    placeholder="Buscar cliente na viagem por nome ou CPF..." 
+                    placeholder="Buscar cliente na viagem por nome..." 
                     className="pl-10"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
