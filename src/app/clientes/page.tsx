@@ -52,12 +52,21 @@ function ClientListComponent() {
 
     const filteredClients = useMemo(() => {
         return clients.filter(client => {
+            const normalizedSearchTerm = nameSearchTerm
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+
             const nameMatch = nameSearchTerm 
-                ? client.name.toLowerCase().includes(nameSearchTerm.toLowerCase())
+                ? client.name
+                    .toLowerCase()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .includes(normalizedSearchTerm)
                 : true;
             
             const cpfMatch = cpfSearchTerm
-                ? client.cpf.replace(/[^\d]/g, '').includes(cpfSearchTerm.replace(/[^\d]/g, ''))
+                ? (client.cpf || '').replace(/[^\d]/g, '').includes(cpfSearchTerm.replace(/[^\d]/g, ''))
                 : true;
 
             return nameMatch && cpfMatch;
