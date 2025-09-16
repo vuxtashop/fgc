@@ -5,7 +5,7 @@ import { useMemo, useState, useEffect, useCallback } from 'react';
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
-import { addDays, format, parse, parseISO } from 'date-fns';
+import { addDays, format, parse, isWithinInterval, startOfDay } from 'date-fns';
 import { Loader2 } from 'lucide-react';
 import type { Trip, Client } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
@@ -13,15 +13,22 @@ import { getTrips, getClients } from '@/lib/firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { ptBR } from 'date-fns/locale';
 
-interface Event {
-    date: Date;
+interface TripInterval {
+    start: Date;
+    end: Date;
     title: string;
-    type: 'trip' | 'birthday';
+}
+
+interface Birthday {
+    month: number;
+    day: number;
+    title: string;
 }
 
 export default function AgendaPage() {
     const [date, setDate] = useState<Date | undefined>(new Date());
-    const [events, setEvents] = useState<Event[]>([]);
+    const [tripIntervals, setTripIntervals] = useState<TripInterval[]>([]);
+    const [birthdays, setBirthdays] = useState<Birthday[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { toast } = useToast();
 
@@ -33,34 +40,23 @@ export default function AgendaPage() {
                 getClients(),
             ]);
 
-            const tripEvents: Event[] = [];
-            tripsData.forEach((trip: Trip) => {
-                let currentDate = parseISO(trip.startDate);
-                const endDate = parseISO(trip.endDate);
-                 // Adiciona um dia para incluir a data final no loop
-                const inclusiveEndDate = addDays(endDate, 1);
-                
-                while(currentDate < inclusiveEndDate) {
-                    tripEvents.push({ date: new Date(currentDate), title: trip.title, type: 'trip' });
-                    currentDate = addDays(currentDate, 1);
-                }
-            });
+            const intervals: TripInterval[] = tripsData.map((trip: Trip) => ({
+                start: startOfDay(new Date(trip.startDate)),
+                end: startOfDay(new Date(trip.endDate)),
+                title: trip.title,
+            }));
+            setTripIntervals(intervals);
             
-            const birthdayEvents: Event[] = clientsData.map((client: Client) => {
+            const birthdayEvents: Birthday[] = clientsData.map((client: Client) => {
                 const birthDate = parse(client.birthDate, 'dd/MM/yyyy', new Date());
-                const currentYear = new Date().getFullYear();
-                let nextBirthday = new Date(currentYear, birthDate.getMonth(), birthDate.getDate());
-                if (nextBirthday < new Date()) {
-                    nextBirthday.setFullYear(currentYear + 1);
-                }
                 return {
-                    date: nextBirthday,
+                    month: birthDate.getMonth(),
+                    day: birthDate.getDate(),
                     title: `Aniversário de ${client.name}`,
-                    type: 'birthday'
                 };
-            });
+            }).filter(b => !isNaN(b.month)); // Filter out invalid dates
+            setBirthdays(birthdayEvents);
 
-            setEvents([...tripEvents, ...birthdayEvents]);
         } catch (error) {
             console.error(error);
             toast({ title: "Erro", description: "Não foi possível carregar os eventos.", variant: "destructive" });
@@ -75,47 +71,41 @@ export default function AgendaPage() {
 
     const selectedDayEvents = useMemo(() => {
         if (!date) return [];
-        const selectedDateStr = format(date, 'yyyy-MM-dd');
+        const selected = startOfDay(date);
+        
+        const tripEvents = tripIntervals
+            .filter(interval => isWithinInterval(selected, { start: interval.start, end: interval.end }))
+            .map(trip => ({ title: trip.title, type: 'trip' as const }));
 
-        return events
-            .filter(event => {
-                // For birthdays, we need to check if the event date falls on the selected date, regardless of year.
-                if (event.type === 'birthday') {
-                    return format(event.date, 'MM-dd') === format(date, 'MM-dd');
-                }
-                // For trips, we match the exact date.
-                return format(event.date, 'yyyy-MM-dd') === selectedDateStr;
-            })
-            .sort((a,b) => a.title.localeCompare(b.title));
-    }, [date, events]);
+        const birthdayEvents = birthdays
+            .filter(b => b.month === selected.getMonth() && b.day === selected.getDate())
+            .map(b => ({ title: b.title, type: 'birthday' as const }));
+
+        return [...tripEvents, ...birthdayEvents].sort((a,b) => a.title.localeCompare(b.title));
+    }, [date, tripIntervals, birthdays]);
     
-    // Custom Day component to show dots for events
-    const DayWithDot: React.FC<{ date: Date }> = ({ date }) => {
-        const dayEvents = events.filter(event => format(event.date, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
-        const eventTypes = Array.from(new Set(dayEvents.map(e => e.type)));
-
-        // Use DayPicker's internal Day component to keep all its functionality
-        const Day = require('react-day-picker').Day;
+    const DayWithDot = useCallback(({ date, ...props }: { date: Date } & any) => {
+        const dayStart = startOfDay(date);
+        
+        const hasTrip = tripIntervals.some(interval => 
+            isWithinInterval(dayStart, { start: interval.start, end: interval.end })
+        );
+        const hasBirthday = birthdays.some(b => 
+            b.month === dayStart.getMonth() && b.day === dayStart.getDate()
+        );
 
         return (
             <div className="relative">
-                <Day date={date} />
-                {eventTypes.length > 0 && (
+                {props.children}
+                {(hasTrip || hasBirthday) && (
                     <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1 pointer-events-none">
-                        {eventTypes.map(type => (
-                            <div 
-                                key={type} 
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                    type === 'trip' ? 'bg-event-trip' : 'bg-event-birthday'
-                                }`}
-                            />
-                        ))}
+                        {hasTrip && <div className="h-1.5 w-1.5 rounded-full bg-event-trip" />}
+                        {hasBirthday && <div className="h-1.5 w-1.5 rounded-full bg-event-birthday" />}
                     </div>
                 )}
             </div>
         );
-    };
-
+    }, [tripIntervals, birthdays]);
 
     return (
         <>
@@ -136,7 +126,7 @@ export default function AgendaPage() {
                                 className="rounded-md"
                                 locale={ptBR}
                                 components={{
-                                    Day: ({ date }) => <DayWithDot date={date} />,
+                                    DayContent: DayWithDot,
                                 }}
                             />
                         )}
