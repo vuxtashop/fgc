@@ -4,7 +4,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { PlusCircle, Trash2, Loader2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Loader2, Users } from "lucide-react";
 import React from "react";
 
 import { cn } from "@/lib/utils";
@@ -24,11 +24,24 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import type { Client } from "@/lib/types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 
 const emergencyContactSchema = z.object({
   name: z.string().optional(),
   phone: z.string().optional(),
   relationship: z.string().optional(),
+});
+
+const linkedClientSchema = z.object({
+  clientId: z.string(),
+  relationship: z.string().min(2, { message: "Relacionamento deve ser preenchido." }),
 });
 
 const formSchema = z.object({
@@ -42,14 +55,16 @@ const formSchema = z.object({
   emergencyContacts: z.array(emergencyContactSchema).optional(),
   hasDisability: z.boolean().default(false),
   disabilityDetails: z.string().optional(),
+  linkedClients: z.array(linkedClientSchema).optional(),
 });
 
 
 interface ClientFormProps {
   onSave: (clientData: Omit<Client, 'id'>) => Promise<void>;
+  otherClients: Client[];
 }
 
-export function ClientForm({ onSave }: ClientFormProps) {
+export function ClientForm({ onSave, otherClients }: ClientFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -66,19 +81,24 @@ export function ClientForm({ onSave }: ClientFormProps) {
       emergencyContacts: [],
       hasDisability: false,
       disabilityDetails: "",
+      linkedClients: [],
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields: emergencyContactFields, append: appendEmergency, remove: removeEmergency } = useFieldArray({
     control: form.control,
     name: "emergencyContacts",
+  });
+
+  const { fields: linkedClientFields, append: appendLinked, remove: removeLinked } = useFieldArray({
+    control: form.control,
+    name: "linkedClients",
   });
   
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsSubmitting(true);
     const clientData: Omit<Client, 'id'> = {
         ...values,
-        linkedClients: [],
         paymentStatus: 'Pendente',
         amountPaid: 0,
     };
@@ -102,6 +122,10 @@ export function ClientForm({ onSave }: ClientFormProps) {
   }
   
   const watchHasDisability = form.watch("hasDisability");
+  
+  const getClientName = (clientId: string) => {
+    return otherClients.find(c => c.id === clientId)?.name || "Cliente desconhecido";
+  };
 
   return (
     <Form {...form}>
@@ -251,7 +275,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
 
             <div>
               <h3 className="text-lg font-medium">Contatos de Emergência (Opcional)</h3>
-              {fields.map((field, index) => (
+              {emergencyContactFields.map((field, index) => (
                 <div
                   key={field.id}
                   className="mt-4 grid grid-cols-1 items-end gap-4 rounded-md border p-4 md:grid-cols-[1fr_1fr_1fr_auto]"
@@ -295,7 +319,7 @@ export function ClientForm({ onSave }: ClientFormProps) {
                       </FormItem>
                     )}
                   />
-                  <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
+                  <Button type="button" variant="destructive" size="icon" onClick={() => removeEmergency(index)}>
                     <Trash2 className="h-4 w-4" />
                     <span className="sr-only">Remover Contato</span>
                   </Button>
@@ -306,12 +330,63 @@ export function ClientForm({ onSave }: ClientFormProps) {
                 variant="outline"
                 size="sm"
                 className="mt-4"
-                onClick={() => append({ name: "", phone: "", relationship: "" })}
+                onClick={() => appendEmergency({ name: "", phone: "", relationship: "" })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Adicionar Contato
               </Button>
             </div>
+
+            <Separator />
+            
+            <div>
+              <h3 className="text-lg font-medium mb-2 flex items-center"><Users className="mr-2 h-5 w-5" /> Clientes Vinculados (Opcional)</h3>
+              <div className="space-y-4">
+                {(linkedClientFields || []).map((field, index) => (
+                    <div key={field.id} className="flex items-end gap-4 rounded-md border p-4">
+                        <div className="flex-1 space-y-2">
+                             <Badge variant="secondary">{getClientName(form.getValues(`linkedClients.${index}.clientId`))}</Badge>
+                            <FormField
+                                control={form.control}
+                                name={`linkedClients.${index}.relationship`}
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Relacionamento</FormLabel>
+                                    <FormControl>
+                                    <Input {...field} placeholder="Ex: Esposa, Filho(a), Amigo(a)" />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                         <Button type="button" variant="destructive" size="icon" onClick={() => removeLinked(index)}>
+                            <Trash2 className="h-4 w-4" />
+                            <span className="sr-only">Remover Vínculo</span>
+                        </Button>
+                    </div>
+                ))}
+                 <div className="flex items-end gap-2 pt-2">
+                     <Select onValueChange={(clientId) => {
+                         if (clientId && !form.getValues('linkedClients')?.some(lc => lc.clientId === clientId)) {
+                            appendLinked({ clientId, relationship: "" })
+                         }
+                     }}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Vincular outro cliente" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {otherClients.map(c => (
+                                <SelectItem key={c.id} value={c.id} disabled={form.getValues('linkedClients')?.some(lc => lc.clientId === c.id)}>
+                                    {c.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                 </div>
+              </div>
+          </div>
+
 
             <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
