@@ -256,7 +256,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             .toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
-            .includes(normalizedSearchTerm)
+            .startsWith(normalizedSearchTerm)
     );
   }, [searchClientTerm, trip.clients, allClients]);
 
