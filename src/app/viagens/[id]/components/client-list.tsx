@@ -241,16 +241,20 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   
   const availableClientsToAdd = useMemo(() => {
     const lowercasedTerm = searchClientTerm.toLowerCase();
+    
+    // First, get all clients that are not already in the trip
     const allAvailable = allClients.filter(mc => !trip.clients.some(c => c.id === mc.id));
 
-    if (!lowercasedTerm) {
-      return allAvailable;
+    // Then, if there is a search term, filter this available list
+    if (lowercasedTerm) {
+        return allAvailable.filter(
+            mc => mc.name.toLowerCase().includes(lowercasedTerm) || 
+                  (mc.cpf && mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, '')))
+        );
     }
-
-    return allAvailable.filter(
-        mc => mc.name.toLowerCase().includes(lowercasedTerm) || 
-              mc.cpf.replace(/[^\d]/g, '').includes(lowercasedTerm.replace(/[^\d]/g, ''))
-    );
+    
+    // Otherwise, return the full available list
+    return allAvailable;
   }, [searchClientTerm, trip.clients, allClients]);
 
   const handleExport = () => {
@@ -550,7 +554,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         </div>
                     ))
                 ) : (
-                    <p className="text-center text-muted-foreground py-4">Digite para buscar clientes ou todos já foram adicionados.</p>
+                    <p className="text-center text-muted-foreground py-4">Nenhum cliente encontrado ou todos já foram adicionados.</p>
                 )}
             </div>
             <DialogFooter>
