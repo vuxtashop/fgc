@@ -37,6 +37,7 @@ import * as XLSX from 'xlsx';
 import Link from "next/link"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -75,37 +76,59 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
     const amountPaid = client.amountPaid || 0;
+    const totalValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const remainingBalance = totalValue - amountPaid;
 
+    // Cabeçalho
     doc.setFontSize(22);
     doc.text("Recibo de Pagamento", 105, 20, { align: 'center' });
-
     doc.setFontSize(12);
     doc.text(`Viagem: ${trip.title}`, 20, 40);
     doc.text(`Destino: ${trip.destination}`, 20, 50);
     doc.text(`Data: ${format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`, 20, 60);
+    doc.line(20, 70, 190, 70);
 
-    doc.line(20, 70, 190, 70); // separator
-
+    // Informações do Cliente
     doc.setFontSize(14);
     doc.text("Recebemos de:", 20, 80);
     doc.setFontSize(12);
     doc.text(client.name, 22, 87);
-    doc.text(`CPF: ${client.cpf}`, 22, 94);
+    if (client.cpf) doc.text(`CPF: ${client.cpf}`, 22, 94);
 
+    // Valores
     doc.setFontSize(14);
-    doc.text("O valor de:", 20, 110);
+    doc.text("Resumo Financeiro:", 20, 110);
     doc.setFontSize(12);
-    doc.text(`R$ ${amountPaid.toFixed(2)}`, 22, 117);
-    
-    doc.setFontSize(10);
-    doc.text(
-      "Este recibo é referente ao pagamento (parcial ou total) da viagem mencionada acima.",
-      20,
-      140
-    );
-    
-    doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
+    doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, 117);
+    doc.setTextColor(0, 128, 0); // Verde
+    doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, 124);
+    doc.setTextColor(255, 0, 0); // Vermelho
+    doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, 131);
+    doc.setTextColor(0, 0, 0); // Preto
 
+    // Clientes Vinculados
+    const linkedClientIds = client.linkedClients?.map(lc => lc.clientId) || [];
+    const linkedClientsOnTrip = trip.clients.filter(c => linkedClientIds.includes(c.id));
+
+    if (linkedClientsOnTrip.length > 0) {
+        doc.setFontSize(14);
+        doc.text("Valores Vinculados:", 20, 150);
+        
+        const tableData = linkedClientsOnTrip.map(linkedClient => {
+            const linkedTotalValue = linkedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+            return [linkedClient.name, `R$ ${linkedTotalValue.toFixed(2)}`];
+        });
+
+        (doc as any).autoTable({
+            startY: 155,
+            head: [['Nome', 'Valor Total']],
+            body: tableData,
+            theme: 'striped',
+            headStyles: { fillColor: [22, 163, 74] },
+        });
+    }
+
+    doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
     toast({
       title: "Recibo Gerado",
       description: `O recibo para ${client.name} foi gerado e o download foi iniciado.`,
@@ -578,3 +601,5 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
+
+    
