@@ -233,7 +233,20 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const filteredPageClients = useMemo(() => {
     return trip.clients.filter(client => {
-      const searchTermMatch = client.name.toLowerCase().includes(searchTerm.toLowerCase()) || client.cpf.includes(searchTerm);
+        const normalizedSearchTerm = searchTerm
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+
+        const nameMatch = client.name
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .includes(normalizedSearchTerm);
+
+      const cpfMatch = (client.cpf || '').replace(/[^\d]/g, '').includes(searchTerm.replace(/[^\d]/g, ''));
+      
+      const searchTermMatch = nameMatch || cpfMatch;
       const statusMatch = statusFilter === 'all' || client.paymentStatus === statusFilter;
       return searchTermMatch && statusMatch;
     });
