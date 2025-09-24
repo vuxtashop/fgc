@@ -41,6 +41,7 @@ import 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Switch } from "@/components/ui/switch"
+import { getClientTotalValue } from "@/lib/utils"
 
 interface ClientListProps {
   trip: Trip;
@@ -63,36 +64,30 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [paymentValue, setPaymentValue] = useState<string>('');
   const [isOverwriteTotal, setIsOverwriteTotal] = useState(false);
-
-  const getClientTotalValue = useCallback((client: TripClient) => {
-    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-    const discountValue = client.discount || 0;
-    return baseValue - discountValue;
-  }, [trip]);
   
   const remainingBalance = useMemo(() => {
     if (!selectedClient) return 0;
-    const totalValue = getClientTotalValue(selectedClient);
+    const totalValue = getClientTotalValue(selectedClient, trip);
     const amountPaid = selectedClient.amountPaid || 0;
     return totalValue - amountPaid;
-  }, [selectedClient, getClientTotalValue]);
+  }, [selectedClient, trip]);
 
   const showPaymentWarning = useMemo(() => {
     if (!paymentValue || !selectedClient) return false;
     const paymentAmount = parseFloat(paymentValue);
     
     if (isOverwriteTotal) {
-        const totalValue = getClientTotalValue(selectedClient);
+        const totalValue = getClientTotalValue(selectedClient, trip);
         return paymentAmount > totalValue;
     } else {
         return paymentAmount > remainingBalance;
     }
-  }, [paymentValue, selectedClient, remainingBalance, isOverwriteTotal, getClientTotalValue]);
+  }, [paymentValue, selectedClient, remainingBalance, isOverwriteTotal, trip]);
 
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
     const amountPaid = client.amountPaid || 0;
-    const totalValue = getClientTotalValue(client);
+    const totalValue = getClientTotalValue(client, trip);
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
     const remainingBalance = totalValue - amountPaid;
@@ -144,7 +139,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         doc.text("Valores Vinculados:", 20, nextY);
         
         const tableData = linkedClientsOnTrip.map(linkedClient => {
-            const linkedTotalValue = getClientTotalValue(linkedClient);
+            const linkedTotalValue = getClientTotalValue(linkedClient, trip);
             return [linkedClient.name, `R$ ${linkedTotalValue.toFixed(2)}`];
         });
 
@@ -187,7 +182,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
     
     const totalPaid = isOverwriteTotal ? amountPaid : (selectedClient.amountPaid || 0) + amountPaid;
-    const totalValue = getClientTotalValue(selectedClient);
+    const totalValue = getClientTotalValue(selectedClient, trip);
 
     let newStatus: PaymentStatus = 'Pendente';
     if (totalPaid >= totalValue) {
@@ -278,12 +273,36 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   }, [trip.clients, onClientListUpdate]);
 
   const handleUpdateDiscount = useCallback((clientId: string, newDiscount: string) => {
+    const client = trip.clients.find(c => c.id === clientId);
+    if (!client) return;
+  
     const discountValue = parseFloat(newDiscount);
-    const updatedClients = trip.clients.map(c => 
-      c.id === clientId ? { ...c, discount: isNaN(discountValue) ? 0 : discountValue } : c
+    const validatedDiscount = isNaN(discountValue) ? 0 : discountValue;
+  
+    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const amountPaid = client.amountPaid || 0;
+    const remainingBalance = baseValue - amountPaid;
+  
+    if (validatedDiscount > remainingBalance) {
+      toast({
+        title: "Desconto excessivo",
+        description: `O desconto não pode ser maior que o saldo devedor de R$ ${remainingBalance.toFixed(2)}.`,
+        variant: "destructive",
+      });
+      // Optionally, reset the input field
+      const input = document.getElementById(`discount-${clientId}`) as HTMLInputElement;
+      if (input) input.value = client.discount?.toString() || '';
+      return;
+    }
+  
+    const newTotalValue = baseValue - validatedDiscount;
+    const newStatus = newTotalValue <= amountPaid ? 'Pago' : client.paymentStatus;
+  
+    const updatedClients = trip.clients.map(c =>
+      c.id === clientId ? { ...c, discount: validatedDiscount, paymentStatus: newStatus } : c
     );
     onClientListUpdate(updatedClients);
-  }, [trip.clients, onClientListUpdate]);
+  }, [trip, onClientListUpdate, toast]);
 
 
   const getStatusVariant = (status: PaymentStatus | undefined) => {
@@ -340,7 +359,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const handleExport = () => {
     const worksheet = XLSX.utils.json_to_sheet(filteredPageClients.map(c => {
-        const totalValue = getClientTotalValue(c);
+        const totalValue = getClientTotalValue(c, trip);
         const amountPaid = c.amountPaid || 0;
         const remainingBalance = totalValue - amountPaid;
         return {
@@ -420,7 +439,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             {filteredPageClients.length > 0 ? (
                 <Accordion type="single" collapsible className="w-full">
                     {filteredPageClients.map((client) => {
-                       const totalValue = getClientTotalValue(client);
+                       const totalValue = getClientTotalValue(client, trip);
                        const amountPaid = client.amountPaid || 0;
                        const remainingBalance = totalValue - amountPaid;
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;

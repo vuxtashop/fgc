@@ -1,6 +1,20 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import type { Trip, TripClient } from "./types"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
+}
+
+/**
+ * Calculates the total value a client has to pay for a specific trip,
+ * considering if they pay half price and any applicable discounts.
+ * @param client The client object, which may contain trip-specific details.
+ * @param trip The trip object containing base price information.
+ * @returns The final calculated value for the client.
+ */
+export function getClientTotalValue(client: TripClient, trip: Trip): number {
+  const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+  const discountValue = client.discount || 0;
+  return baseValue - discountValue;
 }

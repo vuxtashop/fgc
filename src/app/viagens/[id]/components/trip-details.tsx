@@ -20,6 +20,7 @@ import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { EditTripForm } from "./edit-trip-form"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { getClientTotalValue } from "@/lib/utils"
 
 interface TripDetailsProps {
   trip: Trip
@@ -87,8 +88,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const totalCost = totalPartnerCost + totalOtherCost;
 
   const estimatedRevenue = trip.clients.reduce((sum, client) => {
-      const value = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-      return sum + value;
+    return sum + getClientTotalValue(client, trip);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
