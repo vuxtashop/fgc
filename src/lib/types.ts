@@ -13,6 +13,12 @@ export interface LinkedClient {
   relationship: string;
 }
 
+export interface Payment {
+  id: string;
+  amount: number;
+  date: string; // ISO string date
+}
+
 // Firestore requires serializable data, so Date objects are often stored as Timestamps or ISO strings.
 // We'll use string for simplicity in the client-side type definitions.
 export interface Client {
@@ -27,8 +33,9 @@ export interface Client {
   emergencyContacts: EmergencyContact[];
   hasDisability: boolean;
   disabilityDetails?: string;
+  // paymentStatus and amountPaid might be deprecated on the root client in favor of trip-specific tracking
   paymentStatus?: PaymentStatus;
-  amountPaid?: number;
+  amountPaid?: number; 
   linkedClients?: LinkedClient[];
   isHalfPrice?: boolean;
 }
@@ -52,10 +59,11 @@ export interface TripClient extends Client {
     // Trip-specific details for a client
     hasInsurance?: boolean;
     discount?: number;
+    payments?: Payment[]; // Replaces amountPaid
 }
 
 export interface Trip {
-  id: string;
+  id:string;
   title: string;
   destination: string;
   estimatedValue: number;

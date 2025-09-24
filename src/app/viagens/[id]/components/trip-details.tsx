@@ -92,7 +92,8 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
-    return sum + (client.amountPaid || 0);
+    const clientTotalPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    return sum + clientTotalPaid;
   }, 0);
   
   const estimatedProfit = estimatedRevenue - totalCost;

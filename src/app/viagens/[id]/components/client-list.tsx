@@ -1,7 +1,7 @@
 
 "use client"
 
-import type { Trip, PaymentStatus, Client, TripClient } from "@/lib/types"
+import type { Trip, PaymentStatus, Client, TripClient, Payment } from "@/lib/types"
 import {
   Card,
   CardContent,
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, AlertCircle, ShieldCheck } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, AlertCircle, ShieldCheck, CalendarIcon } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -38,10 +38,12 @@ import Link from "next/link"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Switch } from "@/components/ui/switch"
 import { getClientTotalValue } from "@/lib/utils"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Calendar } from "@/components/ui/calendar"
+import { cn } from "@/lib/utils"
 
 interface ClientListProps {
   trip: Trip;
@@ -62,31 +64,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [hasInsurance, setHasInsurance] = useState(false);
   const [discount, setDiscount] = useState('');
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
-  const [paymentValue, setPaymentValue] = useState<string>('');
-  const [isOverwriteTotal, setIsOverwriteTotal] = useState(false);
   
-  const remainingBalance = useMemo(() => {
-    if (!selectedClient) return 0;
-    const totalValue = getClientTotalValue(selectedClient, trip);
-    const amountPaid = selectedClient.amountPaid || 0;
-    return totalValue - amountPaid;
-  }, [selectedClient, trip]);
+  const [newPaymentAmount, setNewPaymentAmount] = useState('');
+  const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
 
-  const showPaymentWarning = useMemo(() => {
-    if (!paymentValue || !selectedClient) return false;
-    const paymentAmount = parseFloat(paymentValue);
-    
-    if (isOverwriteTotal) {
-        const totalValue = getClientTotalValue(selectedClient, trip);
-        return paymentAmount > totalValue;
-    } else {
-        return paymentAmount > remainingBalance;
-    }
-  }, [paymentValue, selectedClient, remainingBalance, isOverwriteTotal, trip]);
+  const getAmountPaid = (client: TripClient) => {
+    return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+  }
 
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
-    const amountPaid = client.amountPaid || 0;
+    const amountPaid = getAmountPaid(client);
     const totalValue = getClientTotalValue(client, trip);
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
@@ -113,26 +101,36 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.text("Resumo Financeiro:", 20, 110);
     doc.setFontSize(12);
     doc.text(`Valor Base: R$ ${baseValue.toFixed(2)}`, 22, 117);
-    if (discountValue > 0) {
-      doc.text(`Desconto: - R$ ${discountValue.toFixed(2)}`, 22, 124);
-      doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, 131);
-      doc.setTextColor(0, 128, 0); // Verde
-      doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, 138);
-      doc.setTextColor(255, 0, 0); // Vermelho
-      doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, 145);
-    } else {
-      doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, 124);
-      doc.setTextColor(0, 128, 0); // Verde
-      doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, 131);
-      doc.setTextColor(255, 0, 0); // Vermelho
-      doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, 138);
-    }
+    if (discountValue > 0) doc.text(`Desconto: - R$ ${discountValue.toFixed(2)}`, 22, 124);
+    doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, discountValue > 0 ? 131 : 124);
+    doc.setTextColor(0, 128, 0); // Verde
+    doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, discountValue > 0 ? 138 : 131);
+    doc.setTextColor(255, 0, 0); // Vermelho
+    doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, discountValue > 0 ? 145 : 138);
     doc.setTextColor(0, 0, 0); // Preto
+
+    let nextY = discountValue > 0 ? 160 : 153;
+
+    // Histórico de Pagamentos
+    if (client.payments && client.payments.length > 0) {
+        doc.setFontSize(14);
+        doc.text("Histórico de Pagamentos:", 20, nextY);
+        const paymentData = client.payments.map(p => [
+            format(parseISO(p.date), "dd/MM/yyyy"),
+            `R$ ${p.amount.toFixed(2)}`
+        ]);
+        (doc as any).autoTable({
+            startY: nextY + 5,
+            head: [['Data', 'Valor Pago']],
+            body: paymentData,
+            theme: 'striped',
+        });
+        nextY = (doc as any).lastAutoTable.finalY + 15;
+    }
 
     // Clientes Vinculados
     const linkedClientIds = client.linkedClients?.map(lc => lc.clientId) || [];
     const linkedClientsOnTrip = trip.clients.filter(c => linkedClientIds.includes(c.id));
-    let nextY = discountValue > 0 ? 165 : 158;
 
     if (linkedClientsOnTrip.length > 0) {
         doc.setFontSize(14);
@@ -164,8 +162,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const handleOpenPaymentDialog = (client: TripClient) => {
     setSelectedClient(client)
     setIsPaymentDialogOpen(true)
-    setPaymentValue('');
-    setIsOverwriteTotal(false);
+    setNewPaymentAmount('');
+    setNewPaymentDate(new Date());
   }
 
   const handleOpenStatusDialog = (client: TripClient) => {
@@ -174,38 +172,70 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     setIsStatusDialogOpen(true);
   }
 
-  const handleProcessPayment = () => {
-    if (!selectedClient) return
-
-    const amountPaid = parseFloat(paymentValue);
-    if (isNaN(amountPaid) || amountPaid < 0) {
-      toast({ title: "Valor Inválido", description: "Por favor, insira um valor de pagamento válido.", variant: "destructive" });
+  const handleAddPayment = () => {
+    if (!selectedClient || !newPaymentAmount || !newPaymentDate) {
+      toast({ title: "Erro", description: "Preencha o valor e a data do pagamento.", variant: "destructive" });
       return;
     }
-    
-    const totalPaid = isOverwriteTotal ? amountPaid : (selectedClient.amountPaid || 0) + amountPaid;
-    const totalValue = getClientTotalValue(selectedClient, trip);
 
-    let newStatus: PaymentStatus = 'Pendente';
-    if (totalPaid >= totalValue) {
-        newStatus = 'Pago';
+    const amount = parseFloat(newPaymentAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({ title: "Valor Inválido", description: "O valor do pagamento deve ser positivo.", variant: "destructive" });
+      return;
     }
 
-    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? {
-        ...c,
-        amountPaid: totalPaid,
-        paymentStatus: newStatus,
-    } : c);
+    const newPayment: Payment = {
+      id: `pay_${Date.now()}`,
+      amount,
+      date: newPaymentDate.toISOString(),
+    };
+    
+    const existingPayments = selectedClient.payments || [];
+    const updatedPayments = [...existingPayments, newPayment];
+    
+    const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
+    const totalValue = getClientTotalValue(selectedClient, trip);
+
+    let newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
+
+    const updatedClients = trip.clients.map(c => 
+      c.id === selectedClient.id 
+        ? { ...c, payments: updatedPayments, paymentStatus: newStatus } 
+        : c
+    );
+    onClientListUpdate(updatedClients);
+    
+    toast({ title: "Pagamento Adicionado", description: `Pagamento de R$ ${amount.toFixed(2)} registrado para ${selectedClient.name}.` });
+    
+    const refreshedClient = updatedClients.find(c => c.id === selectedClient.id);
+    if (refreshedClient) setSelectedClient(refreshedClient);
+
+    setNewPaymentAmount('');
+    setNewPaymentDate(new Date());
+  };
+
+  const handleRemovePayment = (paymentId: string) => {
+    if (!selectedClient) return;
+
+    const updatedPayments = selectedClient.payments?.filter(p => p.id !== paymentId) || [];
+    
+    const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
+    const totalValue = getClientTotalValue(selectedClient, trip);
+
+    let newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
+
+    const updatedClients = trip.clients.map(c => 
+      c.id === selectedClient.id 
+        ? { ...c, payments: updatedPayments, paymentStatus: newStatus } 
+        : c
+    );
     onClientListUpdate(updatedClients);
 
-    toast({
-        title: "Pagamento Processado",
-        description: `O pagamento para ${selectedClient.name} foi atualizado.`,
-    })
-    
-    setIsPaymentDialogOpen(false)
-    setSelectedClient(null)
-  }
+    toast({ title: "Pagamento Removido", description: `O pagamento foi removido do histórico de ${selectedClient.name}.`, variant: "destructive" });
+
+    const refreshedClient = updatedClients.find(c => c.id === selectedClient.id);
+    if (refreshedClient) setSelectedClient(refreshedClient);
+  };
     
   const handleUpdatePaymentStatus = () => {
     if (!selectedClient || !currentPaymentStatus) return
@@ -241,7 +271,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         hasInsurance,
         discount: isNaN(discountValue) ? 0 : discountValue,
         paymentStatus: 'Pendente', 
-        amountPaid: 0 
+        payments: []
     };
     const updatedClients = [...trip.clients, clientWithDetails];
     onClientListUpdate(updatedClients);
@@ -282,7 +312,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const validatedDiscount = isNaN(discountValue) ? 0 : discountValue;
   
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-    const amountPaid = client.amountPaid || 0;
+    const amountPaid = getAmountPaid(client);
     const remainingBalance = baseValue - amountPaid;
   
     if (validatedDiscount > remainingBalance) {
@@ -291,7 +321,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         description: `O desconto não pode ser maior que o saldo devedor de R$ ${remainingBalance.toFixed(2)}.`,
         variant: "destructive",
       });
-      // Optionally, reset the input field
       const input = document.getElementById(`discount-${clientId}`) as HTMLInputElement;
       if (input) input.value = client.discount?.toString() || '';
       return;
@@ -362,7 +391,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const handleExport = () => {
     const worksheet = XLSX.utils.json_to_sheet(filteredPageClients.map(c => {
         const totalValue = getClientTotalValue(c, trip);
-        const amountPaid = c.amountPaid || 0;
+        const amountPaid = getAmountPaid(c);
         const remainingBalance = totalValue - amountPaid;
         return {
             Nome: c.name,
@@ -441,8 +470,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             {filteredPageClients.length > 0 ? (
                 <Accordion type="single" collapsible className="w-full">
                     {filteredPageClients.map((client) => {
+                       const amountPaid = getAmountPaid(client);
                        const totalValue = getClientTotalValue(client, trip);
-                       const amountPaid = client.amountPaid || 0;
                        const remainingBalance = totalValue - amountPaid;
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
@@ -530,13 +559,13 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                             onClick={() => handleOpenPaymentDialog(client)}
                                         >
                                             <CreditCard className="mr-2 h-4 w-4" />
-                                            Lançar/Editar Pag.
+                                            Lançar Pag.
                                         </Button>
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             onClick={() => handleGenerateReceipt(client)}
-                                            disabled={!amountPaid || amountPaid <= 0}
+                                            disabled={amountPaid <= 0}
                                         >
                                             <FileText className="mr-2 h-4 w-4" />
                                             Gerar Recibo
@@ -558,53 +587,80 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
     {/* Payment Dialog */}
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
-                <DialogTitle>Lançar/Editar Pagamento</DialogTitle>
+                <DialogTitle>Gerenciar Pagamentos de {selectedClient?.name}</DialogTitle>
                 <DialogDescription>
-                    Registre um novo pagamento ou corrija o valor total pago por {selectedClient?.name}.
+                    Adicione ou remova pagamentos do histórico do cliente.
                 </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
-                <div className="text-center">
-                    <p className="text-sm text-muted-foreground">Valor Total Pago Atualmente</p>
-                    <p className="text-2xl font-bold text-green-600">R$ {(selectedClient?.amountPaid || 0).toFixed(2)}</p>
-                    <p className="text-sm text-muted-foreground mt-2">Saldo Remanescente</p>
-                    <p className="text-lg font-bold text-red-600">R$ {remainingBalance.toFixed(2)}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                {/* Payment History */}
+                <div className="space-y-4">
+                    <h4 className="font-medium">Histórico de Pagamentos</h4>
+                    <div className="max-h-60 overflow-y-auto pr-2 space-y-2 rounded-md border p-2">
+                        {selectedClient?.payments && selectedClient.payments.length > 0 ? (
+                            selectedClient.payments.map(payment => (
+                                <div key={payment.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded-md">
+                                    <div>
+                                        <p className="font-semibold">R$ {payment.amount.toFixed(2)}</p>
+                                        <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
+                                    </div>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleRemovePayment(payment.id)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="text-sm text-muted-foreground text-center py-4">Nenhum pagamento registrado.</p>
+                        )}
+                    </div>
                 </div>
-                <div className="flex items-center space-x-2 justify-center">
-                    <Label htmlFor="payment-mode">Adicionar Pagamento</Label>
-                    <Switch
-                        id="payment-mode"
-                        checked={isOverwriteTotal}
-                        onCheckedChange={setIsOverwriteTotal}
-                    />
-                    <Label htmlFor="payment-mode">Corrigir Valor Total</Label>
+
+                {/* Add New Payment */}
+                <div className="space-y-4">
+                    <h4 className="font-medium">Adicionar Novo Pagamento</h4>
+                    <div className="space-y-2">
+                        <Label htmlFor="payment-amount">Valor (R$)</Label>
+                        <Input
+                            id="payment-amount"
+                            type="number"
+                            placeholder="Ex: 500.00"
+                            value={newPaymentAmount}
+                            onChange={(e) => setNewPaymentAmount(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Data do Pagamento</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button
+                                variant={"outline"}
+                                className={cn(
+                                    "w-full justify-start text-left font-normal",
+                                    !newPaymentDate && "text-muted-foreground"
+                                )}
+                                >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {newPaymentDate ? format(newPaymentDate, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <Calendar
+                                mode="single"
+                                selected={newPaymentDate}
+                                onSelect={setNewPaymentDate}
+                                initialFocus
+                                locale={ptBR}
+                                />
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <Button onClick={handleAddPayment} className="w-full">Adicionar Pagamento</Button>
                 </div>
-                <div>
-                    <Label htmlFor="payment-value">
-                         {isOverwriteTotal ? 'Novo Valor Total Pago (R$)' : 'Valor do Pagamento a Adicionar (R$)'}
-                    </Label>
-                    <Input 
-                        id="payment-value" 
-                        type="number"
-                        placeholder="Ex: 500.00"
-                        value={paymentValue}
-                        onChange={(e) => setPaymentValue(e.target.value)}
-                    />
-                </div>
-                 {showPaymentWarning && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                           O valor inserido é maior que o saldo devedor.
-                        </AlertDescription>
-                    </Alert>
-                )}
             </div>
             <DialogFooter>
-                <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>Cancelar</Button>
-                <Button onClick={handleProcessPayment}>Confirmar</Button>
+                <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>Fechar</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>

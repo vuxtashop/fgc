@@ -38,7 +38,10 @@ export default function RelatoriosPage() {
         if (!trips) return [];
         return trips.map(trip => ({
             name: trip.title,
-            sales: trip.clients.reduce((acc, client) => acc + (client.amountPaid || 0), 0)
+            sales: trip.clients.reduce((acc, client) => {
+                const clientTotalPaid = client.payments?.reduce((pAcc, p) => pAcc + p.amount, 0) || 0;
+                return acc + clientTotalPaid;
+            }, 0)
         })).filter(trip => trip.sales > 0);
     }, [trips]);
 

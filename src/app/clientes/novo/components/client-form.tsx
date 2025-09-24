@@ -99,8 +99,7 @@ export function ClientForm({ onSave, otherClients }: ClientFormProps) {
     setIsSubmitting(true);
     const clientData: Omit<Client, 'id'> = {
         ...values,
-        paymentStatus: 'Pendente',
-        amountPaid: 0,
+        paymentStatus: 'Pendente'
     };
     try {
         await onSave(clientData);

@@ -1,5 +1,4 @@
 
-
 "use server"
 
 import { db } from './config';
@@ -84,7 +83,6 @@ const docToClient = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): C
         hasDisability: data.hasDisability || false,
         disabilityDetails: data.disabilityDetails || '',
         paymentStatus: data.paymentStatus || 'Pendente',
-        amountPaid: data.amountPaid || 0,
         linkedClients: data.linkedClients || [],
         isHalfPrice: data.isHalfPrice || false,
     };
@@ -188,6 +186,11 @@ export async function getClientTripHistory(clientId: string): Promise<Trip[]> {
 
 const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Trip => {
     const data = doc.data();
+    // Ensure clients have a payments array if it's missing
+    const clients = (data.clients || []).map((client: TripClient) => ({
+        ...client,
+        payments: client.payments || [],
+    }));
     return {
         id: doc.id,
         title: data.title || '',
@@ -197,7 +200,7 @@ const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tri
         maxReservations: data.maxReservations || 0,
         startDate: data.startDate || '',
         endDate: data.endDate || '',
-        clients: data.clients || [],
+        clients,
         partners: data.partners || [],
         otherCosts: data.otherCosts || [],
         paperworkComplete: data.paperworkComplete || false,
