@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { updateClient } from "@/lib/firebase/firestore";
+import { updateClient, checkCpfExists } from "@/lib/firebase/firestore";
 
 const emergencyContactSchema = z.object({
   id: z.string().optional(),
@@ -95,6 +96,20 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsSubmitting(true);
     try {
+        const cpf = values.cpf?.replace(/\D/g, '');
+        if (cpf) {
+            const cpfExists = await checkCpfExists(cpf, client.id);
+            if (cpfExists) {
+                toast({
+                    title: "CPF já cadastrado",
+                    description: "Este CPF já está associado a outro cliente.",
+                    variant: "destructive",
+                });
+                setIsSubmitting(false);
+                return;
+            }
+        }
+
         const { ...dataToSave } = values;
         await updateClient(client.id, dataToSave);
         toast({

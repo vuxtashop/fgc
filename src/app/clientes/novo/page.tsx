@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { ClientForm } from "./components/client-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRouter } from "next/navigation";
 import type { Client } from "@/lib/types";
-import { addClient, getClients } from "@/lib/firebase/firestore";
+import { addClient, getClients, checkCpfExists } from "@/lib/firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
@@ -39,6 +40,18 @@ export default function NovoClientePage() {
 
   const handleClientSave = async (newClientData: Omit<Client, 'id'>) => {
     try {
+      const cpf = newClientData.cpf?.replace(/\D/g, '');
+      if (cpf) {
+        const cpfExists = await checkCpfExists(cpf);
+        if (cpfExists) {
+            toast({
+                title: "CPF já cadastrado",
+                description: "Este CPF já está associado a outro cliente.",
+                variant: "destructive",
+            });
+            throw new Error("CPF already exists");
+        }
+      }
       const newClientId = await addClient(newClientData);
       // Re-fetch clients to include the new one in the list for linking
       const clientsData = await getClients();
@@ -46,7 +59,7 @@ export default function NovoClientePage() {
       // A notificação de sucesso já é mostrada dentro do ClientForm
     } catch (error) {
       console.error("Failed to save client:", error);
-      // O erro já é tratado no ClientForm
+      // O erro já é tratado no ClientForm, exceto a duplicidade de CPF tratada acima
       throw error; // Propaga o erro para que o formulário saiba que a submissão falhou
     }
   };

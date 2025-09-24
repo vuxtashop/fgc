@@ -1,8 +1,9 @@
 
+
 "use server"
 
 import { db } from './config';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, runTransaction } from 'firebase/firestore';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, runTransaction, query, where, limit } from 'firebase/firestore';
 import type { Partner, PartnerCategory, Client, Trip, ManualEvent } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
@@ -104,10 +105,36 @@ export async function getClientById(clientId: string): Promise<Client | null> {
     return null;
 }
 
+export async function checkCpfExists(cpf: string, excludeClientId?: string): Promise<boolean> {
+    if (!cpf) return false;
+    const cpfDigits = cpf.replace(/\D/g, '');
+    if (!cpfDigits) return false;
+
+    const clientsRef = collection(db, 'clients');
+    const q = query(clientsRef, where('cpf', '==', cpfDigits), limit(1));
+    const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+        return false;
+    }
+
+    // If we are excluding a client ID (i.e., when updating), check if the found client is the same one.
+    if (excludeClientId && querySnapshot.docs[0].id === excludeClientId) {
+        return false;
+    }
+    
+    return true;
+}
+
 
 export async function addClient(clientData: Omit<Client, 'id'>): Promise<string> {
     try {
-        const docRef = await addDoc(collection(db, 'clients'), clientData);
+        const cpfDigits = clientData.cpf?.replace(/\D/g, '');
+        const dataToSave = {
+            ...clientData,
+            cpf: cpfDigits || '',
+        };
+        const docRef = await addDoc(collection(db, 'clients'), dataToSave);
         revalidatePath('/clientes');
         return docRef.id;
     } catch (error) {
@@ -118,8 +145,13 @@ export async function addClient(clientData: Omit<Client, 'id'>): Promise<string>
 
 export async function updateClient(clientId: string, clientData: Partial<Omit<Client, 'id'>>) {
     try {
+        const cpfDigits = clientData.cpf?.replace(/\D/g, '');
+        const dataToSave = {
+            ...clientData,
+            cpf: cpfDigits || '',
+        };
         const clientRef = doc(db, 'clients', clientId);
-        await updateDoc(clientRef, clientData);
+        await updateDoc(clientRef, dataToSave);
         revalidatePath('/clientes');
         revalidatePath(`/clientes/${clientId}/editar`);
     } catch (error) {
