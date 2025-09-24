@@ -59,33 +59,42 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [searchClientTerm, setSearchClientTerm] = useState('');
   const [isHalfPrice, setIsHalfPrice] = useState(false);
   const [hasInsurance, setHasInsurance] = useState(false);
+  const [discount, setDiscount] = useState('');
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [paymentValue, setPaymentValue] = useState<string>('');
   const [isOverwriteTotal, setIsOverwriteTotal] = useState(false);
+
+  const getClientTotalValue = useCallback((client: TripClient) => {
+    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const discountValue = client.discount || 0;
+    return baseValue - discountValue;
+  }, [trip]);
   
   const remainingBalance = useMemo(() => {
     if (!selectedClient) return 0;
-    const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const totalValue = getClientTotalValue(selectedClient);
     const amountPaid = selectedClient.amountPaid || 0;
     return totalValue - amountPaid;
-  }, [selectedClient, trip]);
+  }, [selectedClient, getClientTotalValue]);
 
   const showPaymentWarning = useMemo(() => {
     if (!paymentValue || !selectedClient) return false;
     const paymentAmount = parseFloat(paymentValue);
     
     if (isOverwriteTotal) {
-        const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+        const totalValue = getClientTotalValue(selectedClient);
         return paymentAmount > totalValue;
     } else {
         return paymentAmount > remainingBalance;
     }
-  }, [paymentValue, selectedClient, remainingBalance, isOverwriteTotal, trip]);
+  }, [paymentValue, selectedClient, remainingBalance, isOverwriteTotal, getClientTotalValue]);
 
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
     const amountPaid = client.amountPaid || 0;
-    const totalValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const totalValue = getClientTotalValue(client);
+    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const discountValue = client.discount || 0;
     const remainingBalance = totalValue - amountPaid;
 
     // Cabeçalho
@@ -108,28 +117,39 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.setFontSize(14);
     doc.text("Resumo Financeiro:", 20, 110);
     doc.setFontSize(12);
-    doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, 117);
-    doc.setTextColor(0, 128, 0); // Verde
-    doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, 124);
-    doc.setTextColor(255, 0, 0); // Vermelho
-    doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, 131);
+    doc.text(`Valor Base: R$ ${baseValue.toFixed(2)}`, 22, 117);
+    if (discountValue > 0) {
+      doc.text(`Desconto: - R$ ${discountValue.toFixed(2)}`, 22, 124);
+      doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, 131);
+      doc.setTextColor(0, 128, 0); // Verde
+      doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, 138);
+      doc.setTextColor(255, 0, 0); // Vermelho
+      doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, 145);
+    } else {
+      doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, 124);
+      doc.setTextColor(0, 128, 0); // Verde
+      doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, 131);
+      doc.setTextColor(255, 0, 0); // Vermelho
+      doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, 138);
+    }
     doc.setTextColor(0, 0, 0); // Preto
 
     // Clientes Vinculados
     const linkedClientIds = client.linkedClients?.map(lc => lc.clientId) || [];
     const linkedClientsOnTrip = trip.clients.filter(c => linkedClientIds.includes(c.id));
+    const nextY = discountValue > 0 ? 165 : 158;
 
     if (linkedClientsOnTrip.length > 0) {
         doc.setFontSize(14);
-        doc.text("Valores Vinculados:", 20, 150);
+        doc.text("Valores Vinculados:", 20, nextY);
         
         const tableData = linkedClientsOnTrip.map(linkedClient => {
-            const linkedTotalValue = linkedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+            const linkedTotalValue = getClientTotalValue(linkedClient);
             return [linkedClient.name, `R$ ${linkedTotalValue.toFixed(2)}`];
         });
 
         (doc as any).autoTable({
-            startY: 155,
+            startY: nextY + 5,
             head: [['Nome', 'Valor Total']],
             body: tableData,
             theme: 'striped',
@@ -167,7 +187,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
     
     const totalPaid = isOverwriteTotal ? amountPaid : (selectedClient.amountPaid || 0) + amountPaid;
-    const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const totalValue = getClientTotalValue(selectedClient);
 
     let newStatus: PaymentStatus = 'Pendente';
     if (totalPaid >= totalValue) {
@@ -215,10 +235,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         })
         return;
     }
+
+    const discountValue = parseFloat(discount);
+
     const clientWithDetails: TripClient = { 
         ...clientToAdd, 
         isHalfPrice, 
         hasInsurance,
+        discount: isNaN(discountValue) ? 0 : discountValue,
         paymentStatus: 'Pendente', 
         amountPaid: 0 
     };
@@ -230,6 +254,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         description: `${clientToAdd.name} foi adicionado(a) à viagem.`
     })
     setSearchClientTerm('');
+    setDiscount('');
+    setIsHalfPrice(false);
+    setHasInsurance(false);
   }
 
   const handleRemoveClientFromTrip = (clientId: string) => {
@@ -248,6 +275,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         c.id === clientId ? { ...c, hasInsurance: !c.hasInsurance } : c
       );
       onClientListUpdate(updatedClients);
+  }, [trip.clients, onClientListUpdate]);
+
+  const handleUpdateDiscount = useCallback((clientId: string, newDiscount: string) => {
+    const discountValue = parseFloat(newDiscount);
+    const updatedClients = trip.clients.map(c => 
+      c.id === clientId ? { ...c, discount: isNaN(discountValue) ? 0 : discountValue } : c
+    );
+    onClientListUpdate(updatedClients);
   }, [trip.clients, onClientListUpdate]);
 
 
@@ -305,7 +340,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const handleExport = () => {
     const worksheet = XLSX.utils.json_to_sheet(filteredPageClients.map(c => {
-        const totalValue = c.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+        const totalValue = getClientTotalValue(c);
         const amountPaid = c.amountPaid || 0;
         const remainingBalance = totalValue - amountPaid;
         return {
@@ -315,6 +350,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             'Valor Total': totalValue,
             'Valor Pago': amountPaid,
             'Saldo Devedor': remainingBalance,
+            'Desconto': c.discount || 0,
             'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não',
             'Seguro Viagem?': c.hasInsurance ? 'Sim' : 'Não',
         }
@@ -384,9 +420,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             {filteredPageClients.length > 0 ? (
                 <Accordion type="single" collapsible className="w-full">
                     {filteredPageClients.map((client) => {
-                       const totalValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+                       const totalValue = getClientTotalValue(client);
                        const amountPaid = client.amountPaid || 0;
                        const remainingBalance = totalValue - amountPaid;
+                       const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+                       const discountValue = client.discount || 0;
 
                         return (
                         <AccordionItem value={client.id} key={client.id}>
@@ -420,7 +458,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <h4 className="font-semibold mb-2">Detalhes do Pagamento</h4>
                                         <div className="text-sm">Status: <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus}</Badge></div>
                                         <div className="text-sm">
-                                            Valor Total: R$ {totalValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
+                                            Valor Base: R$ {baseValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
+                                        </div>
+                                         {discountValue > 0 && (
+                                            <div className="text-sm">
+                                                Desconto: <span className="text-blue-600">- R$ {discountValue.toFixed(2)}</span>
+                                            </div>
+                                        )}
+                                        <div className="text-sm font-medium">
+                                            Valor Total: R$ {totalValue.toFixed(2)}
                                         </div>
                                          <div className="text-sm">
                                             Valor Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span>
@@ -430,6 +476,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         </div>
                                     </div>
                                     <div className="flex flex-col md:flex-row gap-2 md:items-center">
+                                         <div className="flex items-center gap-2">
+                                            <Label htmlFor={`discount-${client.id}`} className="text-sm">Desconto</Label>
+                                            <Input 
+                                                id={`discount-${client.id}`}
+                                                type="number"
+                                                className="w-24 h-8"
+                                                placeholder="R$"
+                                                defaultValue={client.discount || ''}
+                                                onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)}
+                                            />
+                                         </div>
                                          <Button
                                             variant={client.hasInsurance ? "secondary" : "outline"}
                                             size="sm"
@@ -569,7 +626,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     Busque por nome e adicione clientes a esta viagem.
                 </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 my-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
                  <div className="flex items-center space-x-2">
                     <Checkbox id="isHalfPrice" checked={isHalfPrice} onCheckedChange={(checked) => setIsHalfPrice(Boolean(checked))} />
                     <label
@@ -587,6 +644,16 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     >
                         Contratou seguro?
                     </label>
+                </div>
+                <div className="sm:col-span-2">
+                    <Label htmlFor="discount">Desconto (R$)</Label>
+                    <Input 
+                        id="discount"
+                        type="number"
+                        placeholder="Ex: 50.00"
+                        value={discount}
+                        onChange={(e) => setDiscount(e.target.value)}
+                    />
                 </div>
             </div>
             <div className="relative my-4">

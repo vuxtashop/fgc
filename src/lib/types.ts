@@ -51,6 +51,7 @@ export interface OtherCost {
 export interface TripClient extends Client {
     // Trip-specific details for a client
     hasInsurance?: boolean;
+    discount?: number;
 }
 
 export interface Trip {
