@@ -40,6 +40,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Switch } from "@/components/ui/switch"
 
 interface ClientListProps {
   trip: Trip;
@@ -60,6 +61,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [hasInsurance, setHasInsurance] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [paymentValue, setPaymentValue] = useState<string>('');
+  const [isOverwriteTotal, setIsOverwriteTotal] = useState(false);
   
   const remainingBalance = useMemo(() => {
     if (!selectedClient) return 0;
@@ -70,8 +72,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const showPaymentWarning = useMemo(() => {
     if (!paymentValue || !selectedClient) return false;
-    return parseFloat(paymentValue) > remainingBalance;
-  }, [paymentValue, selectedClient, remainingBalance]);
+    const paymentAmount = parseFloat(paymentValue);
+    
+    if (isOverwriteTotal) {
+        const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+        return paymentAmount > totalValue;
+    } else {
+        return paymentAmount > remainingBalance;
+    }
+  }, [paymentValue, selectedClient, remainingBalance, isOverwriteTotal, trip]);
 
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
@@ -139,6 +148,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     setSelectedClient(client)
     setIsPaymentDialogOpen(true)
     setPaymentValue('');
+    setIsOverwriteTotal(false);
   }
 
   const handleOpenStatusDialog = (client: TripClient) => {
@@ -151,12 +161,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     if (!selectedClient) return
 
     const amountPaid = parseFloat(paymentValue);
-    if (isNaN(amountPaid) || amountPaid <= 0) {
+    if (isNaN(amountPaid) || amountPaid < 0) {
       toast({ title: "Valor Inválido", description: "Por favor, insira um valor de pagamento válido.", variant: "destructive" });
       return;
     }
     
-    const totalPaid = (selectedClient.amountPaid || 0) + amountPaid;
+    const totalPaid = isOverwriteTotal ? amountPaid : (selectedClient.amountPaid || 0) + amountPaid;
     const totalValue = selectedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
 
     let newStatus: PaymentStatus = 'Pendente';
@@ -442,7 +452,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                             onClick={() => handleOpenPaymentDialog(client)}
                                         >
                                             <CreditCard className="mr-2 h-4 w-4" />
-                                            Lançar Pagamento
+                                            Lançar/Editar Pag.
                                         </Button>
                                         <Button
                                             variant="outline"
@@ -472,22 +482,35 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Lançar Pagamento</DialogTitle>
+                <DialogTitle>Lançar/Editar Pagamento</DialogTitle>
                 <DialogDescription>
-                    Registre um novo pagamento para {selectedClient?.name}.
+                    Registre um novo pagamento ou corrija o valor total pago por {selectedClient?.name}.
                 </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
                 <div className="text-center">
-                    <p className="text-sm text-muted-foreground">Saldo Remanescente</p>
-                    <p className="text-2xl font-bold text-red-600">R$ {remainingBalance.toFixed(2)}</p>
+                    <p className="text-sm text-muted-foreground">Valor Total Pago Atualmente</p>
+                    <p className="text-2xl font-bold text-green-600">R$ {(selectedClient?.amountPaid || 0).toFixed(2)}</p>
+                    <p className="text-sm text-muted-foreground mt-2">Saldo Remanescente</p>
+                    <p className="text-lg font-bold text-red-600">R$ {remainingBalance.toFixed(2)}</p>
+                </div>
+                <div className="flex items-center space-x-2 justify-center">
+                    <Label htmlFor="payment-mode">Adicionar Pagamento</Label>
+                    <Switch
+                        id="payment-mode"
+                        checked={isOverwriteTotal}
+                        onCheckedChange={setIsOverwriteTotal}
+                    />
+                    <Label htmlFor="payment-mode">Corrigir Valor Total</Label>
                 </div>
                 <div>
-                    <Label htmlFor="payment-value">Valor do Pagamento (R$)</Label>
+                    <Label htmlFor="payment-value">
+                         {isOverwriteTotal ? 'Novo Valor Total Pago (R$)' : 'Valor do Pagamento a Adicionar (R$)'}
+                    </Label>
                     <Input 
                         id="payment-value" 
                         type="number"
-                        placeholder="Ex: 820.00"
+                        placeholder="Ex: 500.00"
                         value={paymentValue}
                         onChange={(e) => setPaymentValue(e.target.value)}
                     />
@@ -496,14 +519,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription>
-                            O valor inserido é maior que o saldo devedor.
+                           O valor inserido é maior que o saldo devedor.
                         </AlertDescription>
                     </Alert>
                 )}
             </div>
             <DialogFooter>
                 <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>Cancelar</Button>
-                <Button onClick={handleProcessPayment}>Confirmar Pagamento</Button>
+                <Button onClick={handleProcessPayment}>Confirmar</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
@@ -601,5 +624,3 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
-
-    
