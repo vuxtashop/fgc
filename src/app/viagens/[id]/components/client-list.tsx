@@ -311,11 +311,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const discountValue = parseFloat(newDiscount);
     const validatedDiscount = isNaN(discountValue) ? 0 : discountValue;
   
-    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const totalValue = getClientTotalValue(client, trip);
     const amountPaid = getAmountPaid(client);
-    const remainingBalance = baseValue - amountPaid;
+    const remainingBalance = totalValue - amountPaid;
   
-    if (validatedDiscount > remainingBalance) {
+    if (validatedDiscount > remainingBalance + (client.discount || 0)) {
       toast({
         title: "Desconto excessivo",
         description: `O desconto não pode ser maior que o saldo devedor de R$ ${remainingBalance.toFixed(2)}.`,
@@ -326,7 +326,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       return;
     }
   
-    const newTotalValue = baseValue - validatedDiscount;
+    const newTotalValue = (client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue) - validatedDiscount;
     const newStatus = newTotalValue <= amountPaid ? 'Pago' : client.paymentStatus;
   
     const updatedClients = trip.clients.map(c =>
