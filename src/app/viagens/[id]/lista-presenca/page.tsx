@@ -3,13 +3,63 @@
 
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
-import type { Trip } from "@/lib/types";
+import type { Trip, TripClient } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loader2, Printer, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
+
+// Helper function to sort clients, grouping linked clients together
+const sortClientsWithGrouping = (clients: TripClient[]): TripClient[] => {
+    if (!clients || clients.length === 0) {
+        return [];
+    }
+
+    const clientMap = new Map(clients.map(c => [c.id, c]));
+    const visited = new Set<string>();
+    const sortedList: TripClient[] = [];
+
+    const allClientsSortedByName = [...clients].sort((a, b) => a.name.localeCompare(b.name));
+
+    for (const client of allClientsSortedByName) {
+        if (visited.has(client.id)) {
+            continue;
+        }
+
+        const group: TripClient[] = [];
+        const queue: TripClient[] = [client];
+        visited.add(client.id);
+
+        while (queue.length > 0) {
+            const current = queue.shift()!;
+            group.push(current);
+
+            const linkedIds = new Set(current.linkedClients?.map(l => l.clientId) || []);
+
+            // Check for bi-directional links
+            for (const otherClient of clients) {
+                if (otherClient.linkedClients?.some(l => l.clientId === current.id)) {
+                    linkedIds.add(otherClient.id);
+                }
+            }
+
+            for (const linkedId of linkedIds) {
+                if (clientMap.has(linkedId) && !visited.has(linkedId)) {
+                    visited.add(linkedId);
+                    queue.push(clientMap.get(linkedId)!);
+                }
+            }
+        }
+        
+        group.sort((a, b) => a.name.localeCompare(b.name));
+        sortedList.push(...group);
+    }
+
+    return sortedList;
+};
+
 
 export default function ListaPresencaPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -44,6 +94,8 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
     window.print();
   };
 
+  const sortedClients = sortClientsWithGrouping(trip.clients);
+
   return (
     <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
       <style jsx global>{`
@@ -53,6 +105,12 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
           }
           .no-print {
             display: none;
+          }
+          @page {
+            margin: 1.5cm;
+          }
+          tr {
+            page-break-inside: avoid;
           }
         }
       `}</style>
@@ -87,10 +145,8 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {trip.clients.length > 0 ? (
-                        trip.clients
-                            .sort((a, b) => a.name.localeCompare(b.name))
-                            .map((client, index) => (
+                    {sortedClients.length > 0 ? (
+                        sortedClients.map((client, index) => (
                                 <TableRow key={client.id}>
                                     <TableCell className="font-medium">{index + 1}</TableCell>
                                     <TableCell>{client.name}</TableCell>

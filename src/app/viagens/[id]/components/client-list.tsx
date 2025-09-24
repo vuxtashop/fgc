@@ -132,7 +132,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     // Clientes Vinculados
     const linkedClientIds = client.linkedClients?.map(lc => lc.clientId) || [];
     const linkedClientsOnTrip = trip.clients.filter(c => linkedClientIds.includes(c.id));
-    const nextY = discountValue > 0 ? 165 : 158;
+    let nextY = discountValue > 0 ? 165 : 158;
 
     if (linkedClientsOnTrip.length > 0) {
         doc.setFontSize(14);
@@ -140,7 +140,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         
         const tableData = linkedClientsOnTrip.map(linkedClient => {
             const linkedTotalValue = getClientTotalValue(linkedClient, trip);
-            return [linkedClient.name, `R$ ${linkedTotalValue.toFixed(2)}`];
+            const relation = client.linkedClients?.find(l => l.clientId === linkedClient.id)?.relationship;
+            const nameAndRelation = relation ? `${linkedClient.name} (${relation})` : linkedClient.name;
+            return [nameAndRelation, `R$ ${linkedTotalValue.toFixed(2)}`];
         });
 
         (doc as any).autoTable({
