@@ -4,7 +4,7 @@
 
 import { db } from './config';
 import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, runTransaction, query, where, limit } from 'firebase/firestore';
-import type { Partner, PartnerCategory, Client, Trip, ManualEvent } from '@/lib/types';
+import type { Partner, PartnerCategory, Client, Trip, ManualEvent, TripClient } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
 // --- PARTNER FUNCTIONS ---
@@ -118,7 +118,6 @@ export async function checkCpfExists(cpf: string, excludeClientId?: string): Pro
         return false;
     }
 
-    // If we are excluding a client ID (i.e., when updating), check if the found client is the same one.
     if (excludeClientId && querySnapshot.docs[0].id === excludeClientId) {
         return false;
     }
@@ -159,6 +158,31 @@ export async function updateClient(clientId: string, clientData: Partial<Omit<Cl
         throw new Error("Failed to update client.");
     }
 }
+
+export async function deleteClient(clientId: string) {
+    const tripHistory = await getClientTripHistory(clientId);
+    if (tripHistory.length > 0) {
+        throw new Error("Cannot delete a client with trip history.");
+    }
+    try {
+        const clientRef = doc(db, 'clients', clientId);
+        await deleteDoc(clientRef);
+        revalidatePath('/clientes');
+    } catch (error) {
+        console.error("Error deleting client: ", error);
+        throw new Error("Failed to delete client.");
+    }
+}
+
+
+export async function getClientTripHistory(clientId: string): Promise<Trip[]> {
+    const allTrips = await getTrips();
+    const clientTrips = allTrips.filter(trip => 
+        trip.clients.some((client: TripClient) => client.id === clientId)
+    );
+    return clientTrips;
+}
+
 
 // --- TRIP FUNCTIONS ---
 

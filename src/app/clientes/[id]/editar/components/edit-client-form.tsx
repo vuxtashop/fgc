@@ -5,7 +5,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { PlusCircle, Trash2, Users, Briefcase, DollarSign, Loader2 } from "lucide-react";
+import { PlusCircle, Trash2, Users, Briefcase, DollarSign, Loader2, AlertTriangle } from "lucide-react";
 import React from "react";
 import { useRouter } from "next/navigation";
 
@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
-import type { Client } from "@/lib/types";
+import type { Client, Trip } from "@/lib/types";
 import {
   Select,
   SelectContent,
@@ -34,7 +34,22 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { updateClient, checkCpfExists } from "@/lib/firebase/firestore";
+import { updateClient, checkCpfExists, deleteClient } from "@/lib/firebase/firestore";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import Link from "next/link";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 const emergencyContactSchema = z.object({
   id: z.string().optional(),
@@ -66,12 +81,14 @@ const formSchema = z.object({
 interface EditClientFormProps {
   client: Client;
   otherClients: Client[];
+  tripHistory: Trip[];
 }
 
-export function EditClientForm({ client, otherClients }: EditClientFormProps) {
+export function EditClientForm({ client, otherClients, tripHistory }: EditClientFormProps) {
   const { toast } = useToast();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isDeleting, setIsDeleting] = React.useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -129,24 +146,33 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
     }
   }
   
+  async function handleDeleteClient() {
+    setIsDeleting(true);
+    try {
+        await deleteClient(client.id);
+        toast({
+            title: "Cliente Excluído!",
+            description: `${client.name} foi removido(a) permanentemente.`,
+        });
+        router.push("/clientes");
+        router.refresh();
+    } catch (error) {
+        toast({
+            title: "Erro!",
+            description: "Não foi possível excluir o cliente.",
+            variant: "destructive",
+        });
+        setIsDeleting(false);
+    }
+  }
+  
   const watchHasDisability = form.watch("hasDisability");
   
   const getClientName = (clientId: string) => {
     return otherClients.find(c => c.id === clientId)?.name || client.name || "Cliente desconhecido";
   };
   
-  const getStatusVariant = (status: string | undefined) => {
-    switch (status) {
-      case 'Pago':
-        return 'default'
-      case 'Pendente':
-        return 'secondary'
-      case 'Atrasado':
-        return 'destructive'
-      default:
-        return 'outline'
-    }
-  }
+  const canDelete = tripHistory.length === 0;
 
   return (
     <Form {...form}>
@@ -410,17 +436,71 @@ export function EditClientForm({ client, otherClients }: EditClientFormProps) {
           
           <Separator />
 
-          {/* Histórico de Viagens needs to be implemented with data from Firestore */}
           <div>
               <h3 className="text-lg font-medium mb-2 flex items-center"><Briefcase className="mr-2 h-5 w-5" /> Histórico de Viagens</h3>
+              {tripHistory.length > 0 ? (
+                <div className="space-y-2">
+                    {tripHistory.map(trip => (
+                        <div key={trip.id} className="flex justify-between items-center p-3 rounded-md border text-sm">
+                            <div>
+                                <Link href={`/viagens/${trip.id}`} className="font-medium hover:underline">{trip.title}</Link>
+                                <p className="text-muted-foreground">
+                                    {format(new Date(trip.startDate), "dd/MM/yyyy", { locale: ptBR })} - {trip.status}
+                                </p>
+                            </div>
+                            <Badge variant={trip.status === "Finalizada" ? "secondary" : "default"}>{trip.status}</Badge>
+                        </div>
+                    ))}
+                </div>
+              ) : (
                 <p className="text-sm text-muted-foreground">Este cliente ainda não participou de nenhuma viagem.</p>
+              )}
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Salvar Alterações
+            </Button>
+            
+            <AlertDialog>
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <AlertDialogTrigger asChild>
+                                 <Button variant="destructive" className="w-full sm:w-auto" disabled={!canDelete || isDeleting}>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Excluir Cliente
+                                </Button>
+                            </AlertDialogTrigger>
+                        </TooltipTrigger>
+                         {!canDelete && (
+                            <TooltipContent>
+                                <p>Clientes com histórico de viagens não podem ser excluídos.</p>
+                            </TooltipContent>
+                        )}
+                    </Tooltip>
+                </TooltipProvider>
 
-          <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Salvar Alterações
-          </Button>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Você tem certeza absoluta?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Esta ação não pode ser desfeita. Isso irá excluir permanentemente o cliente
+                        <strong className="px-1">{client.name}</strong>
+                        do banco de dados.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteClient} disabled={isDeleting}>
+                         {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Sim, excluir cliente
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </div>
       </form>
     </Form>
