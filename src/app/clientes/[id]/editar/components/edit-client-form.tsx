@@ -130,7 +130,8 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
             description: "Dados do cliente atualizados com sucesso.",
             variant: "default",
         });
-        router.refresh(); // Re-fetch server-side data
+        router.push("/clientes");
+        router.refresh();
     } catch (error) {
         toast({
             title: "Erro!",
