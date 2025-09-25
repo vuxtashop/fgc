@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { getTrips, getClients } from '@/lib/firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { ptBR } from 'date-fns/locale';
+import Link from 'next/link';
 
 interface TripInterval {
     start: Date;
@@ -23,6 +24,7 @@ interface Birthday {
     month: number;
     day: number;
     title: string;
+    whatsapp?: string;
 }
 
 interface PaymentReminder {
@@ -69,6 +71,7 @@ export default function AgendaPage() {
                     month: birthDate.getMonth(),
                     day: birthDate.getDate(),
                     title: `Aniversário de ${client.name}`,
+                    whatsapp: client.whatsapp,
                 };
             }).filter(b => !isNaN(b.month)); // Filter out invalid dates
             setBirthdays(birthdayEvents);
@@ -91,15 +94,15 @@ export default function AgendaPage() {
         
         const tripEvents = tripIntervals
             .filter(interval => isWithinInterval(selected, { start: interval.start, end: interval.end }))
-            .map(trip => ({ title: trip.title, type: 'trip' as const }));
+            .map(trip => ({ title: trip.title, type: 'trip' as const, whatsapp: undefined }));
 
         const birthdayEvents = birthdays
             .filter(b => b.month === selected.getMonth() && b.day === selected.getDate())
-            .map(b => ({ title: b.title, type: 'birthday' as const }));
+            .map(b => ({ title: b.title, type: 'birthday' as const, whatsapp: b.whatsapp }));
 
         const reminderEvents = paymentReminders
             .filter(r => r.date.getTime() === selected.getTime())
-            .map(r => ({ title: r.title, type: 'payment' as const }));
+            .map(r => ({ title: r.title, type: 'payment' as const, whatsapp: undefined }));
 
         return [...tripEvents, ...birthdayEvents, ...reminderEvents].sort((a,b) => a.title.localeCompare(b.title));
     }, [date, tripIntervals, birthdays, paymentReminders]);
@@ -128,6 +131,13 @@ export default function AgendaPage() {
             </div>
         );
     }, [tripIntervals, birthdays, paymentReminders]);
+    
+    const createWhatsAppLink = (phone: string | undefined) => {
+        if (!phone) return '#';
+        const phoneNumber = phone.replace(/\D/g, '');
+        const message = encodeURIComponent('Feliz aniversário!');
+        return `https://wa.me/55${phoneNumber}?text=${message}`;
+    };
 
     return (
         <>
@@ -159,19 +169,31 @@ export default function AgendaPage() {
                         </h2>
                          {selectedDayEvents.length > 0 ? (
                             <ul className="space-y-4">
-                                {selectedDayEvents.map((event, index) => (
-                                <li key={index} className="flex items-start gap-3">
-                                    <div className={`mt-1.5 h-3 w-3 rounded-full shrink-0 ${
-                                        event.type === 'trip' ? 'bg-event-trip' : event.type === 'birthday' ? 'bg-event-birthday' : 'bg-destructive'
-                                    }`} />
-                                    <div>
-                                        <p className="font-medium leading-tight">{event.title}</p>
-                                        <p className="text-sm capitalize text-muted-foreground">
-                                            {event.type === 'trip' ? 'Viagem' : event.type === 'birthday' ? 'Aniversário' : 'Pagamento'}
-                                        </p>
-                                    </div>
-                                </li>
-                                ))}
+                                {selectedDayEvents.map((event, index) => {
+                                    const isBirthdayWithWhatsapp = event.type === 'birthday' && event.whatsapp;
+                                    const EventWrapper = isBirthdayWithWhatsapp ? Link : 'div';
+                                    const wrapperProps = isBirthdayWithWhatsapp ? {
+                                        href: createWhatsAppLink(event.whatsapp),
+                                        target: '_blank',
+                                        rel: 'noopener noreferrer'
+                                    } : {};
+
+                                    return (
+                                        <li key={index}>
+                                            <EventWrapper {...wrapperProps} className="flex items-start gap-3 group">
+                                                <div className={`mt-1.5 h-3 w-3 rounded-full shrink-0 ${
+                                                    event.type === 'trip' ? 'bg-event-trip' : event.type === 'birthday' ? 'bg-event-birthday' : 'bg-destructive'
+                                                }`} />
+                                                <div>
+                                                    <p className={`font-medium leading-tight ${isBirthdayWithWhatsapp ? 'group-hover:underline' : ''}`}>{event.title}</p>
+                                                    <p className="text-sm capitalize text-muted-foreground">
+                                                        {event.type === 'trip' ? 'Viagem' : event.type === 'birthday' ? 'Aniversário' : 'Pagamento'}
+                                                    </p>
+                                                </div>
+                                            </EventWrapper>
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         ) : (
                             <p className="text-muted-foreground h-full flex items-center justify-center">Nenhum evento para este dia.</p>

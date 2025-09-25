@@ -32,6 +32,7 @@ interface UpcomingEvent {
   date: Date;
   description: string;
   type: 'trip' | 'birthday' | 'manual' | 'payment';
+  whatsapp?: string;
 }
 
 function DashboardComponent() {
@@ -114,6 +115,7 @@ function DashboardComponent() {
                 date: nextBirthday,
                 description: `Aniversário de ${client.name}`,
                 type: 'birthday' as 'birthday',
+                whatsapp: client.whatsapp,
             };
         }).filter((event): event is UpcomingEvent => event !== null); // Filter out nulls from failed parsing
         
@@ -137,6 +139,13 @@ function DashboardComponent() {
     );
   }, [trips]);
   
+  const createWhatsAppLink = (phone: string | undefined) => {
+    if (!phone) return '#';
+    const phoneNumber = phone.replace(/\D/g, '');
+    const message = encodeURIComponent('Feliz aniversário!');
+    return `https://wa.me/55${phoneNumber}?text=${message}`;
+  };
+
   if (isLoading) {
     return (
         <div className="flex items-center justify-center h-full">
@@ -224,21 +233,31 @@ function DashboardComponent() {
                     if (event.type === 'birthday') badgeColor = 'secondary';
                     if (event.type === 'payment') badgeColor = 'destructive';
                     
+                    const isBirthdayWithWhatsapp = event.type === 'birthday' && event.whatsapp;
+                    const EventWrapper = isBirthdayWithWhatsapp ? Link : 'div';
+                    const wrapperProps = isBirthdayWithWhatsapp ? {
+                        href: createWhatsAppLink(event.whatsapp),
+                        target: '_blank',
+                        rel: 'noopener noreferrer'
+                    } : {};
+
                     return (
-                        <li key={index} className="flex items-start gap-3">
-                            <div className="flex flex-col items-center">
-                               <Badge variant={badgeColor} className="text-xs w-16 justify-center">
-                                   {format(event.date, "dd/MM")}
-                                </Badge>
-                            </div>
-                            <div>
-                                <p className="font-medium leading-tight">
-                                    {event.description}
-                                </p>
-                                <p className="text-sm capitalize text-muted-foreground">
-                                    {event.type === 'trip' ? 'Viagem' : event.type === 'birthday' ? 'Aniversário' : event.type === 'payment' ? 'Pagamento' : 'Manual'}
-                                </p>
-                            </div>
+                        <li key={index}>
+                           <EventWrapper {...wrapperProps} className="flex items-start gap-3 group">
+                                <div className="flex flex-col items-center">
+                                   <Badge variant={badgeColor} className="text-xs w-16 justify-center">
+                                       {format(event.date, "dd/MM")}
+                                    </Badge>
+                                </div>
+                                <div>
+                                    <p className={`font-medium leading-tight ${isBirthdayWithWhatsapp ? 'group-hover:underline' : ''}`}>
+                                        {event.description}
+                                    </p>
+                                    <p className="text-sm capitalize text-muted-foreground">
+                                        {event.type === 'trip' ? 'Viagem' : event.type === 'birthday' ? 'Aniversário' : event.type === 'payment' ? 'Pagamento' : 'Manual'}
+                                    </p>
+                                </div>
+                            </EventWrapper>
                         </li>
                     )
                 })}
