@@ -31,7 +31,7 @@ import { getTrips, getClients, getManualEvents } from '@/lib/firebase/firestore'
 interface UpcomingEvent {
   date: Date;
   description: string;
-  type: 'trip' | 'birthday' | 'manual';
+  type: 'trip' | 'birthday' | 'manual' | 'payment';
 }
 
 function DashboardComponent() {
@@ -79,6 +79,16 @@ function DashboardComponent() {
         type: 'trip',
       }));
 
+    const paymentEvents: UpcomingEvent[] = trips.flatMap(trip =>
+        (trip.partners || [])
+        .filter(partner => partner.paymentDueDate && new Date(partner.paymentDueDate) >= today)
+        .map(partner => ({
+            date: new Date(partner.paymentDueDate!),
+            description: `Pagamento para ${partner.name} (${trip.title})`,
+            type: 'payment' as const,
+        }))
+    );
+
     const birthdayEvents: UpcomingEvent[] = clients
         .map(client => {
             // Correctly parse the DD/MM/YYYY format
@@ -109,10 +119,10 @@ function DashboardComponent() {
         
     const manualEvts = manualEvs.map(e => ({...e, date: parseISO(e.date), description: e.title, type: 'manual' as 'manual'}));
 
-    return [...tripEvents, ...birthdayEvents, ...manualEvts]
+    return [...tripEvents, ...birthdayEvents, ...manualEvts, ...paymentEvents]
       .filter(event => isFuture(event.date) || format(event.date, 'yyyy-MM-dd') === format(today, 'yyyy-MM-dd'))
       .sort((a, b) => a.date.getTime() - b.date.getTime())
-      .slice(0, 4);
+      .slice(0, 5);
 
   }, [trips, clients, manualEvs]);
 
@@ -209,9 +219,10 @@ function DashboardComponent() {
             {upcomingEvents.length > 0 ? (
                 <ul className="space-y-3">
                 {upcomingEvents.map((event, index) => {
-                    let badgeColor: 'default' | 'secondary' | 'outline' = 'outline';
+                    let badgeColor: 'default' | 'secondary' | 'outline' | 'destructive' = 'outline';
                     if (event.type === 'trip') badgeColor = 'default';
                     if (event.type === 'birthday') badgeColor = 'secondary';
+                    if (event.type === 'payment') badgeColor = 'destructive';
                     
                     return (
                         <li key={index} className="flex items-start gap-3">
@@ -221,8 +232,11 @@ function DashboardComponent() {
                                 </Badge>
                             </div>
                             <div>
-                                <p className="font-medium">
+                                <p className="font-medium leading-tight">
                                     {event.description}
+                                </p>
+                                <p className="text-sm capitalize text-muted-foreground">
+                                    {event.type === 'trip' ? 'Viagem' : event.type === 'birthday' ? 'Aniversário' : event.type === 'payment' ? 'Pagamento' : 'Manual'}
                                 </p>
                             </div>
                         </li>

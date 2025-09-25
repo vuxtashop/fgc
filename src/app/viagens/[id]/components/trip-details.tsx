@@ -101,6 +101,14 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     setNewCost({ description: '', cost: '' });
     toast({ title: "Sucesso", description: "Custo adicional adicionado." });
   }
+  
+  const handleUpdatePartnerDueDate = (partnerId: string, date: Date | undefined) => {
+    const updatedPartners = (trip.partners || []).map(p =>
+      p.id === partnerId ? { ...p, paymentDueDate: date?.toISOString() } : p
+    );
+    onTripUpdate({ partners: updatedPartners });
+  };
+
 
   const handleRemoveCost = (id: string) => {
     const updatedOtherCosts = trip.otherCosts.filter(c => c.id !== id);
@@ -195,16 +203,41 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         {(trip.partners || []).map(partner => {
                             const amountPaid = getAmountPaid(partner);
                             return (
-                            <div key={partner.id} className="flex items-center gap-2 p-2 rounded-md border">
-                                <div className="flex-1">
+                            <div key={partner.id} className="flex flex-wrap items-center gap-2 p-2 rounded-md border">
+                                <div className="flex-1 min-w-[200px]">
                                     <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
                                     <p className="text-sm">Custo: R$ {partner.cost.toFixed(2)} | Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
                                 </div>
-                                <Badge variant={getStatusVariant(partner.paymentStatus)}>{partner.paymentStatus}</Badge>
-                                <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...partner, itemType: 'partner'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                                <Button variant="ghost" size="icon" onClick={() => handleRemovePartner(partner.id)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Badge variant={getStatusVariant(partner.paymentStatus)}>{partner.paymentStatus}</Badge>
+                                    <Popover>
+                                        <PopoverTrigger asChild>
+                                            <Button
+                                            variant={"outline"}
+                                            size="sm"
+                                            className={cn(
+                                                "w-[200px] justify-start text-left font-normal",
+                                                !partner.paymentDueDate && "text-muted-foreground"
+                                            )}
+                                            >
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {partner.paymentDueDate ? format(parseISO(partner.paymentDueDate), "dd/MM/yyyy") : <span>Lembrete de Pag.</span>}
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0">
+                                            <Calendar
+                                            mode="single"
+                                            selected={partner.paymentDueDate ? parseISO(partner.paymentDueDate) : undefined}
+                                            onSelect={(date) => handleUpdatePartnerDueDate(partner.id, date)}
+                                            initialFocus
+                                            />
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...partner, itemType: 'partner'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                    <Button variant="ghost" size="icon" onClick={() => handleRemovePartner(partner.id)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
                             </div>
                         )})}
                         <div className="flex flex-col md:flex-row items-end gap-2 p-2 rounded-md border border-dashed">

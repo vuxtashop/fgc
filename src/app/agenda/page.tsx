@@ -5,7 +5,7 @@ import { useMemo, useState, useEffect, useCallback } from 'react';
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
-import { addDays, format, parse, isWithinInterval, startOfDay } from 'date-fns';
+import { addDays, format, parse, isWithinInterval, startOfDay, parseISO } from 'date-fns';
 import { Loader2 } from 'lucide-react';
 import type { Trip, Client } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
@@ -25,10 +25,16 @@ interface Birthday {
     title: string;
 }
 
+interface PaymentReminder {
+    date: Date;
+    title: string;
+}
+
 export default function AgendaPage() {
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [tripIntervals, setTripIntervals] = useState<TripInterval[]>([]);
     const [birthdays, setBirthdays] = useState<Birthday[]>([]);
+    const [paymentReminders, setPaymentReminders] = useState<PaymentReminder[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { toast } = useToast();
 
@@ -46,6 +52,16 @@ export default function AgendaPage() {
                 title: trip.title,
             }));
             setTripIntervals(intervals);
+
+            const reminders: PaymentReminder[] = tripsData.flatMap(trip =>
+                (trip.partners || [])
+                .filter(p => p.paymentDueDate)
+                .map(p => ({
+                    date: startOfDay(parseISO(p.paymentDueDate!)),
+                    title: `Pagamento para ${p.name} (${trip.title})`
+                }))
+            );
+            setPaymentReminders(reminders);
             
             const birthdayEvents: Birthday[] = clientsData.map((client: Client) => {
                 const birthDate = parse(client.birthDate, 'dd/MM/yyyy', new Date());
@@ -81,8 +97,12 @@ export default function AgendaPage() {
             .filter(b => b.month === selected.getMonth() && b.day === selected.getDate())
             .map(b => ({ title: b.title, type: 'birthday' as const }));
 
-        return [...tripEvents, ...birthdayEvents].sort((a,b) => a.title.localeCompare(b.title));
-    }, [date, tripIntervals, birthdays]);
+        const reminderEvents = paymentReminders
+            .filter(r => r.date.getTime() === selected.getTime())
+            .map(r => ({ title: r.title, type: 'payment' as const }));
+
+        return [...tripEvents, ...birthdayEvents, ...reminderEvents].sort((a,b) => a.title.localeCompare(b.title));
+    }, [date, tripIntervals, birthdays, paymentReminders]);
     
     const DayWithDot = useCallback(({ date, ...props }: { date: Date } & any) => {
         const dayStart = startOfDay(date);
@@ -93,19 +113,21 @@ export default function AgendaPage() {
         const hasBirthday = birthdays.some(b => 
             b.month === dayStart.getMonth() && b.day === dayStart.getDate()
         );
+        const hasPayment = paymentReminders.some(r => r.date.getTime() === dayStart.getTime());
 
         return (
             <div className="relative">
                 {props.children}
-                {(hasTrip || hasBirthday) && (
+                {(hasTrip || hasBirthday || hasPayment) && (
                     <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1 pointer-events-none">
                         {hasTrip && <div className="h-1.5 w-1.5 rounded-full bg-event-trip" />}
                         {hasBirthday && <div className="h-1.5 w-1.5 rounded-full bg-event-birthday" />}
+                        {hasPayment && <div className="h-1.5 w-1.5 rounded-full bg-destructive" />}
                     </div>
                 )}
             </div>
         );
-    }, [tripIntervals, birthdays]);
+    }, [tripIntervals, birthdays, paymentReminders]);
 
     return (
         <>
@@ -140,12 +162,12 @@ export default function AgendaPage() {
                                 {selectedDayEvents.map((event, index) => (
                                 <li key={index} className="flex items-start gap-3">
                                     <div className={`mt-1.5 h-3 w-3 rounded-full shrink-0 ${
-                                        event.type === 'trip' ? 'bg-event-trip' : 'bg-event-birthday'
+                                        event.type === 'trip' ? 'bg-event-trip' : event.type === 'birthday' ? 'bg-event-birthday' : 'bg-destructive'
                                     }`} />
                                     <div>
                                         <p className="font-medium leading-tight">{event.title}</p>
                                         <p className="text-sm capitalize text-muted-foreground">
-                                            {event.type === 'trip' ? 'Viagem' : 'Aniversário'}
+                                            {event.type === 'trip' ? 'Viagem' : event.type === 'birthday' ? 'Aniversário' : 'Pagamento'}
                                         </p>
                                     </div>
                                 </li>
@@ -161,6 +183,7 @@ export default function AgendaPage() {
                     <div className="flex items-center gap-6 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-trip" /> Viagens</div>
                         <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-event-birthday" /> Aniversários</div>
+                        <div className="flex items-center gap-2"><div className="h-3 w-3 rounded-full bg-destructive" /> Pagamentos</div>
                     </div>
                 </CardContent>
             </Card>

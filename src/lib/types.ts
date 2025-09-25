@@ -49,6 +49,7 @@ export interface TripPartner {
   cost: number;
   payments?: Payment[];
   paymentStatus?: PaymentStatus;
+  paymentDueDate?: string; // ISO string date
 }
 
 export interface OtherCost {
