@@ -123,7 +123,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     nextY += 7;
     doc.setTextColor(0, 0, 0); // Preto
 
-    nextY += 10;
+    nextY += 3;
 
     // Histórico de Pagamentos
     if (client.payments && client.payments.length > 0) {
@@ -155,21 +155,38 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             const linkedAmountPaid = getAmountPaid(linkedClient);
             const linkedRemainingBalance = linkedTotalValue - linkedAmountPaid;
             const relation = client.linkedClients?.find(l => l.clientId === linkedClient.id)?.relationship;
-            const nameAndRelation = relation ? `${linkedClient.name} (${relation})` : linkedClient.name;
+            
+            const linkedBaseValue = linkedClient.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+            const linkedDiscountValue = linkedClient.discount || 0;
+            const linkedInsuranceValue = linkedClient.hasInsurance ? (trip.insuranceValue || 0) : 0;
+            
+            let details = `Base: R$ ${linkedBaseValue.toFixed(2)}`;
+            if(linkedInsuranceValue > 0) details += `\nSeguro: + R$ ${linkedInsuranceValue.toFixed(2)}`;
+            if(linkedDiscountValue > 0) details += `\nDesc: - R$ ${linkedDiscountValue.toFixed(2)}`;
+
+            const nameAndRelation = relation ? `${linkedClient.name}\n(${relation})` : linkedClient.name;
             return [
-                nameAndRelation, 
+                nameAndRelation,
+                details,
                 `R$ ${linkedTotalValue.toFixed(2)}`,
                 `R$ ${linkedAmountPaid.toFixed(2)}`,
-                `R$ ${linkedRemainingBalance.toFixed(2)}`
+                { content: `R$ ${linkedRemainingBalance.toFixed(2)}`, styles: { textColor: linkedRemainingBalance > 0 ? [255, 0, 0] : [0, 128, 0] } }
             ];
         });
 
         (doc as any).autoTable({
             startY: nextY + 5,
-            head: [['Nome', 'Valor Total', 'Valor Pago', 'Saldo Devedor']],
+            head: [['Nome', 'Detalhes', 'Valor Total', 'Valor Pago', 'Saldo Devedor']],
             body: tableData,
-            theme: 'striped',
+            theme: 'grid',
             headStyles: { fillColor: [22, 163, 74] },
+            columnStyles: {
+                0: { cellWidth: 40 },
+                1: { cellWidth: 40 },
+                2: { cellWidth: 30 },
+                3: { cellWidth: 30 },
+                4: { cellWidth: 30 },
+            }
         });
     }
 
