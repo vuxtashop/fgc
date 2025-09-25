@@ -78,6 +78,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const totalValue = getClientTotalValue(client, trip);
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
+    const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
     const remainingBalance = totalValue - amountPaid;
 
     // Cabeçalho
@@ -100,16 +101,29 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.setFontSize(14);
     doc.text("Resumo Financeiro:", 20, 110);
     doc.setFontSize(12);
-    doc.text(`Valor Base: R$ ${baseValue.toFixed(2)}`, 22, 117);
-    if (discountValue > 0) doc.text(`Desconto: - R$ ${discountValue.toFixed(2)}`, 22, 124);
-    doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, discountValue > 0 ? 131 : 124);
+    
+    let nextY = 117;
+    doc.text(`Valor Base: R$ ${baseValue.toFixed(2)}`, 22, nextY);
+    nextY += 7;
+    if (insuranceValue > 0) {
+        doc.text(`Adicional Seguro Viagem: + R$ ${insuranceValue.toFixed(2)}`, 22, nextY);
+        nextY += 7;
+    }
+    if (discountValue > 0) {
+        doc.text(`Desconto: - R$ ${discountValue.toFixed(2)}`, 22, nextY);
+        nextY += 7;
+    }
+    doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, nextY);
+    nextY += 7;
     doc.setTextColor(0, 128, 0); // Verde
-    doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, discountValue > 0 ? 138 : 131);
+    doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, nextY);
+    nextY += 7;
     doc.setTextColor(255, 0, 0); // Vermelho
-    doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, discountValue > 0 ? 145 : 138);
+    doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, nextY);
+    nextY += 7;
     doc.setTextColor(0, 0, 0); // Preto
 
-    let nextY = discountValue > 0 ? 160 : 153;
+    nextY += 10;
 
     // Histórico de Pagamentos
     if (client.payments && client.payments.length > 0) {
@@ -482,6 +496,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const remainingBalance = totalValue - amountPaid;
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
+                       const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
 
                         return (
                         <AccordionItem value={client.id} key={client.id}>
@@ -517,6 +532,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <div className="text-sm">
                                             Valor Base: R$ {baseValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
                                         </div>
+                                         {insuranceValue > 0 && (
+                                            <div className="text-sm">
+                                                Seguro Viagem: <span className="text-blue-600">+ R$ {insuranceValue.toFixed(2)}</span>
+                                            </div>
+                                        )}
                                          {discountValue > 0 && (
                                             <div className="text-sm">
                                                 Desconto: <span className="text-blue-600">- R$ {discountValue.toFixed(2)}</span>

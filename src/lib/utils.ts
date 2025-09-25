@@ -8,7 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 
 /**
  * Calculates the total value a client has to pay for a specific trip,
- * considering if they pay half price and any applicable discounts.
+ * considering if they pay half price, any applicable discounts, and travel insurance.
  * @param client The client object, which may contain trip-specific details.
  * @param trip The trip object containing base price information.
  * @returns The final calculated value for the client.
@@ -16,5 +16,6 @@ export function cn(...inputs: ClassValue[]) {
 export function getClientTotalValue(client: TripClient, trip: Trip): number {
   const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
   const discountValue = client.discount || 0;
-  return baseValue - discountValue;
+  const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
+  return baseValue - discountValue + insuranceValue;
 }
