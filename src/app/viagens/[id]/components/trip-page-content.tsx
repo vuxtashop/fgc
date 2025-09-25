@@ -14,7 +14,6 @@ import dynamic from "next/dynamic";
 
 const TripDetails = dynamic(() => import('./trip-details').then(mod => mod.TripDetails));
 const ClientList = dynamic(() => import('./client-list').then(mod => mod.ClientList));
-const TripAdvisor = dynamic(() => import('./trip-advisor').then(mod => mod.TripAdvisor));
 
 interface TripPageContentProps {
     initialTrip: Trip;
@@ -41,19 +40,15 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
 
   return (
       <Tabs defaultValue="details" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 md:w-[400px]">
+        <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
           <TabsTrigger value="details">Detalhes e Custos</TabsTrigger>
           <TabsTrigger value="clients">Clientes</TabsTrigger>
-          <TabsTrigger value="advisor">Consultor AI</TabsTrigger>
         </TabsList>
         <TabsContent value="details">
           <TripDetails trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
         <TabsContent value="clients">
           <ClientList trip={trip} allClients={allClients} onClientListUpdate={handleClientListUpdate} />
-        </TabsContent>
-        <TabsContent value="advisor">
-            <TripAdvisor trip={trip} />
         </TabsContent>
       </Tabs>
   );
