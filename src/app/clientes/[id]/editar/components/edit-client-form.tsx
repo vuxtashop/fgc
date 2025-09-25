@@ -1,12 +1,11 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { PlusCircle, Trash2, Users, Briefcase, DollarSign, Loader2, AlertTriangle, ChevronsUpDown } from "lucide-react";
-import React from "react";
+import { PlusCircle, Trash2, Users, Briefcase, Loader2, ChevronsUpDown, Search } from "lucide-react";
+import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
@@ -26,8 +25,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import type { Client, Trip } from "@/lib/types";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Badge } from "@/components/ui/badge";
 import { updateClient, checkCpfExists, deleteClient } from "@/lib/firebase/firestore";
 import {
@@ -45,6 +42,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const emergencyContactSchema = z.object({
   id: z.string().optional(),
@@ -84,7 +83,8 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
-  const [popoverOpen, setPopoverOpen] = React.useState(false);
+  const [isLinkClientDialogOpen, setIsLinkClientDialogOpen] = React.useState(false);
+  const [searchClientTerm, setSearchClientTerm] = React.useState('');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -171,6 +171,32 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
   const canDelete = tripHistory.length === 0;
 
   const linkedClientIds = form.watch('linkedClients')?.map(lc => lc.clientId) ?? [];
+
+  const availableClientsToLink = useMemo(() => {
+    const allAvailable = otherClients.filter(c => !linkedClientIds.includes(c.id));
+    
+    if (!searchClientTerm) {
+        return allAvailable;
+    }
+    const normalizedSearchTerm = searchClientTerm
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+
+    return allAvailable.filter(
+        mc => mc.name
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .includes(normalizedSearchTerm)
+    );
+  }, [searchClientTerm, otherClients, linkedClientIds]);
+
+  const handleLinkClient = (clientToLink: Client) => {
+    appendLinked({ clientId: clientToLink.id, relationship: "" });
+    setIsLinkClientDialogOpen(false);
+    setSearchClientTerm('');
+  };
 
   return (
     <Form {...form}>
@@ -412,46 +438,50 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
                   </div>
               ))}
               <div className="flex items-end gap-2 pt-2">
-                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={popoverOpen}
-                      className="w-full justify-between md:w-[300px]"
-                    >
-                      Vincular outro cliente...
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-full p-0 md:w-[300px]">
-                    <Command>
-                      <CommandInput placeholder="Pesquisar cliente..." />
-                      <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
-                      <CommandGroup>
-                        {otherClients.map((c) => {
-                          const isLinked = linkedClientIds.includes(c.id);
-                          return (
-                            <CommandItem
-                              key={c.id}
-                              value={c.name}
-                              onSelect={() => {
-                                if (!isLinked) {
-                                  appendLinked({ clientId: c.id, relationship: "" });
-                                }
-                                setPopoverOpen(false);
-                              }}
-                              disabled={isLinked}
-                              className={cn(isLinked && "opacity-50 cursor-not-allowed")}
-                            >
-                              {c.name}
-                            </CommandItem>
-                          );
-                        })}
-                      </CommandGroup>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
+                <Dialog open={isLinkClientDialogOpen} onOpenChange={setIsLinkClientDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="outline" type="button">
+                            <PlusCircle className="mr-2 h-4 w-4"/>
+                            Vincular outro cliente...
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Vincular Cliente</DialogTitle>
+                            <DialogDescription>
+                                Pesquise e selecione um cliente para vincular.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="relative my-4">
+                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                           <Input
+                                placeholder="Buscar cliente por nome..."
+                                className="pl-10"
+                                value={searchClientTerm}
+                                onChange={(e) => setSearchClientTerm(e.target.value)}
+                           />
+                        </div>
+                        <ScrollArea className="h-72">
+                            <div className="pr-4">
+                                {availableClientsToLink.length > 0 ? (
+                                    availableClientsToLink.map(clientToLink => (
+                                        <div key={clientToLink.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
+                                            <p className="font-medium">{clientToLink.name}</p>
+                                            <Button size="sm" type="button" onClick={() => handleLinkClient(clientToLink)}>
+                                                Vincular
+                                            </Button>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p className="text-center text-muted-foreground py-4">Nenhum cliente disponível ou encontrado.</p>
+                                )}
+                            </div>
+                        </ScrollArea>
+                        <DialogFooter>
+                            <Button variant="outline" type="button" onClick={() => setIsLinkClientDialogOpen(false)}>Fechar</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
               </div>
             </div>
           </div>
