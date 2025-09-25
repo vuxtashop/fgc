@@ -65,12 +65,13 @@ const sortClientsWithGrouping = (clients: TripClient[]): TripClient[] => {
 export default function ListaPresencaPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const { id } = params;
 
   useEffect(() => {
     async function fetchTrip() {
         setIsLoading(true);
         try {
-            const foundTrip = await getTripById(params.id);
+            const foundTrip = await getTripById(id);
             if (foundTrip) {
                 setTrip(foundTrip);
             }
@@ -81,7 +82,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
         }
     }
     fetchTrip();
-  }, [params.id]);
+  }, [id]);
 
   if (isLoading) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>; 
