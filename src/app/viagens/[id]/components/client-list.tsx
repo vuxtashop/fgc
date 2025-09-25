@@ -138,14 +138,21 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         
         const tableData = linkedClientsOnTrip.map(linkedClient => {
             const linkedTotalValue = getClientTotalValue(linkedClient, trip);
+            const linkedAmountPaid = getAmountPaid(linkedClient);
+            const linkedRemainingBalance = linkedTotalValue - linkedAmountPaid;
             const relation = client.linkedClients?.find(l => l.clientId === linkedClient.id)?.relationship;
             const nameAndRelation = relation ? `${linkedClient.name} (${relation})` : linkedClient.name;
-            return [nameAndRelation, `R$ ${linkedTotalValue.toFixed(2)}`];
+            return [
+                nameAndRelation, 
+                `R$ ${linkedTotalValue.toFixed(2)}`,
+                `R$ ${linkedAmountPaid.toFixed(2)}`,
+                `R$ ${linkedRemainingBalance.toFixed(2)}`
+            ];
         });
 
         (doc as any).autoTable({
             startY: nextY + 5,
-            head: [['Nome', 'Valor Total']],
+            head: [['Nome', 'Valor Total', 'Valor Pago', 'Saldo Devedor']],
             body: tableData,
             theme: 'striped',
             headStyles: { fillColor: [22, 163, 74] },
