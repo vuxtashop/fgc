@@ -47,12 +47,16 @@ export interface TripPartner {
   name: string;
   type: 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Outro';
   cost: number;
+  payments?: Payment[];
+  paymentStatus?: PaymentStatus;
 }
 
 export interface OtherCost {
   id: string;
   description: string;
   cost: number;
+  payments?: Payment[];
+  paymentStatus?: PaymentStatus;
 }
 
 export interface TripClient extends Client {
