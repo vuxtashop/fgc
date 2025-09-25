@@ -40,6 +40,7 @@ const formSchema = z.object({
   }),
   estimatedValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
   halfPriceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
+  insuranceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   maxReservations: z.coerce.number().int().min(1, { message: "Mínimo de 1 reserva." }),
   description: z.string().optional(),
 });
@@ -204,6 +205,19 @@ export function TripForm({ onSave }: TripFormProps) {
                         <FormLabel>Máximo de Reservas</FormLabel>
                         <FormControl>
                         <Input type="number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="insuranceValue"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Valor do Seguro (Opcional)</FormLabel>
+                        <FormControl>
+                        <Input type="number" placeholder="150.00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
