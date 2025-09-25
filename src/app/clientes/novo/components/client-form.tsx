@@ -123,6 +123,8 @@ export function ClientForm({ onSave, otherClients }: ClientFormProps) {
     return otherClients.find(c => c.id === clientId)?.name || "Cliente desconhecido";
   };
 
+  const linkedClientIds = form.watch('linkedClients')?.map(lc => lc.clientId) ?? [];
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -381,7 +383,7 @@ export function ClientForm({ onSave, otherClients }: ClientFormProps) {
                             <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
                             <CommandGroup>
                                 {otherClients.map((c) => {
-                                const isLinked = form.getValues('linkedClients')?.some(lc => lc.clientId === c.id);
+                                const isLinked = linkedClientIds.includes(c.id);
                                 return (
                                     <CommandItem
                                     key={c.id}
