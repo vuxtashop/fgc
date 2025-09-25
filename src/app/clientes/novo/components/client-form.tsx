@@ -1,10 +1,11 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { PlusCircle, Trash2, Loader2, Users } from "lucide-react";
+import { PlusCircle, Trash2, Loader2, Users, ChevronsUpDown } from "lucide-react";
 import React from "react";
 
 import { cn } from "@/lib/utils";
@@ -24,13 +25,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import type { Client } from "@/lib/types";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Badge } from "@/components/ui/badge";
 
 const emergencyContactSchema = z.object({
@@ -67,6 +63,7 @@ interface ClientFormProps {
 export function ClientForm({ onSave, otherClients }: ClientFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [popoverOpen, setPopoverOpen] = React.useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -366,22 +363,46 @@ export function ClientForm({ onSave, otherClients }: ClientFormProps) {
                     </div>
                 ))}
                  <div className="flex items-end gap-2 pt-2">
-                     <Select onValueChange={(clientId) => {
-                         if (clientId && !form.getValues('linkedClients')?.some(lc => lc.clientId === clientId)) {
-                            appendLinked({ clientId, relationship: "" })
-                         }
-                     }}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Vincular outro cliente" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {otherClients.map(c => (
-                                <SelectItem key={c.id} value={c.id} disabled={form.getValues('linkedClients')?.some(lc => lc.clientId === c.id)}>
+                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={popoverOpen}
+                            className="w-full justify-between md:w-[300px]"
+                            >
+                            Vincular outro cliente...
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-full p-0 md:w-[300px]">
+                            <Command>
+                            <CommandInput placeholder="Pesquisar cliente..." />
+                            <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
+                            <CommandGroup>
+                                {otherClients.map((c) => {
+                                const isLinked = form.getValues('linkedClients')?.some(lc => lc.clientId === c.id);
+                                return (
+                                    <CommandItem
+                                    key={c.id}
+                                    value={c.name}
+                                    onSelect={() => {
+                                        if (!isLinked) {
+                                        appendLinked({ clientId: c.id, relationship: "" });
+                                        }
+                                        setPopoverOpen(false);
+                                    }}
+                                    disabled={isLinked}
+                                    className={cn(isLinked && "opacity-50 cursor-not-allowed")}
+                                    >
                                     {c.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                                    </CommandItem>
+                                );
+                                })}
+                            </CommandGroup>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
                  </div>
               </div>
           </div>

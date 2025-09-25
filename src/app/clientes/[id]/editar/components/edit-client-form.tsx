@@ -5,7 +5,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { PlusCircle, Trash2, Users, Briefcase, DollarSign, Loader2, AlertTriangle } from "lucide-react";
+import { PlusCircle, Trash2, Users, Briefcase, DollarSign, Loader2, AlertTriangle, ChevronsUpDown } from "lucide-react";
 import React from "react";
 import { useRouter } from "next/navigation";
 
@@ -26,13 +26,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import type { Client, Trip } from "@/lib/types";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Badge } from "@/components/ui/badge";
 import { updateClient, checkCpfExists, deleteClient } from "@/lib/firebase/firestore";
 import {
@@ -89,6 +84,7 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [popoverOpen, setPopoverOpen] = React.useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -387,51 +383,75 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
           <Separator />
 
           <div>
-              <h3 className="text-lg font-medium mb-2 flex items-center"><Users className="mr-2 h-5 w-5" /> Clientes Vinculados</h3>
-              <div className="space-y-4">
-                {(linkedClientFields || []).map((field, index) => (
-                    <div key={field.id} className="flex items-end gap-4 rounded-md border p-4">
-                        <div className="flex-1 space-y-2">
-                             <Badge variant="secondary">{getClientName(form.getValues(`linkedClients.${index}.clientId`))}</Badge>
-                            <FormField
-                                control={form.control}
-                                name={`linkedClients.${index}.relationship`}
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Relacionamento</FormLabel>
-                                    <FormControl>
-                                    <Input {...field} placeholder="Ex: Esposa, Filho(a), Amigo(a)" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                         <Button type="button" variant="destructive" size="icon" onClick={() => removeLinked(index)}>
-                            <Trash2 className="h-4 w-4" />
-                            <span className="sr-only">Remover Vínculo</span>
-                        </Button>
-                    </div>
-                ))}
-                 <div className="flex items-end gap-2 pt-2">
-                     <Select onValueChange={(clientId) => {
-                         if (clientId && !form.getValues('linkedClients')?.some(lc => lc.clientId === clientId)) {
-                            appendLinked({ clientId, relationship: "" })
-                         }
-                     }}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Vincular outro cliente" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {otherClients.map(c => (
-                                <SelectItem key={c.id} value={c.id} disabled={form.getValues('linkedClients')?.some(lc => lc.clientId === c.id)}>
-                                    {c.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                 </div>
+            <h3 className="text-lg font-medium mb-2 flex items-center"><Users className="mr-2 h-5 w-5" /> Clientes Vinculados</h3>
+            <div className="space-y-4">
+              {(linkedClientFields || []).map((field, index) => (
+                  <div key={field.id} className="flex items-end gap-4 rounded-md border p-4">
+                      <div className="flex-1 space-y-2">
+                            <Badge variant="secondary">{getClientName(form.getValues(`linkedClients.${index}.clientId`))}</Badge>
+                          <FormField
+                              control={form.control}
+                              name={`linkedClients.${index}.relationship`}
+                              render={({ field }) => (
+                              <FormItem>
+                                  <FormLabel>Relacionamento</FormLabel>
+                                  <FormControl>
+                                  <Input {...field} placeholder="Ex: Esposa, Filho(a), Amigo(a)" />
+                                  </FormControl>
+                                  <FormMessage />
+                              </FormItem>
+                              )}
+                          />
+                      </div>
+                        <Button type="button" variant="destructive" size="icon" onClick={() => removeLinked(index)}>
+                          <Trash2 className="h-4 w-4" />
+                          <span className="sr-only">Remover Vínculo</span>
+                      </Button>
+                  </div>
+              ))}
+              <div className="flex items-end gap-2 pt-2">
+                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={popoverOpen}
+                      className="w-full justify-between md:w-[300px]"
+                    >
+                      Vincular outro cliente...
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-full p-0 md:w-[300px]">
+                    <Command>
+                      <CommandInput placeholder="Pesquisar cliente..." />
+                      <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
+                      <CommandGroup>
+                        {otherClients.map((c) => {
+                          const isLinked = form.getValues('linkedClients')?.some(lc => lc.clientId === c.id);
+                          return (
+                            <CommandItem
+                              key={c.id}
+                              value={c.name}
+                              onSelect={() => {
+                                if (!isLinked) {
+                                  appendLinked({ clientId: c.id, relationship: "" });
+                                }
+                                setPopoverOpen(false);
+                              }}
+                              disabled={isLinked}
+                              className={cn(isLinked && "opacity-50 cursor-not-allowed")}
+                            >
+                              {c.name}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
               </div>
+            </div>
           </div>
           
           <Separator />
