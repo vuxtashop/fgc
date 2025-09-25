@@ -44,6 +44,7 @@ import { getClientTotalValue } from "@/lib/utils"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 interface ClientListProps {
   trip: Trip;
@@ -523,6 +524,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <div className="flex items-center gap-2">
                                             <span className="font-medium">{client.name}</span>
                                             {client.hasInsurance && <Badge variant="outline" className="border-green-600 text-green-600"><ShieldCheck className="h-3 w-3 mr-1"/>Com Seguro</Badge>}
+                                            {client.hasDisability && (
+                                                <TooltipProvider>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <AlertCircle className="h-4 w-4 text-yellow-500 cursor-pointer" />
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            <p className="max-w-xs break-words">{client.disabilityDetails || 'Nenhuma observação.'}</p>
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TooltipProvider>
+                                            )}
                                         </div>
                                         <Badge variant={getStatusVariant(client.paymentStatus)}>
                                             {client.paymentStatus || 'N/A'}
