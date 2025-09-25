@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import type { Trip, TripClient } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Printer, ShieldCheck, AlertCircle } from "lucide-react";
+import { Loader2, Printer, ShieldCheck, Accessibility } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
@@ -115,7 +115,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
             page-break-inside: avoid;
           }
           .disability-icon {
-            color: #f59e0b !important; /* Amarelo-500 */
+            color: #3b82f6 !important; /* Blue-500 */
           }
         }
       `}</style>
@@ -161,7 +161,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
                                                 <TooltipProvider>
                                                     <Tooltip>
                                                         <TooltipTrigger asChild>
-                                                            <AlertCircle className="h-4 w-4 text-yellow-500 disability-icon" />
+                                                            <Accessibility className="h-4 w-4 text-blue-500 disability-icon" />
                                                         </TooltipTrigger>
                                                         <TooltipContent className="no-print">
                                                              <p className="max-w-xs break-words">{client.disabilityDetails || 'Nenhuma observação.'}</p>

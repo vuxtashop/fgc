@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, AlertCircle, ShieldCheck, CalendarIcon } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, ShieldCheck, CalendarIcon, Accessibility } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -35,7 +35,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import * as XLSX from 'xlsx';
 import Link from "next/link"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format, parseISO } from 'date-fns';
@@ -528,7 +527,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                                 <TooltipProvider>
                                                     <Tooltip>
                                                         <TooltipTrigger asChild>
-                                                            <AlertCircle className="h-4 w-4 text-yellow-500 cursor-pointer" />
+                                                            <Accessibility className="h-4 w-4 text-blue-500 cursor-pointer" />
                                                         </TooltipTrigger>
                                                         <TooltipContent>
                                                             <p className="max-w-xs break-words">{client.disabilityDetails || 'Nenhuma observação.'}</p>
