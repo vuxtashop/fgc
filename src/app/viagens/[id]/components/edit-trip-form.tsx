@@ -39,7 +39,7 @@ const formSchema = z.object({
   }),
   estimatedValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
   halfPriceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
-  insuranceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
+  insuranceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
   maxReservations: z.coerce.number().int().min(1, { message: "Mínimo de 1 reserva." }),
 });
 

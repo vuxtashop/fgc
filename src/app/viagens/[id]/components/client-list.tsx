@@ -563,7 +563,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         </div>
                                          {insuranceValue > 0 && (
                                             <div className="text-sm">
-                                                Seguro Viagem: <span className="text-blue-600">+ R$ {insuranceValue.toFixed(2)}</span>
+                                                Seguro Viagem: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
                                             </div>
                                         )}
                                          {discountValue > 0 && (
