@@ -513,7 +513,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const remainingBalance = totalValue - amountPaid;
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
-                       const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
+                       const insuranceValue = client.hasInsurance && trip.insuranceValue ? trip.insuranceValue : 0;
 
                         return (
                         <AccordionItem value={client.id} key={client.id}>
@@ -561,7 +561,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <div className="text-sm">
                                             Valor Base: R$ {baseValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
                                         </div>
-                                         {client.hasInsurance && (
+                                         {client.hasInsurance && typeof trip.insuranceValue === 'number' && (
                                             <div className="text-sm">
                                                 Seguro Viagem: <span className="text-green-600">+ R$ {trip.insuranceValue.toFixed(2)}</span>
                                             </div>
