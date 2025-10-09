@@ -307,7 +307,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
                         <p><strong>Valor por pessoa (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
                         <p><strong>Valor por pessoa (Meia):</strong> R$ {trip.halfPriceValue?.toFixed(2) || 'N/A'}</p>
-                        <p><strong>Valor do Seguro Viagem:</strong> R$ {trip.insuranceValue?.toFixed(2) || 'N/A'}</p>
+                        <p><strong>Valor do Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
                         <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
                     </CardContent>
                 </Card>
