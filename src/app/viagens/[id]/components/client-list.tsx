@@ -561,9 +561,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <div className="text-sm">
                                             Valor Base: R$ {baseValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
                                         </div>
-                                         {insuranceValue > 0 && (
+                                         {client.hasInsurance && (
                                             <div className="text-sm">
-                                                Seguro Viagem: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
+                                                Seguro Viagem: <span className="text-green-600">+ R$ {trip.insuranceValue.toFixed(2)}</span>
                                             </div>
                                         )}
                                          {discountValue > 0 && (

@@ -59,6 +59,9 @@ export default function ListaSeguroPage({ params }: { params: { id: string } }) 
           .no-print {
             display: none;
           }
+           @page {
+            margin: 1.5cm;
+          }
         }
       `}</style>
       <header className="mb-8">
