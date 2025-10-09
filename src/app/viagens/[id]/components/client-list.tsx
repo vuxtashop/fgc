@@ -513,9 +513,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const remainingBalance = totalValue - amountPaid;
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
-                       const insuranceValue = client.hasInsurance && trip.insuranceValue ? trip.insuranceValue : 0;
-                       const tripBaseValue = baseValue - discountValue;
-                       const paidForInsurance = Math.max(0, amountPaid - tripBaseValue);
+                       const insuranceValue = client.hasInsurance && typeof trip.insuranceValue === 'number' ? trip.insuranceValue : 0;
+                       const tripBaseValueWithDiscount = baseValue - discountValue;
+                       const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
 
                         return (
                         <AccordionItem value={client.id} key={client.id}>
@@ -571,7 +571,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         {client.hasInsurance && typeof trip.insuranceValue === 'number' && (
                                             <>
                                                 <div className="text-sm">
-                                                    Valor Seguro: <span className="text-green-600">+ R$ {trip.insuranceValue.toFixed(2)}</span>
+                                                    Valor Seguro: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
                                                 </div>
                                                 <div className="text-sm">
                                                     Valor do seguro pago: <span className="text-green-600">R$ {paidForInsurance.toFixed(2)}</span>
@@ -831,3 +831,5 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
+
+    
