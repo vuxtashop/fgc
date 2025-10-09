@@ -342,6 +342,35 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       onClientListUpdate(updatedClients);
   }, [trip.clients, onClientListUpdate]);
 
+  const handlePayInsurance = useCallback((client: TripClient) => {
+    const insuranceValue = trip.insuranceValue || 0;
+    if (insuranceValue <= 0) return;
+
+    const newPayment: Payment = {
+        id: `pay_ins_${Date.now()}`,
+        amount: insuranceValue,
+        date: new Date().toISOString(),
+    };
+
+    const existingPayments = client.payments || [];
+    const updatedPayments = [...existingPayments, newPayment];
+
+    const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
+    const totalValue = getClientTotalValue(client, trip);
+
+    let newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
+
+    const updatedClients = trip.clients.map(c =>
+        c.id === client.id
+            ? { ...c, payments: updatedPayments, paymentStatus: newStatus }
+            : c
+    );
+    onClientListUpdate(updatedClients);
+
+    toast({ title: "Pagamento de Seguro Adicionado", description: `Pagamento de R$ ${insuranceValue.toFixed(2)} registrado para ${client.name}.` });
+}, [trip, onClientListUpdate, toast]);
+
+
   const handleUpdateDiscount = useCallback((clientId: string, newDiscount: string) => {
     const client = trip.clients.find(c => c.id === clientId);
     if (!client) return;
@@ -604,6 +633,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         >
                                             <ShieldCheck className="mr-2 h-4 w-4" />
                                             {client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}
+                                        </Button>
+                                        <Button 
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => handlePayInsurance(client)}
+                                            disabled={!client.hasInsurance || paidForInsurance >= insuranceValue}
+                                        >
+                                            <CreditCard className="mr-2 h-4 w-4" />
+                                            Pagar Seguro
                                         </Button>
                                         <Button
                                             variant="ghost"
