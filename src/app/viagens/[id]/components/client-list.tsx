@@ -344,7 +344,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const handlePayInsurance = useCallback((client: TripClient) => {
     const insuranceValue = trip.insuranceValue || 0;
-    if (insuranceValue <= 0) return;
+    if (!client.hasInsurance || insuranceValue <= 0) return;
 
     const newPayment: Payment = {
         id: `pay_ins_${Date.now()}`,
@@ -866,3 +866,5 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
+
+    
