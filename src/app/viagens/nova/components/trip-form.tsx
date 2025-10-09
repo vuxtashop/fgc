@@ -64,6 +64,8 @@ export function TripForm({ onSave }: TripFormProps) {
       title: "",
       destination: "",
       estimatedValue: 0,
+      halfPriceValue: 0,
+      insuranceValue: 0,
       maxReservations: 20,
       description: "",
     },

@@ -62,8 +62,8 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
             to: new Date(trip.endDate)
         },
         estimatedValue: trip.estimatedValue,
-        halfPriceValue: trip.halfPriceValue,
-        insuranceValue: trip.insuranceValue,
+        halfPriceValue: trip.halfPriceValue ?? 0,
+        insuranceValue: trip.insuranceValue ?? 0,
         maxReservations: trip.maxReservations,
     },
   });
