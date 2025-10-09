@@ -513,6 +513,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const remainingBalance = totalValue - amountPaid;
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
+                       
                        const insuranceValue = client.hasInsurance && typeof trip.insuranceValue === 'number' ? trip.insuranceValue : 0;
                        const tripBaseValueWithDiscount = baseValue - discountValue;
                        const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
@@ -568,16 +569,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                                 Desconto: <span className="text-blue-600">- R$ {discountValue.toFixed(2)}</span>
                                             </div>
                                         )}
-                                        {client.hasInsurance && typeof trip.insuranceValue === 'number' && (
-                                            <>
-                                                <div className="text-sm">
-                                                    Valor Seguro: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
-                                                </div>
-                                                <div className="text-sm">
-                                                    Valor do seguro pago: <span className="text-green-600">R$ {paidForInsurance.toFixed(2)}</span>
-                                                </div>
-                                            </>
-                                        )}
+                                        <div className="text-sm">
+                                            Valor Seguro: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
+                                        </div>
+                                        <div className="text-sm">
+                                            Valor do seguro pago: <span className="text-green-600">R$ {paidForInsurance.toFixed(2)}</span>
+                                        </div>
                                         <div className="text-sm font-medium">
                                             Valor Total: R$ {totalValue.toFixed(2)}
                                         </div>
@@ -831,5 +828,3 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
-
-    
