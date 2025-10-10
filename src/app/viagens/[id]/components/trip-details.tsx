@@ -202,7 +202,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
 
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
   
-  const estimatedProfit = estimatedRevenue - totalCost - totalInsuranceCost;
+  const estimatedProfit = estimatedRevenue - totalCost;
 
   return (
     <>
@@ -458,5 +458,3 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     </>
   )
 }
-
-    
