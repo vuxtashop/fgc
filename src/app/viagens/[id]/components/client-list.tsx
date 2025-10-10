@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, ShieldCheck, CalendarIcon, Accessibility } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, FileDown, ListChecks, ShieldCheck, CalendarIcon, Accessibility, DollarSign } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -488,6 +488,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             </div>
             <div className="flex flex-wrap gap-2">
                  <Button asChild variant="secondary">
+                    <Link href={`/viagens/${trip.id}/relatorio-financeiro`} target="_blank">
+                        <DollarSign className="mr-2 h-4 w-4"/>
+                        Relatório Financeiro
+                    </Link>
+                 </Button>
+                 <Button asChild variant="secondary">
                     <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
                         <ListChecks className="mr-2 h-4 w-4"/>
                         Lista de Presença
@@ -543,7 +549,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
                        
-                       const insuranceValue = client.hasInsurance && typeof trip.insuranceValue === 'number' ? trip.insuranceValue : 0;
+                       const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
                        const tripBaseValueWithDiscount = baseValue - discountValue;
                        const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
 
@@ -866,5 +872,3 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
-
-    
