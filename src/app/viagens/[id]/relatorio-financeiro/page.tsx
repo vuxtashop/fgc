@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Printer } from "lucide-react";
+import { Loader2, Printer, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
@@ -100,6 +100,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
           totalValue,
           amountPaid,
           remainingBalance,
+          hasInsurance: client.hasInsurance,
       };
   });
   
@@ -148,6 +149,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                     <TableHeader>
                         <TableRow>
                             <TableHead>Nome do Cliente</TableHead>
+                            <TableHead className="text-center">Seguro</TableHead>
                             <TableHead className="text-right">Valor Total (R$)</TableHead>
                             <TableHead className="text-right">Valor Pago (R$)</TableHead>
                             <TableHead className="text-right">Saldo Devedor (R$)</TableHead>
@@ -158,6 +160,16 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                             clientFinancials.map(client => (
                                 <TableRow key={client.id}>
                                     <TableCell>{client.name}</TableCell>
+                                    <TableCell className="text-center">
+                                        {client.hasInsurance ? (
+                                            <div className="flex items-center justify-center gap-1 text-green-600">
+                                                <ShieldCheck className="h-4 w-4" />
+                                                <span>Sim</span>
+                                            </div>
+                                        ) : (
+                                            <span>Não</span>
+                                        )}
+                                    </TableCell>
                                     <TableCell className="text-right">{client.totalValue.toFixed(2)}</TableCell>
                                     <TableCell className="text-right text-green-600">{client.amountPaid.toFixed(2)}</TableCell>
                                     <TableCell className={`text-right font-medium ${client.remainingBalance > 0 ? 'text-red-600' : ''}`}>
@@ -167,7 +179,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                             ))
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">
+                                <TableCell colSpan={5} className="h-24 text-center">
                                     Nenhum cliente nesta viagem.
                                 </TableCell>
                             </TableRow>
@@ -175,7 +187,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                     </TableBody>
                     <TableFooter>
                         <TableRow>
-                            <TableHead>Total</TableHead>
+                            <TableHead colSpan={2}>Total</TableHead>
                             <TableHead className="text-right">R$ {totalClientsValue.toFixed(2)}</TableHead>
                             <TableHead className="text-right">R$ {totalClientsPaid.toFixed(2)}</TableHead>
                             <TableHead className="text-right">R$ {totalClientsRemaining.toFixed(2)}</TableHead>
@@ -231,4 +243,3 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
     </div>
   );
 }
-
