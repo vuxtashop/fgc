@@ -73,7 +73,7 @@ export interface Trip {
   destination: string;
   estimatedValue: number;
   halfPriceValue?: number;
-  insuranceValue: number;
+  insuranceValue?: number;
   maxReservations: number;
   startDate: string; // Changed from Date to string
   endDate: string; // Changed from Date to string
@@ -103,3 +103,5 @@ export interface ManualEvent {
     title: string;
     date: string; // Changed from Date to string
 }
+
+    

@@ -276,3 +276,5 @@ export async function addManualEvent(eventData: Omit<ManualEvent, 'id'>): Promis
         throw new Error("Failed to add manual event.");
     }
 }
+
+    

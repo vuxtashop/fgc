@@ -75,7 +75,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     };
     const updatedPartners = [...(trip.partners || []), partnerToAdd];
     onTripUpdate({ partners: updatedPartners });
-    setNewPartner({ name: '', type: 'Outro', cost: '' });
+    setNewPartner({ name: '', type: '', cost: '' });
     toast({ title: "Sucesso", description: "Parceiro adicionado." });
   }
   
@@ -177,15 +177,21 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const pendingToPay = totalCost - totalPaidToSuppliers;
 
   const estimatedRevenue = trip.clients.reduce((sum, client) => {
-    return sum + getClientTotalValue(client, trip);
+    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const discountValue = client.discount || 0;
+    return sum + (baseValue - discountValue);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
     const clientTotalPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
     return sum + clientTotalPaid;
   }, 0);
+
+  const totalInsuranceCost = trip.clients
+    .filter(c => c.hasInsurance)
+    .reduce((sum) => sum + (trip.insuranceValue || 0), 0);
   
-  const estimatedProfit = estimatedRevenue - totalCost;
+  const estimatedProfit = estimatedRevenue - totalCost - totalInsuranceCost;
 
   return (
     <>
@@ -306,8 +312,8 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         <p><strong>Destino:</strong> {trip.destination}</p>
                         <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
                         <p><strong>Valor por pessoa (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
-                        <p><strong>Valor por pessoa (Meia):</strong> R$ {trip.halfPriceValue?.toFixed(2) || 'N/A'}</p>
-                        <p><strong>Valor do Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
+                        <p><strong>Valor por pessoa (Meia):</strong> R$ {trip.halfPriceValue ? trip.halfPriceValue.toFixed(2) : 'N/A'}</p>
+                        <p><strong>Valor do Seguro Viagem:</strong> R$ {trip.insuranceValue ? trip.insuranceValue.toFixed(2) : '0.00'}</p>
                         <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
                     </CardContent>
                 </Card>
@@ -324,16 +330,20 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                 </CardHeader>
                 <CardContent className="space-y-3">
                      <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Valor Recebido</span>
+                        <span className="text-muted-foreground">Valor Recebido (Clientes)</span>
                         <span className="font-medium text-blue-600">R$ {totalReceived.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Receita Estimada</span>
+                        <span className="text-muted-foreground">Receita Estimada (sem seguro)</span>
                         <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
                     </div>
                      <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Custo Total</span>
+                        <span className="text-muted-foreground">Custo Total (Parceiros/Outros)</span>
                         <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
+                    </div>
+                     <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Custo Total Seguro</span>
+                        <span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span>
                     </div>
                     <Separator />
                     <div className="flex justify-between items-center text-base">
@@ -438,3 +448,5 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     </>
   )
 }
+
+    

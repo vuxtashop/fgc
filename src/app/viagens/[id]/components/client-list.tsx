@@ -81,7 +81,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
     const remainingBalance = totalValue - amountPaid;
 
-    // Cabeçalho
+    // Header
     doc.setFontSize(22);
     doc.text("Recibo de Pagamento", 105, 20, { align: 'center' });
     doc.setFontSize(12);
@@ -90,14 +90,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.text(`Data: ${format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`, 20, 60);
     doc.line(20, 70, 190, 70);
 
-    // Informações do Cliente
+    // Client Info
     doc.setFontSize(14);
     doc.text("Recebemos de:", 20, 80);
     doc.setFontSize(12);
     doc.text(client.name, 22, 87);
     if (client.cpf) doc.text(`CPF: ${client.cpf}`, 22, 94);
 
-    // Valores
+    // Values
     doc.setFontSize(14);
     doc.text("Resumo Financeiro:", 20, 110);
     doc.setFontSize(12);
@@ -115,17 +115,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
     doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, nextY);
     nextY += 7;
-    doc.setTextColor(0, 128, 0); // Verde
+    doc.setTextColor(0, 128, 0); // Green
     doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, nextY);
     nextY += 7;
-    doc.setTextColor(255, 0, 0); // Vermelho
+    doc.setTextColor(255, 0, 0); // Red
     doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, nextY);
     nextY += 7;
-    doc.setTextColor(0, 0, 0); // Preto
+    doc.setTextColor(0, 0, 0); // Black
 
     nextY += 3;
 
-    // Histórico de Pagamentos
+    // Payment History
     if (client.payments && client.payments.length > 0) {
         doc.setFontSize(14);
         doc.text("Histórico de Pagamentos:", 20, nextY);
@@ -142,7 +142,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         nextY = (doc as any).lastAutoTable.finalY + 15;
     }
 
-    // Clientes Vinculados
+    // Linked Clients
     const linkedClientIds = client.linkedClients?.map(lc => lc.clientId) || [];
     const linkedClientsOnTrip = trip.clients.filter(c => linkedClientIds.includes(c.id));
 
@@ -622,7 +622,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                                 type="number"
                                                 className="w-24 h-8"
                                                 placeholder="R$"
-                                                defaultValue={client.discount || ''}
+                                                defaultValue={client.discount?.toString() || ''}
                                                 onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)}
                                             />
                                          </div>
