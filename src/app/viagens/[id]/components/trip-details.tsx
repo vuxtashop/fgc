@@ -75,7 +75,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     };
     const updatedPartners = [...(trip.partners || []), partnerToAdd];
     onTripUpdate({ partners: updatedPartners });
-    setNewPartner({ name: '', type: '', cost: '' });
+    setNewPartner({ name: '', type: 'Outro', cost: '' });
     toast({ title: "Sucesso", description: "Parceiro adicionado." });
   }
   
@@ -186,12 +186,23 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     const clientTotalPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
     return sum + clientTotalPaid;
   }, 0);
-
+  
   const totalInsuranceCost = trip.clients
     .filter(c => c.hasInsurance)
     .reduce((sum) => sum + (trip.insuranceValue || 0), 0);
   
-  const estimatedProfit = estimatedRevenue - totalCost - totalInsuranceCost;
+  const totalReceivedFromInsurance = trip.clients.reduce((sum, client) => {
+      const amountPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+      const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+      const discountValue = client.discount || 0;
+      const tripBaseValueWithDiscount = baseValue - discountValue;
+      const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
+      return sum + paidForInsurance;
+  }, 0);
+
+  const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
+  
+  const estimatedProfit = estimatedRevenue - totalCost;
 
   return (
     <>
@@ -330,20 +341,28 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                 </CardHeader>
                 <CardContent className="space-y-3">
                      <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Valor Recebido (Clientes)</span>
-                        <span className="font-medium text-blue-600">R$ {totalReceived.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-sm">
                         <span className="text-muted-foreground">Receita Estimada (sem seguro)</span>
                         <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
                     </div>
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Valor Recebido (Clientes)</span>
+                        <span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
+                    </div>
                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Custo Estimado Seguro</span>
+                        <span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span>
+                    </div>
+                     <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Valor Recebido (Seguro)</span>
+                        <span className="font-medium text-blue-600">R$ {totalReceivedFromInsurance.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
                         <span className="text-muted-foreground">Custo Total (Parceiros/Outros)</span>
                         <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
                     </div>
-                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Custo Total Seguro</span>
-                        <span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span>
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">Saldo a Pagar (Fornecedores)</span>
+                        <span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span>
                     </div>
                     <Separator />
                     <div className="flex justify-between items-center text-base">
@@ -351,15 +370,6 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         <span className={`font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             R$ {estimatedProfit.toFixed(2)}
                         </span>
-                    </div>
-                    <Separator />
-                     <div className="flex justify-between items-center text-sm mt-4">
-                        <span className="text-muted-foreground">Total Pago a Fornecedores</span>
-                        <span className="font-medium text-orange-600">- R$ {totalPaidToSuppliers.toFixed(2)}</span>
-                    </div>
-                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Saldo a Pagar</span>
-                        <span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span>
                     </div>
                 </CardContent>
             </Card>
