@@ -119,7 +119,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
           }
         }
         .printable-table td, .printable-table th {
-            font-size: 14px;
+            font-size: 16px;
         }
         .printable-table tr {
             border-bottom: 1px solid #e5e7eb; /* gray-200 */
