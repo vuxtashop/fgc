@@ -63,6 +63,12 @@ export default function ListaSeguroPage({ params }: { params: { id: string } }) 
             margin: 1.5cm;
           }
         }
+        .printable-table td, .printable-table th {
+            font-size: 14px;
+        }
+        .printable-table tr {
+            border-bottom: 1px solid #e5e7eb; /* gray-200 */
+        }
       `}</style>
       <header className="mb-8">
         <div className="flex justify-between items-center">
@@ -83,7 +89,7 @@ export default function ListaSeguroPage({ params }: { params: { id: string } }) 
       <main>
         <h2 className="text-2xl font-semibold mb-4">Lista para Seguro Viagem</h2>
         <div className="rounded-md border">
-            <Table>
+            <Table className="printable-table">
                 <TableHeader>
                     <TableRow>
                         <TableHead className="w-[50px]">Nº</TableHead>

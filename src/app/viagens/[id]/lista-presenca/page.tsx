@@ -118,6 +118,12 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
             color: #3b82f6 !important; /* Blue-500 */
           }
         }
+        .printable-table td, .printable-table th {
+            font-size: 14px;
+        }
+        .printable-table tr {
+            border-bottom: 1px solid #e5e7eb; /* gray-200 */
+        }
       `}</style>
       <header className="mb-8">
         <div className="flex justify-between items-center">
@@ -138,7 +144,7 @@ export default function ListaPresencaPage({ params }: { params: { id: string } }
       <main>
         <h2 className="text-2xl font-semibold mb-4">Lista de Presença</h2>
         <div className="rounded-md border">
-            <Table>
+            <Table className="printable-table">
                 <TableHeader>
                     <TableRow>
                         <TableHead className="w-[50px]">Nº</TableHead>
