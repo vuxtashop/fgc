@@ -197,6 +197,7 @@ const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tri
         destination: data.destination || '',
         estimatedValue: data.estimatedValue || 0,
         halfPriceValue: data.halfPriceValue,
+        hotelValue: data.hotelValue,
         insuranceValue: data.insuranceValue || 0,
         maxReservations: data.maxReservations || 0,
         startDate: data.startDate || '',

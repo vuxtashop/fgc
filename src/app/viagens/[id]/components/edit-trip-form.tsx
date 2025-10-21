@@ -39,6 +39,7 @@ const formSchema = z.object({
   }),
   estimatedValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
   halfPriceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
+  hotelValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   insuranceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
   maxReservations: z.coerce.number().int().min(1, { message: "Mínimo de 1 reserva." }),
 });
@@ -63,6 +64,7 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
         },
         estimatedValue: trip.estimatedValue,
         halfPriceValue: trip.halfPriceValue ?? 0,
+        hotelValue: trip.hotelValue ?? 0,
         insuranceValue: trip.insuranceValue ?? 0,
         maxReservations: trip.maxReservations,
     },
@@ -77,6 +79,7 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
         endDate: values.dateRange.to.toISOString(),
         estimatedValue: values.estimatedValue,
         halfPriceValue: values.halfPriceValue,
+        hotelValue: values.hotelValue,
         insuranceValue: values.insuranceValue,
         maxReservations: values.maxReservations,
     };
@@ -188,6 +191,19 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
                         <FormLabel>Valor por Pessoa (Meia)</FormLabel>
                         <FormControl>
                         <Input type="number" placeholder="1250.00" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="hotelValue"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Valor do Hotel (Opcional)</FormLabel>
+                        <FormControl>
+                        <Input type="number" placeholder="800.00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
