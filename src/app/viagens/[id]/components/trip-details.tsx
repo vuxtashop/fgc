@@ -235,7 +235,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         <h3 className="font-semibold">Hotel</h3>
                         <div className="flex flex-wrap items-center gap-2 p-2 rounded-md border">
                             <div className="flex-1 min-w-[200px]">
-                                <p className="font-medium">Custo Agregado do Hotel</p>
+                                <p className="font-medium">Custo Estimado do Hotel</p>
                                 <p className="text-sm">Custo: R$ {totalHotelCost.toFixed(2)} | Pago: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
