@@ -32,7 +32,8 @@ interface TripDetailsProps {
   onTripUpdate: (updatedTrip: Partial<Omit<Trip, 'id'>>) => Promise<void>;
 }
 
-type CostItem = (TripPartner & { itemType: 'partner' }) | (OtherCost & { itemType: 'otherCost' });
+type CostItem = (TripPartner & { itemType: 'partner' }) | (OtherCost & { itemType: 'otherCost' }) | ({ itemType: 'hotel' } & { cost: number; payments?: Payment[]; paymentStatus?: PaymentStatus; name: string });
+
 
 export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const { toast } = useToast()
@@ -47,7 +48,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '' });
   const [newCost, setNewCost] = useState({ description: '', cost: '' });
 
-  const getAmountPaid = (item: TripPartner | OtherCost) => {
+  const getAmountPaid = (item: TripPartner | OtherCost | { payments?: Payment[] }) => {
     return item.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
   };
 
@@ -108,6 +109,10 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     );
     onTripUpdate({ partners: updatedPartners });
   };
+  
+  const handleUpdateHotelDueDate = (date: Date | undefined) => {
+    onTripUpdate({ hotelPaymentDueDate: date?.toISOString() });
+  };
 
 
   const handleRemoveCost = (id: string) => {
@@ -144,9 +149,11 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     if (selectedCostItem.itemType === 'partner') {
       const updatedPartners = trip.partners.map(p => p.id === selectedCostItem.id ? { ...p, payments: updatedPayments, paymentStatus: newStatus } : p);
       onTripUpdate({ partners: updatedPartners });
-    } else {
+    } else if (selectedCostItem.itemType === 'otherCost') {
       const updatedOtherCosts = trip.otherCosts.map(c => c.id === selectedCostItem.id ? { ...c, payments: updatedPayments, paymentStatus: newStatus } : c);
       onTripUpdate({ otherCosts: updatedOtherCosts });
+    } else if (selectedCostItem.itemType === 'hotel') {
+        onTripUpdate({ hotelPayments: updatedPayments });
     }
     toast({ title: "Pagamento Adicionado" });
     setNewPaymentAmount('');
@@ -156,24 +163,32 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     if (!selectedCostItem) return;
 
     const updatedPayments = selectedCostItem.payments?.filter(p => p.id !== paymentId) || [];
-    const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
-    const newStatus: PaymentStatus = totalPaid >= selectedCostItem.cost ? 'Pago' : 'Pendente';
     
     if (selectedCostItem.itemType === 'partner') {
+        const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
+        const newStatus: PaymentStatus = totalPaid >= selectedCostItem.cost ? 'Pago' : 'Pendente';
         const updatedPartners = trip.partners.map(p => p.id === selectedCostItem.id ? { ...p, payments: updatedPayments, paymentStatus: newStatus } : p);
         onTripUpdate({ partners: updatedPartners });
-    } else {
+    } else if (selectedCostItem.itemType === 'otherCost') {
+        const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
+        const newStatus: PaymentStatus = totalPaid >= selectedCostItem.cost ? 'Pago' : 'Pendente';
         const updatedOtherCosts = trip.otherCosts.map(c => c.id === selectedCostItem.id ? { ...c, payments: updatedPayments, paymentStatus: newStatus } : c);
         onTripUpdate({ otherCosts: updatedOtherCosts });
+    } else if (selectedCostItem.itemType === 'hotel') {
+        onTripUpdate({ hotelPayments: updatedPayments });
     }
     toast({ title: "Pagamento Removido", variant: "destructive" });
   };
   
+  const totalHotelCost = (trip.clients || []).reduce((sum, c) => sum + (c.hotelValue || 0), 0);
+  const totalHotelPaid = getAmountPaid({ payments: trip.hotelPayments });
+  const hotelPaymentStatus: PaymentStatus = totalHotelPaid >= totalHotelCost ? 'Pago' : 'Pendente';
+
   const totalPartnerCost = (trip.partners || []).reduce((sum, p) => sum + p.cost, 0);
   const totalOtherCost = (trip.otherCosts || []).reduce((sum, c) => sum + c.cost, 0);
-  const totalCost = totalPartnerCost + totalOtherCost;
+  const totalCost = totalHotelCost + totalPartnerCost + totalOtherCost;
   
-  const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0);
+  const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0) + totalHotelPaid;
   const pendingToPay = totalCost - totalPaidToSuppliers;
 
   const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
@@ -215,6 +230,46 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                     <CardDescription>Gerencie os parceiros e custos associados a esta viagem.</CardDescription>
                 </CardHeader>
                 <CardContent>
+                    {/* Hotel */}
+                    <div className="space-y-4">
+                        <h3 className="font-semibold">Hotel</h3>
+                        <div className="flex flex-wrap items-center gap-2 p-2 rounded-md border">
+                            <div className="flex-1 min-w-[200px]">
+                                <p className="font-medium">Custo Agregado do Hotel</p>
+                                <p className="text-sm">Custo: R$ {totalHotelCost.toFixed(2)} | Pago: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <Badge variant={getStatusVariant(hotelPaymentStatus)}>{hotelPaymentStatus}</Badge>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                        variant={"outline"}
+                                        size="sm"
+                                        className={cn(
+                                            "w-[200px] justify-start text-left font-normal",
+                                            !trip.hotelPaymentDueDate && "text-muted-foreground"
+                                        )}
+                                        >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {trip.hotelPaymentDueDate ? format(parseISO(trip.hotelPaymentDueDate), "dd/MM/yyyy") : <span>Lembrete de Pag.</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                        mode="single"
+                                        selected={trip.hotelPaymentDueDate ? parseISO(trip.hotelPaymentDueDate) : undefined}
+                                        onSelect={(date) => handleUpdateHotelDueDate(date)}
+                                        initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+                                <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({itemType: 'hotel', cost: totalHotelCost, payments: trip.hotelPayments, name: 'Hotel'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <Separator className="my-6" />
+
                     {/* Partners */}
                     <div className="space-y-4">
                         <h3 className="font-semibold">Parceiros</h3>
@@ -359,7 +414,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         <span className="font-medium text-blue-600">R$ {totalReceivedFromInsurance.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Custo Total (Parceiros/Outros)</span>
+                        <span className="text-muted-foreground">Custo Total (Hotel/Parceiros/Outros)</span>
                         <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
@@ -382,7 +437,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     <Dialog open={isCostPaymentDialogOpen} onOpenChange={setIsCostPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
-                <DialogTitle>Gerenciar Pagamentos de {selectedCostItem?.itemType === 'partner' ? selectedCostItem.name : selectedCostItem?.description}</DialogTitle>
+                <DialogTitle>Gerenciar Pagamentos de {selectedCostItem?.itemType === 'partner' ? selectedCostItem.name : selectedCostItem?.name}</DialogTitle>
                 <DialogDescription>
                     Adicione ou remova pagamentos para este custo.
                 </DialogDescription>

@@ -205,6 +205,8 @@ const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tri
         clients,
         partners: data.partners || [],
         otherCosts: data.otherCosts || [],
+        hotelPayments: data.hotelPayments || [],
+        hotelPaymentDueDate: data.hotelPaymentDueDate,
         paperworkComplete: data.paperworkComplete || false,
         paymentsComplete: data.paymentsComplete || false,
         schedulingConflicts: data.schedulingConflicts || false,

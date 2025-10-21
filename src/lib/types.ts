@@ -82,6 +82,8 @@ export interface Trip {
   clients: TripClient[];
   partners: TripPartner[];
   otherCosts: OtherCost[];
+  hotelPayments?: Payment[];
+  hotelPaymentDueDate?: string;
   paperworkComplete: boolean;
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
