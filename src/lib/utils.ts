@@ -17,6 +17,6 @@ export function getClientTotalValue(client: TripClient, trip: Trip): number {
   const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
   const discountValue = client.discount || 0;
   const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
-  const hotelValue = client.hotelValue || 0;
-  return baseValue - discountValue + insuranceValue + hotelValue;
+  // hotelValue is for personal control and not included in the final price for the client.
+  return baseValue - discountValue + insuranceValue;
 }

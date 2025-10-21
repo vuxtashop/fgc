@@ -620,7 +620,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         </div>
                                         {clientHotelValue > 0 && (
                                           <div className="text-sm">
-                                              Valor Hotel: <span className="text-green-600">+ R$ {clientHotelValue.toFixed(2)}</span>
+                                              Valor Hotel (Controle): <span className="text-muted-foreground">R$ {clientHotelValue.toFixed(2)}</span>
                                           </div>
                                         )}
                                         <div className="text-sm">
@@ -853,7 +853,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     />
                 </div>
                  <div className="sm:col-span-1">
-                    <Label htmlFor="hotelValue">Valor do Hotel (R$)</Label>
+                    <Label htmlFor="hotelValue">Valor do Hotel (Controle)</Label>
                     <Input 
                         id="hotelValue"
                         type="number"

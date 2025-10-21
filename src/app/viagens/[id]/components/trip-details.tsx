@@ -179,9 +179,8 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
-    const hotelValue = client.hotelValue || 0;
     // Insurance is not part of the estimated revenue for profit calculation
-    return sum + (baseValue - discountValue + hotelValue);
+    return sum + (baseValue - discountValue);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
@@ -197,8 +196,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
       const amountPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
       const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
       const discountValue = client.discount || 0;
-      const hotelValue = client.hotelValue || 0;
-      const tripBaseValueWithDiscount = baseValue - discountValue + hotelValue;
+      const tripBaseValueWithDiscount = baseValue - discountValue;
       const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
       return sum + paidForInsurance;
   }, 0);
@@ -327,7 +325,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
                         <p><strong>Valor por pessoa (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
                         <p><strong>Valor por pessoa (Meia):</strong> R$ {(trip.halfPriceValue || 0).toFixed(2)}</p>
-                        <p><strong>Valor do Hotel:</strong> R$ {(trip.hotelValue || 0).toFixed(2)}</p>
+                        <p><strong>Valor do Hotel (padrão):</strong> R$ {(trip.hotelValue || 0).toFixed(2)}</p>
                         <p><strong>Valor do Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
                         <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
                     </CardContent>

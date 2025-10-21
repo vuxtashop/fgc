@@ -60,8 +60,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
   const estimatedRevenue = trip.clients.reduce((sum, client) => {
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
-    const hotelValue = client.hotelValue || 0;
-    return sum + (baseValue - discountValue + hotelValue);
+    return sum + (baseValue - discountValue);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => sum + getAmountPaid(client), 0);
@@ -74,8 +73,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
       const amountPaid = getAmountPaid(client);
       const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
       const discountValue = client.discount || 0;
-      const hotelValue = client.hotelValue || 0;
-      const tripBaseValueWithDiscount = baseValue - discountValue + hotelValue;
+      const tripBaseValueWithDiscount = baseValue - discountValue;
       const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
       return sum + paidForInsurance;
   }, 0);
