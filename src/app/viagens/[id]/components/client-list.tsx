@@ -30,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useEffect } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import * as XLSX from 'xlsx';
@@ -63,10 +63,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [isHalfPrice, setIsHalfPrice] = useState(false);
   const [hasInsurance, setHasInsurance] = useState(false);
   const [discount, setDiscount] = useState('');
+  const [hotelValue, setHotelValue] = useState('');
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
+
+  useEffect(() => {
+    if (isAddClientDialogOpen) {
+        setHotelValue((trip.hotelValue || 0).toString());
+    }
+  }, [isAddClientDialogOpen, trip.hotelValue]);
 
   const getAmountPaid = (client: TripClient) => {
     return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
@@ -302,12 +309,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
 
     const discountValue = parseFloat(discount);
+    const hotelVal = parseFloat(hotelValue);
 
     const clientWithDetails: TripClient = { 
         ...clientToAdd, 
         isHalfPrice, 
         hasInsurance,
         discount: isNaN(discountValue) ? 0 : discountValue,
+        hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
         paymentStatus: 'Pendente', 
         payments: []
     };
@@ -322,6 +331,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     setDiscount('');
     setIsHalfPrice(false);
     setHasInsurance(false);
+    setHotelValue((trip.hotelValue || 0).toString());
   }
 
   const handleRemoveClientFromTrip = (clientId: string) => {
@@ -550,6 +560,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const discountValue = client.discount || 0;
                        
                        const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
+                       const clientHotelValue = client.hotelValue || 0;
                        const tripBaseValueWithDiscount = baseValue - discountValue;
                        const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
 
@@ -607,6 +618,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <div className="text-sm">
                                             Valor Seguro: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
                                         </div>
+                                        {clientHotelValue > 0 && (
+                                          <div className="text-sm">
+                                              Valor Hotel: <span className="text-green-600">+ R$ {clientHotelValue.toFixed(2)}</span>
+                                          </div>
+                                        )}
                                         <div className="text-sm">
                                             Valor do seguro pago: <span className="text-green-600">R$ {paidForInsurance.toFixed(2)}</span>
                                         </div>
@@ -826,7 +842,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         Contratou seguro?
                     </label>
                 </div>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-1">
                     <Label htmlFor="discount">Desconto (R$)</Label>
                     <Input 
                         id="discount"
@@ -834,6 +850,16 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         placeholder="Ex: 50.00"
                         value={discount}
                         onChange={(e) => setDiscount(e.target.value)}
+                    />
+                </div>
+                 <div className="sm:col-span-1">
+                    <Label htmlFor="hotelValue">Valor do Hotel (R$)</Label>
+                    <Input 
+                        id="hotelValue"
+                        type="number"
+                        placeholder="Ex: 800.00"
+                        value={hotelValue}
+                        onChange={(e) => setHotelValue(e.target.value)}
                     />
                 </div>
             </div>

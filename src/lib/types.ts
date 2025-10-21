@@ -64,6 +64,7 @@ export interface TripClient extends Client {
     // Trip-specific details for a client
     hasInsurance?: boolean;
     discount?: number;
+    hotelValue?: number;
     payments?: Payment[]; // Replaces amountPaid
 }
 
@@ -104,5 +105,3 @@ export interface ManualEvent {
     title: string;
     date: string; // Changed from Date to string
 }
-
-    

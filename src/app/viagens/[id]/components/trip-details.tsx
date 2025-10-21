@@ -1,7 +1,7 @@
 
 "use client"
 
-import type { Trip, TripPartner, OtherCost, Payment, PaymentStatus } from "@/lib/types"
+import type { Trip, TripPartner, OtherCost, Payment, PaymentStatus, TripClient } from "@/lib/types"
 import {
   Card,
   CardContent,
@@ -176,10 +176,12 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0);
   const pendingToPay = totalCost - totalPaidToSuppliers;
 
-  const estimatedRevenue = trip.clients.reduce((sum, client) => {
+  const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
-    return sum + (baseValue - discountValue);
+    const hotelValue = client.hotelValue || 0;
+    // Insurance is not part of the estimated revenue for profit calculation
+    return sum + (baseValue - discountValue + hotelValue);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
@@ -195,7 +197,8 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
       const amountPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
       const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
       const discountValue = client.discount || 0;
-      const tripBaseValueWithDiscount = baseValue - discountValue;
+      const hotelValue = client.hotelValue || 0;
+      const tripBaseValueWithDiscount = baseValue - discountValue + hotelValue;
       const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
       return sum + paidForInsurance;
   }, 0);
