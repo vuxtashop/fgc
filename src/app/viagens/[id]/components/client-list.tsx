@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import type { Trip, PaymentStatus, Client, TripClient, Payment } from "@/lib/types"
@@ -44,6 +45,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 interface ClientListProps {
   trip: Trip;
@@ -556,12 +558,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const amountPaid = getAmountPaid(client);
                        const totalValue = getClientTotalValue(client, trip);
                        const remainingBalance = totalValue - amountPaid;
+                       
                        const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
                        const discountValue = client.discount || 0;
+                       const tripBaseValueWithDiscount = baseValue - discountValue;
                        
                        const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
                        const clientHotelValue = client.hotelValue || 0;
-                       const tripBaseValueWithDiscount = baseValue - discountValue;
+
+                       const paidForTrip = Math.min(amountPaid, tripBaseValueWithDiscount);
                        const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
 
                         return (
@@ -603,93 +608,94 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                 </div>
                             </div>
                             <AccordionContent className="p-4 bg-muted/20">
-                                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                                    <div>
-                                        <h4 className="font-semibold mb-2">Detalhes do Pagamento</h4>
-                                        <div className="text-sm">Status: <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus}</Badge></div>
-                                        <div className="text-sm">
-                                            Valor Base: R$ {baseValue.toFixed(2)} ({client.isHalfPrice ? 'Meia' : 'Inteira'})
-                                        </div>
-                                         {discountValue > 0 && (
-                                            <div className="text-sm">
-                                                Desconto: <span className="text-blue-600">- R$ {discountValue.toFixed(2)}</span>
-                                            </div>
-                                        )}
-                                        <div className="text-sm">
-                                            Valor Seguro: <span className="text-green-600">+ R$ {insuranceValue.toFixed(2)}</span>
-                                        </div>
-                                        {clientHotelValue > 0 && (
-                                          <div className="text-sm">
-                                              Valor Hotel (Controle): <span className="text-muted-foreground">R$ {clientHotelValue.toFixed(2)}</span>
-                                          </div>
-                                        )}
-                                        <div className="text-sm">
-                                            Valor do seguro pago: <span className="text-green-600">R$ {paidForInsurance.toFixed(2)}</span>
-                                        </div>
-                                        <div className="text-sm font-medium">
-                                            Valor Total: R$ {totalValue.toFixed(2)}
-                                        </div>
-                                         <div className="text-sm">
-                                            Valor Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span>
-                                        </div>
-                                         <div className="text-sm">
-                                            Saldo Devedor: <span className="text-red-600">R$ {remainingBalance.toFixed(2)}</span>
-                                        </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* Financial Table */}
+                                    <div className="space-y-2">
+                                        <h4 className="font-semibold">Resumo Financeiro</h4>
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead></TableHead>
+                                                    <TableHead className="text-right">Viagem</TableHead>
+                                                    <TableHead className="text-right">Seguro</TableHead>
+                                                    <TableHead className="text-right">Total</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                <TableRow>
+                                                    <TableCell className="font-medium">Estimado</TableCell>
+                                                    <TableCell className="text-right">R$ {tripBaseValueWithDiscount.toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right">R$ {insuranceValue.toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right">R$ {totalValue.toFixed(2)}</TableCell>
+                                                </TableRow>
+                                                <TableRow>
+                                                    <TableCell className="font-medium">Pago</TableCell>
+                                                    <TableCell className="text-right text-green-600">R$ {paidForTrip.toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right text-green-600">R$ {paidForInsurance.toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right text-green-600">R$ {amountPaid.toFixed(2)}</TableCell>
+                                                </TableRow>
+                                                <TableRow>
+                                                    <TableCell className="font-medium">Saldo Devedor</TableCell>
+                                                    <TableCell className="text-right text-red-600">R$ {(tripBaseValueWithDiscount - paidForTrip).toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right text-red-600">R$ {(insuranceValue - paidForInsurance).toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right text-red-600 font-bold">R$ {remainingBalance.toFixed(2)}</TableCell>
+                                                </TableRow>
+                                            </TableBody>
+                                        </Table>
+                                        <p className="text-xs text-muted-foreground pt-1">
+                                            Valor base da viagem: R$ {baseValue.toFixed(2)} {client.isHalfPrice && "(Meia)"}. Desconto: R$ {discountValue.toFixed(2)}. Valor Hotel (Controle): R$ {clientHotelValue.toFixed(2)}.
+                                        </p>
                                     </div>
-                                    <div className="flex flex-col md:flex-row gap-2 md:items-center">
-                                         <div className="flex items-center gap-2">
-                                            <Label htmlFor={`discount-${client.id}`} className="text-sm">Desconto</Label>
-                                            <Input 
-                                                id={`discount-${client.id}`}
-                                                type="number"
-                                                className="w-24 h-8"
-                                                placeholder="R$"
-                                                defaultValue={client.discount?.toString() || ''}
-                                                onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)}
-                                            />
-                                         </div>
-                                         <Button
-                                            variant={client.hasInsurance ? "secondary" : "outline"}
-                                            size="sm"
-                                            onClick={() => handleToggleInsurance(client.id)}
-                                        >
-                                            <ShieldCheck className="mr-2 h-4 w-4" />
-                                            {client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}
-                                        </Button>
-                                        <Button 
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => handlePayInsurance(client)}
-                                            disabled={!client.hasInsurance || paidForInsurance >= insuranceValue}
-                                        >
-                                            <CreditCard className="mr-2 h-4 w-4" />
-                                            Pagar Seguro
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => handleOpenStatusDialog(client)}
-                                        >
-                                            <Edit className="mr-2 h-4 w-4" />
-                                            Alterar Status
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => handleOpenPaymentDialog(client)}
-                                        >
-                                            <CreditCard className="mr-2 h-4 w-4" />
-                                            Lançar Pag.
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => handleGenerateReceipt(client)}
-                                            disabled={amountPaid <= 0}
-                                        >
-                                            <FileText className="mr-2 h-4 w-4" />
-                                            Gerar Recibo
-                                        </Button>
+                                    {/* Action Buttons */}
+                                    <div className="flex flex-col gap-2 justify-between">
+                                        <div className="flex flex-col gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <Label htmlFor={`discount-${client.id}`} className="text-sm shrink-0">Desconto (R$)</Label>
+                                                <Input 
+                                                    id={`discount-${client.id}`}
+                                                    type="number"
+                                                    className="w-full h-9"
+                                                    placeholder="0.00"
+                                                    defaultValue={client.discount?.toString() || ''}
+                                                    onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)}
+                                                />
+                                            </div>
+                                             <Button
+                                                variant={client.hasInsurance ? "secondary" : "outline"}
+                                                size="sm"
+                                                onClick={() => handleToggleInsurance(client.id)}
+                                            >
+                                                <ShieldCheck className="mr-2 h-4 w-4" />
+                                                {client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}
+                                            </Button>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2 justify-end">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => handleOpenStatusDialog(client)}
+                                            >
+                                                <Edit className="mr-2 h-4 w-4" />
+                                                Alterar Status
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => handleOpenPaymentDialog(client)}
+                                            >
+                                                <CreditCard className="mr-2 h-4 w-4" />
+                                                Lançar Pag.
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => handleGenerateReceipt(client)}
+                                                disabled={amountPaid <= 0}
+                                            >
+                                                <FileText className="mr-2 h-4 w-4" />
+                                                Gerar Recibo
+                                            </Button>
+                                        </div>
                                     </div>
                                 </div>
                             </AccordionContent>
@@ -898,3 +904,5 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
+
+    
