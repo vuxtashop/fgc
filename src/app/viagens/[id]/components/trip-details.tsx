@@ -140,7 +140,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
       return;
     }
 
-    const newPayment: Payment = { id: `pay_${Date.now()}`, amount, date: newPaymentDate.toISOString() };
+    const newPayment: Payment = { id: `pay_${Date.now()}_${Math.random()}`, amount, date: newPaymentDate.toISOString() };
     const existingPayments = selectedCostItem.payments || [];
     const updatedPayments = [...existingPayments, newPayment];
     const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
@@ -182,7 +182,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   
   const totalHotelCost = (trip.clients || []).reduce((sum, c) => sum + (c.hotelValue || 0), 0);
   const totalHotelPaid = getAmountPaid({ payments: trip.hotelPayments });
-  const hotelPaymentStatus: PaymentStatus = totalHotelPaid >= totalHotelCost ? 'Pago' : 'Pendente';
+  const hotelPaymentStatus: PaymentStatus = totalHotelPaid >= totalHotelCost && totalHotelCost > 0 ? 'Pago' : 'Pendente';
 
   const totalPartnerCost = (trip.partners || []).reduce((sum, p) => sum + p.cost, 0);
   const totalOtherCost = (trip.otherCosts || []).reduce((sum, c) => sum + c.cost, 0);

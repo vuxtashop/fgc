@@ -171,7 +171,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             
             let details = `Base: R$ ${linkedBaseValue.toFixed(2)}`;
             if(linkedInsuranceValue > 0) details += `\nSeguro: + R$ ${linkedInsuranceValue.toFixed(2)}`;
-            if(linkedDiscountValue > 0) details += `\nDesc: - R$ ${linkedDiscountValue.toFixed(2)}`;
+            if(discountValue > 0) details += `\nDesc: - R$ ${discountValue.toFixed(2)}`;
 
             const nameAndRelation = relation ? `${linkedClient.name}\n(${relation})` : linkedClient.name;
             return [
@@ -232,7 +232,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
 
     const newPayment: Payment = {
-      id: `pay_${Date.now()}`,
+      id: `pay_${Date.now()}_${Math.random()}`,
       amount,
       date: newPaymentDate.toISOString(),
     };
@@ -359,7 +359,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     if (!client.hasInsurance || insuranceValue <= 0) return;
 
     const newPayment: Payment = {
-        id: `pay_ins_${Date.now()}`,
+        id: `pay_ins_${Date.now()}_${Math.random()}`,
         amount: insuranceValue,
         date: new Date().toISOString(),
     };
