@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
 import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon } from "lucide-react"
-import { useState } from "react"
+import { useState, useCallback } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { EditTripForm } from "./edit-trip-form"
@@ -85,6 +85,19 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     onTripUpdate({ partners: updatedPartners });
   }
 
+  const handleUpdatePartnerCost = useCallback((partnerId: string, newCost: string) => {
+    const costValue = parseFloat(newCost);
+    if (isNaN(costValue) || costValue < 0) {
+      toast({ title: "Valor inválido", variant: "destructive" });
+      return;
+    }
+    const updatedPartners = (trip.partners || []).map(p =>
+      p.id === partnerId ? { ...p, cost: costValue } : p
+    );
+    onTripUpdate({ partners: updatedPartners });
+    toast({ title: "Custo do parceiro atualizado!" });
+  }, [trip.partners, onTripUpdate, toast]);
+
   const handleAddCost = () => {
     if (!newCost.description || !newCost.cost) {
         toast({ title: "Erro", description: "Preencha a descrição e o custo.", variant: "destructive" });
@@ -119,6 +132,19 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     const updatedOtherCosts = trip.otherCosts.filter(c => c.id !== id);
     onTripUpdate({ otherCosts: updatedOtherCosts });
   }
+
+  const handleUpdateOtherCost = useCallback((costId: string, newCost: string) => {
+    const costValue = parseFloat(newCost);
+    if (isNaN(costValue) || costValue < 0) {
+      toast({ title: "Valor inválido", variant: "destructive" });
+      return;
+    }
+    const updatedOtherCosts = (trip.otherCosts || []).map(c =>
+      c.id === costId ? { ...c, cost: costValue } : c
+    );
+    onTripUpdate({ otherCosts: updatedOtherCosts });
+    toast({ title: "Custo atualizado!" });
+  }, [trip.otherCosts, onTripUpdate, toast]);
   
   const handleSaveTripChanges = async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
     await onTripUpdate(updatedTripData);
@@ -276,12 +302,22 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                         {(trip.partners || []).map(partner => {
                             const amountPaid = getAmountPaid(partner);
                             return (
-                            <div key={partner.id} className="flex flex-wrap items-center gap-2 p-2 rounded-md border">
-                                <div className="flex-1 min-w-[200px]">
+                            <div key={partner.id} className="flex flex-wrap items-center gap-4 p-2 rounded-md border">
+                                <div className="flex-1 min-w-[200px] space-y-1">
                                     <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
-                                    <p className="text-sm">Custo: R$ {partner.cost.toFixed(2)} | Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
+                                    <p className="text-sm">Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap">
+                                    <div className="w-32">
+                                        <Label htmlFor={`partner-cost-${partner.id}`} className="text-xs text-muted-foreground">Custo (R$)</Label>
+                                        <Input
+                                            id={`partner-cost-${partner.id}`}
+                                            type="number"
+                                            defaultValue={partner.cost.toFixed(2)}
+                                            onBlur={(e) => handleUpdatePartnerCost(partner.id, e.target.value)}
+                                            className="h-8"
+                                        />
+                                    </div>
                                     <Badge variant={getStatusVariant(partner.paymentStatus)}>{partner.paymentStatus}</Badge>
                                     <Popover>
                                         <PopoverTrigger asChild>
@@ -338,16 +374,28 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                          {(trip.otherCosts || []).map(cost => {
                              const amountPaid = getAmountPaid(cost);
                              return (
-                            <div key={cost.id} className="flex items-center gap-2 p-2 rounded-md border">
-                                <div className="flex-1">
+                            <div key={cost.id} className="flex flex-wrap items-center gap-4 p-2 rounded-md border">
+                                <div className="flex-1 min-w-[200px] space-y-1">
                                     <p className="font-medium">{cost.description}</p>
-                                    <p className="text-sm">Custo: R$ {cost.cost.toFixed(2)} | Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
+                                    <p className="text-sm">Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
                                 </div>
-                                <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
-                                <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                                <Button variant="ghost" size="icon" onClick={() => handleRemoveCost(cost.id)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <div className="w-32">
+                                        <Label htmlFor={`other-cost-${cost.id}`} className="text-xs text-muted-foreground">Custo (R$)</Label>
+                                        <Input
+                                            id={`other-cost-${cost.id}`}
+                                            type="number"
+                                            defaultValue={cost.cost.toFixed(2)}
+                                            onBlur={(e) => handleUpdateOtherCost(cost.id, e.target.value)}
+                                            className="h-8"
+                                        />
+                                    </div>
+                                    <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
+                                    <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveCost(cost.id)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
                             </div>
                          )})}
                         <div className="flex flex-col md:flex-row items-end gap-2 p-2 rounded-md border border-dashed">
@@ -515,3 +563,5 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
     </>
   )
 }
+
+    
