@@ -30,12 +30,13 @@ import { Badge } from "@/components/ui/badge"
 interface TripDetailsProps {
   trip: Trip
   onTripUpdate: (updatedTrip: Partial<Omit<Trip, 'id'>>) => Promise<void>;
+  mode?: 'all' | 'info' | 'costs' | 'financial'
 }
 
 type CostItem = (TripPartner & { itemType: 'partner' }) | (OtherCost & { itemType: 'otherCost' }) | ({ itemType: 'hotel' } & { cost: number; payments?: Payment[]; paymentStatus?: PaymentStatus; name: string });
 
 
-export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
+export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsProps) {
   const { toast } = useToast()
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   
@@ -44,7 +45,6 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
 
-  // States for adding new items
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '' });
   const [newCost, setNewCost] = useState({ description: '', cost: '' });
 
@@ -67,7 +67,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
         return;
     }
     const partnerToAdd: TripPartner = {
-        id: `p-${Date.now()}`,
+        id: `p-${Date.now()}_${Math.random()}`,
         name: newPartner.name,
         type: newPartner.type,
         cost: parseFloat(newPartner.cost),
@@ -95,7 +95,6 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
       p.id === partnerId ? { ...p, cost: costValue } : p
     );
     onTripUpdate({ partners: updatedPartners });
-    toast({ title: "Custo do parceiro atualizado!" });
   }, [trip.partners, onTripUpdate, toast]);
 
   const handleAddCost = () => {
@@ -104,7 +103,7 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
         return;
     }
     const costToAdd: OtherCost = {
-        id: `c-${Date.now()}`,
+        id: `c-${Date.now()}_${Math.random()}`,
         description: newCost.description,
         cost: parseFloat(newCost.cost),
         payments: [],
@@ -143,7 +142,6 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
       c.id === costId ? { ...c, cost: costValue } : c
     );
     onTripUpdate({ otherCosts: updatedOtherCosts });
-    toast({ title: "Custo atualizado!" });
   }, [trip.otherCosts, onTripUpdate, toast]);
   
   const handleSaveTripChanges = async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
@@ -220,7 +218,6 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
-    // Insurance is not part of the estimated revenue for profit calculation
     return sum + (baseValue - discountValue);
   }, 0);
 
@@ -243,257 +240,210 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
   }, 0);
 
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
-  
   const estimatedProfit = estimatedRevenue - totalCost;
 
-  return (
-    <>
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Custos da Viagem</CardTitle>
-                    <CardDescription>Gerencie os parceiros e custos associados a esta viagem.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {/* Hotel */}
-                    <div className="space-y-4">
-                        <h3 className="font-semibold">Hotel</h3>
-                        <div className="flex flex-wrap items-center gap-2 p-2 rounded-md border">
-                            <div className="flex-1 min-w-[200px]">
-                                <p className="font-medium">Custo Estimado do Hotel</p>
-                                <p className="text-sm">Custo: R$ {totalHotelCost.toFixed(2)} | Pago: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
+  const renderInfo = () => (
+    <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <Card>
+            <CardHeader className="flex-row items-start justify-between">
+                <div>
+                    <CardTitle>Informações Gerais</CardTitle>
+                    <CardDescription>Resumo dos dados básicos da viagem.</CardDescription>
+                </div>
+                <DialogTrigger asChild>
+                     <Button variant="outline" size="icon" className="h-8 w-8">
+                        <Edit className="h-4 w-4" />
+                        <span className="sr-only">Editar Viagem</span>
+                    </Button>
+                </DialogTrigger>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-y-4 text-sm">
+                <p><strong>Destino:</strong> {trip.destination}</p>
+                <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
+                <p><strong>Valor (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
+                <p><strong>Valor (Meia):</strong> R$ {(trip.halfPriceValue || 0).toFixed(2)}</p>
+                <p><strong>Valor Hotel (Padrão):</strong> R$ {(trip.hotelValue || 0).toFixed(2)}</p>
+                <p><strong>Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
+                <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
+            </CardContent>
+        </Card>
+         <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Editar Viagem</DialogTitle>
+            </DialogHeader>
+            <EditTripForm trip={trip} onSave={handleSaveTripChanges} />
+        </DialogContent>
+    </Dialog>
+  );
+
+  const renderCosts = () => (
+    <Card>
+        <CardHeader>
+            <CardTitle>Gestão de Custos e Parceiros</CardTitle>
+            <CardDescription>Gerencie hotéis, parceiros e custos fixos da viagem.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-8">
+            <div className="space-y-4">
+                <h3 className="font-semibold text-lg">Hotel</h3>
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-md border bg-muted/20">
+                    <div className="flex-1 min-w-[200px]">
+                        <p className="font-medium">Custo Estimado do Hotel</p>
+                        <p className="text-sm text-muted-foreground">Total: R$ {totalHotelCost.toFixed(2)} | Pago: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant={getStatusVariant(hotelPaymentStatus)}>{hotelPaymentStatus}</Badge>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" size="sm" className={cn("w-[160px] justify-start text-left font-normal", !trip.hotelPaymentDueDate && "text-muted-foreground")}>
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {trip.hotelPaymentDueDate ? format(parseISO(trip.hotelPaymentDueDate), "dd/MM/yyyy") : <span>Vencimento</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <Calendar mode="single" selected={trip.hotelPaymentDueDate ? parseISO(trip.hotelPaymentDueDate) : undefined} onSelect={handleUpdateHotelDueDate} initialFocus />
+                            </PopoverContent>
+                        </Popover>
+                        <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({itemType: 'hotel', cost: totalHotelCost, payments: trip.hotelPayments, name: 'Hotel'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                    </div>
+                </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-4">
+                <h3 className="font-semibold text-lg">Parceiros</h3>
+                <div className="grid gap-3">
+                    {(trip.partners || []).map(partner => (
+                        <div key={partner.id} className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
+                            <div className="flex-1 min-w-[180px]">
+                                <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
+                                <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600">R$ {getAmountPaid(partner).toFixed(2)}</span></p>
                             </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant={getStatusVariant(hotelPaymentStatus)}>{hotelPaymentStatus}</Badge>
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <div className="w-28">
+                                    <Input type="number" defaultValue={partner.cost.toFixed(2)} onBlur={(e) => handleUpdatePartnerCost(partner.id, e.target.value)} className="h-9" />
+                                </div>
+                                <Badge variant={getStatusVariant(partner.paymentStatus)}>{partner.paymentStatus}</Badge>
                                 <Popover>
                                     <PopoverTrigger asChild>
-                                        <Button
-                                        variant={"outline"}
-                                        size="sm"
-                                        className={cn(
-                                            "w-[200px] justify-start text-left font-normal",
-                                            !trip.hotelPaymentDueDate && "text-muted-foreground"
-                                        )}
-                                        >
-                                        <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {trip.hotelPaymentDueDate ? format(parseISO(trip.hotelPaymentDueDate), "dd/MM/yyyy") : <span>Lembrete de Pag.</span>}
+                                        <Button variant="outline" size="sm" className={cn("w-[160px] justify-start text-left font-normal", !partner.paymentDueDate && "text-muted-foreground")}>
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {partner.paymentDueDate ? format(parseISO(partner.paymentDueDate), "dd/MM/yyyy") : <span>Vencimento</span>}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0">
-                                        <Calendar
-                                        mode="single"
-                                        selected={trip.hotelPaymentDueDate ? parseISO(trip.hotelPaymentDueDate) : undefined}
-                                        onSelect={(date) => handleUpdateHotelDueDate(date)}
-                                        initialFocus
-                                        />
+                                        <Calendar mode="single" selected={partner.paymentDueDate ? parseISO(partner.paymentDueDate) : undefined} onSelect={(date) => handleUpdatePartnerDueDate(partner.id, date)} initialFocus />
                                     </PopoverContent>
                                 </Popover>
-                                <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({itemType: 'hotel', cost: totalHotelCost, payments: trip.hotelPayments, name: 'Hotel'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...partner, itemType: 'partner'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                <Button variant="ghost" size="icon" onClick={() => handleRemovePartner(partner.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
                             </div>
                         </div>
+                    ))}
+                </div>
+                <div className="flex flex-col md:flex-row items-end gap-2 p-3 rounded-md border border-dashed">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2 flex-1 w-full">
+                        <Input placeholder="Nome do Parceiro" value={newPartner.name} onChange={e => setNewPartner({...newPartner, name: e.target.value})} />
+                        <Select value={newPartner.type} onValueChange={(v: TripPartner['type']) => setNewPartner({...newPartner, type: v})}>
+                            <SelectTrigger><SelectValue placeholder="Tipo" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Transporte">Transporte</SelectItem>
+                                <SelectItem value="Hospedagem">Hospedagem</SelectItem>
+                                <SelectItem value="Alimentação">Alimentação</SelectItem>
+                                <SelectItem value="Passeio">Passeio</SelectItem>
+                                <SelectItem value="Outro">Outro</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Input type="number" placeholder="Custo (R$)" value={newPartner.cost} onChange={e => setNewPartner({...newPartner, cost: e.target.value})} />
                     </div>
+                    <Button onClick={handleAddPartner}><PlusCircle className="mr-2 h-4 w-4" /> Adicionar</Button>
+                </div>
+            </div>
 
-                    <Separator className="my-6" />
+            <Separator />
 
-                    {/* Partners */}
-                    <div className="space-y-4">
-                        <h3 className="font-semibold">Parceiros</h3>
-                        {(trip.partners || []).map(partner => {
-                            const amountPaid = getAmountPaid(partner);
-                            return (
-                            <div key={partner.id} className="flex flex-wrap items-center gap-4 p-2 rounded-md border">
-                                <div className="flex-1 min-w-[200px] space-y-1">
-                                    <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
-                                    <p className="text-sm">Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
-                                </div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <div className="w-32">
-                                        <Label htmlFor={`partner-cost-${partner.id}`} className="text-xs text-muted-foreground">Custo (R$)</Label>
-                                        <Input
-                                            id={`partner-cost-${partner.id}`}
-                                            type="number"
-                                            defaultValue={partner.cost.toFixed(2)}
-                                            onBlur={(e) => handleUpdatePartnerCost(partner.id, e.target.value)}
-                                            className="h-8"
-                                        />
-                                    </div>
-                                    <Badge variant={getStatusVariant(partner.paymentStatus)}>{partner.paymentStatus}</Badge>
-                                    <Popover>
-                                        <PopoverTrigger asChild>
-                                            <Button
-                                            variant={"outline"}
-                                            size="sm"
-                                            className={cn(
-                                                "w-[200px] justify-start text-left font-normal",
-                                                !partner.paymentDueDate && "text-muted-foreground"
-                                            )}
-                                            >
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {partner.paymentDueDate ? format(parseISO(partner.paymentDueDate), "dd/MM/yyyy") : <span>Lembrete de Pag.</span>}
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0">
-                                            <Calendar
-                                            mode="single"
-                                            selected={partner.paymentDueDate ? parseISO(partner.paymentDueDate) : undefined}
-                                            onSelect={(date) => handleUpdatePartnerDueDate(partner.id, date)}
-                                            initialFocus
-                                            />
-                                        </PopoverContent>
-                                    </Popover>
-                                    <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...partner, itemType: 'partner'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleRemovePartner(partner.id)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
-                                </div>
+            <div className="space-y-4">
+                <h3 className="font-semibold text-lg">Outros Custos</h3>
+                <div className="grid gap-3">
+                    {(trip.otherCosts || []).map(cost => (
+                        <div key={cost.id} className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
+                            <div className="flex-1 min-w-[200px]">
+                                <p className="font-medium">{cost.description}</p>
+                                <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600">R$ {getAmountPaid(cost).toFixed(2)}</span></p>
                             </div>
-                        )})}
-                        <div className="flex flex-col md:flex-row items-end gap-2 p-2 rounded-md border border-dashed">
-                             <div className="grid grid-cols-1 md:grid-cols-3 gap-2 flex-1 w-full">
-                                <Input placeholder="Nome do Parceiro" value={newPartner.name} onChange={e => setNewPartner({...newPartner, name: e.target.value})} />
-                                <Select value={newPartner.type} onValueChange={(v: TripPartner['type']) => setNewPartner({...newPartner, type: v})}>
-                                    <SelectTrigger><SelectValue placeholder="Tipo" /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Transporte">Transporte</SelectItem>
-                                        <SelectItem value="Hospedagem">Hospedagem</SelectItem>
-                                        <SelectItem value="Alimentação">Alimentação</SelectItem>
-                                        <SelectItem value="Passeio">Passeio</SelectItem>
-                                        <SelectItem value="Outro">Outro</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <Input type="number" placeholder="Custo (R$)" value={newPartner.cost} onChange={e => setNewPartner({...newPartner, cost: e.target.value})} />
-                             </div>
-                            <Button size="sm" onClick={handleAddPartner}><PlusCircle className="mr-2 h-4 w-4" /> Adicionar</Button>
-                        </div>
-                    </div>
-                    <Separator className="my-6" />
-                     {/* Other Costs */}
-                     <div className="space-y-4">
-                        <h3 className="font-semibold">Outros Custos</h3>
-                         {(trip.otherCosts || []).map(cost => {
-                             const amountPaid = getAmountPaid(cost);
-                             return (
-                            <div key={cost.id} className="flex flex-wrap items-center gap-4 p-2 rounded-md border">
-                                <div className="flex-1 min-w-[200px] space-y-1">
-                                    <p className="font-medium">{cost.description}</p>
-                                    <p className="text-sm">Pago: <span className="text-green-600">R$ {amountPaid.toFixed(2)}</span></p>
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <div className="w-28">
+                                    <Input type="number" defaultValue={cost.cost.toFixed(2)} onBlur={(e) => handleUpdateOtherCost(cost.id, e.target.value)} className="h-9" />
                                 </div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <div className="w-32">
-                                        <Label htmlFor={`other-cost-${cost.id}`} className="text-xs text-muted-foreground">Custo (R$)</Label>
-                                        <Input
-                                            id={`other-cost-${cost.id}`}
-                                            type="number"
-                                            defaultValue={cost.cost.toFixed(2)}
-                                            onBlur={(e) => handleUpdateOtherCost(cost.id, e.target.value)}
-                                            className="h-8"
-                                        />
-                                    </div>
-                                    <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
-                                    <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveCost(cost.id)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
-                                </div>
+                                <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
+                                <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                <Button variant="ghost" size="icon" onClick={() => handleRemoveCost(cost.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
                             </div>
-                         )})}
-                        <div className="flex flex-col md:flex-row items-end gap-2 p-2 rounded-md border border-dashed">
-                            <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-2 flex-1 w-full">
-                                <Input placeholder="Descrição do Custo" value={newCost.description} onChange={e => setNewCost({...newCost, description: e.target.value})} />
-                                <Input type="number" placeholder="Custo (R$)" value={newCost.cost} onChange={e => setNewCost({...newCost, cost: e.target.value})} />
-                            </div>
-                            <Button size="sm" onClick={handleAddCost}><PlusCircle className="mr-2 h-4 w-4" /> Adicionar</Button>
                         </div>
+                    ))}
+                </div>
+                <div className="flex flex-col md:flex-row items-end gap-2 p-3 rounded-md border border-dashed">
+                    <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-2 flex-1 w-full">
+                        <Input placeholder="Descrição do Custo" value={newCost.description} onChange={e => setNewCost({...newCost, description: e.target.value})} />
+                        <Input type="number" placeholder="Custo (R$)" value={newCost.cost} onChange={e => setNewCost({...newCost, cost: e.target.value})} />
                     </div>
-                </CardContent>
-            </Card>
-        </div>
-        <div className="space-y-6">
-            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-                <Card>
-                    <CardHeader className="flex-row items-start justify-between">
-                        <div>
-                            <CardTitle>Informações Gerais</CardTitle>
-                        </div>
-                        <DialogTrigger asChild>
-                             <Button variant="outline" size="icon" className="h-8 w-8">
-                                <Edit className="h-4 w-4" />
-                                <span className="sr-only">Editar Viagem</span>
-                            </Button>
-                        </DialogTrigger>
-                    </CardHeader>
-                    <CardContent className="space-y-4 text-sm">
-                        <p><strong>Destino:</strong> {trip.destination}</p>
-                        <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
-                        <p><strong>Valor por pessoa (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
-                        <p><strong>Valor por pessoa (Meia):</strong> R$ {(trip.halfPriceValue || 0).toFixed(2)}</p>
-                        <p><strong>Valor do Hotel (padrão):</strong> R$ {(trip.hotelValue || 0).toFixed(2)}</p>
-                        <p><strong>Valor do Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
-                        <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
-                    </CardContent>
-                </Card>
-                 <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Editar Viagem</DialogTitle>
-                    </DialogHeader>
-                    <EditTripForm trip={trip} onSave={handleSaveTripChanges} />
-                </DialogContent>
-            </Dialog>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Resumo Financeiro</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Receita Estimada (sem seguro)</span>
-                        <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Valor Recebido (Clientes)</span>
-                        <span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
-                    </div>
-                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Custo Estimado Seguro</span>
-                        <span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span>
-                    </div>
-                     <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Valor Recebido (Seguro)</span>
-                        <span className="font-medium text-blue-600">R$ {totalReceivedFromInsurance.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Custo Total (Hotel/Parceiros/Outros)</span>
-                        <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-sm">
-                        <span className="text-muted-foreground">Saldo a Pagar (Fornecedores)</span>
-                        <span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span>
-                    </div>
-                    <Separator />
-                    <div className="flex justify-between items-center text-base">
-                        <span className="font-semibold">Lucro Estimado</span>
-                        <span className={`font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            R$ {estimatedProfit.toFixed(2)}
-                        </span>
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
+                    <Button onClick={handleAddCost}><PlusCircle className="mr-2 h-4 w-4" /> Adicionar</Button>
+                </div>
+            </div>
+        </CardContent>
+    </Card>
+  );
+
+  const renderFinancial = () => (
+    <Card>
+        <CardHeader>
+            <CardTitle>Resumo Financeiro Consolidado</CardTitle>
+            <CardDescription>Visão geral de receitas, custos e lucros.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4">
+                <div className="space-y-3">
+                    <h3 className="font-medium text-blue-600 border-b pb-1">Receitas</h3>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Receita Estimada (Viagem)</span><span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Recebido (Viagem)</span><span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Recebido (Seguro)</span><span className="font-medium text-blue-600">R$ {totalReceivedFromInsurance.toFixed(2)}</span></div>
+                </div>
+                <div className="space-y-3">
+                    <h3 className="font-medium text-red-600 border-b pb-1">Custos</h3>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Seguro Viagem</span><span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Operacionais (Hotel/Parceiros)</span><span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Saldo Pendente Fornecedores</span><span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span></div>
+                </div>
+            </div>
+            <Separator className="my-6" />
+            <div className="flex justify-between items-center bg-muted/30 p-4 rounded-lg">
+                <span className="text-lg font-bold">Lucro Líquido Estimado</span>
+                <span className={`text-2xl font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    R$ {estimatedProfit.toFixed(2)}
+                </span>
+            </div>
+        </CardContent>
+    </Card>
+  );
+
+  return (
+    <>
+    <div className="space-y-6">
+        { (mode === 'all' || mode === 'info') && renderInfo() }
+        { (mode === 'all' || mode === 'costs') && renderCosts() }
+        { (mode === 'all' || mode === 'financial') && renderFinancial() }
     </div>
 
     {/* Cost Payment Dialog */}
     <Dialog open={isCostPaymentDialogOpen} onOpenChange={setIsCostPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
-                <DialogTitle>Gerenciar Pagamentos de {selectedCostItem?.itemType === 'partner' ? selectedCostItem.name : selectedCostItem?.name}</DialogTitle>
-                <DialogDescription>
-                    Adicione ou remova pagamentos para este custo.
-                </DialogDescription>
+                <DialogTitle>Pagamentos: {selectedCostItem?.itemType === 'partner' ? selectedCostItem.name : selectedCostItem?.name}</DialogTitle>
+                <DialogDescription>Gerencie as parcelas pagas para este custo.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
-                {/* Payment History */}
                 <div className="space-y-4">
-                    <h4 className="font-medium">Histórico de Pagamentos</h4>
+                    <h4 className="font-medium">Histórico</h4>
                      <div className="max-h-60 overflow-y-auto pr-2 space-y-2 rounded-md border p-2">
                         {selectedCostItem?.payments && selectedCostItem.payments.length > 0 ? (
                             selectedCostItem.payments.map(payment => (
@@ -508,60 +458,36 @@ export function TripDetails({ trip, onTripUpdate }: TripDetailsProps) {
                                 </div>
                             ))
                         ) : (
-                            <p className="text-sm text-muted-foreground text-center py-4">Nenhum pagamento registrado.</p>
+                            <p className="text-sm text-muted-foreground text-center py-4">Sem registros.</p>
                         )}
                     </div>
                 </div>
-
-                {/* Add New Payment */}
                 <div className="space-y-4">
-                    <h4 className="font-medium">Adicionar Novo Pagamento</h4>
+                    <h4 className="font-medium">Novo Pagamento</h4>
                     <div className="space-y-2">
-                        <Label htmlFor="payment-amount">Valor (R$)</Label>
-                        <Input
-                            id="payment-amount"
-                            type="number"
-                            placeholder="Ex: 500.00"
-                            value={newPaymentAmount}
-                            onChange={(e) => setNewPaymentAmount(e.target.value)}
-                        />
+                        <Label>Valor (R$)</Label>
+                        <Input type="number" placeholder="0.00" value={newPaymentAmount} onChange={(e) => setNewPaymentAmount(e.target.value)} />
                     </div>
                     <div className="space-y-2">
-                        <Label>Data do Pagamento</Label>
+                        <Label>Data</Label>
                         <Popover>
                             <PopoverTrigger asChild>
-                                <Button
-                                variant={"outline"}
-                                className={cn(
-                                    "w-full justify-start text-left font-normal",
-                                    !newPaymentDate && "text-muted-foreground"
-                                )}
-                                >
+                                <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !newPaymentDate && "text-muted-foreground")}>
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {newPaymentDate ? format(newPaymentDate, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
+                                {newPaymentDate ? format(newPaymentDate, "PPP", { locale: ptBR }) : <span>Escolha</span>}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar
-                                mode="single"
-                                selected={newPaymentDate}
-                                onSelect={setNewPaymentDate}
-                                initialFocus
-                                locale={ptBR}
-                                />
+                                <Calendar mode="single" selected={newPaymentDate} onSelect={setNewPaymentDate} initialFocus locale={ptBR} />
                             </PopoverContent>
                         </Popover>
                     </div>
-                    <Button onClick={handleAddCostPayment} className="w-full">Adicionar Pagamento</Button>
+                    <Button onClick={handleAddCostPayment} className="w-full">Registrar</Button>
                 </div>
             </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsCostPaymentDialogOpen(false)}>Fechar</Button>
-            </DialogFooter>
+            <DialogFooter><Button variant="outline" onClick={() => setIsCostPaymentDialogOpen(false)}>Fechar</Button></DialogFooter>
         </DialogContent>
     </Dialog>
     </>
   )
 }
-
-    

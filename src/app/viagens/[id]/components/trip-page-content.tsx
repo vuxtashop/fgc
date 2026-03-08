@@ -11,6 +11,13 @@ import { useState } from "react";
 import type { Trip, Client, TripClient } from "@/lib/types";
 import { getTripById, updateTrip } from "@/lib/firebase/firestore";
 import dynamic from "next/dynamic";
+import { TripAdvisor } from "../trip-advisor";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { DollarSign, ListChecks, ShieldCheck, FileDown } from "lucide-react";
+import * as XLSX from 'xlsx';
+import { getClientTotalValue } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 const TripDetails = dynamic(() => import('./trip-details').then(mod => mod.TripDetails));
 const ClientList = dynamic(() => import('./client-list').then(mod => mod.ClientList));
@@ -23,6 +30,7 @@ interface TripPageContentProps {
 export function TripPageContent({ initialTrip, allClients }: TripPageContentProps) {
   const [trip, setTrip] = useState<Trip>(initialTrip);
   const { id } = initialTrip;
+  const { toast } = useToast();
 
   const handleTripUpdate = async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
     try {
@@ -38,17 +46,79 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
     handleTripUpdate({ clients: updatedClients });
   }
 
+  const handleExportXLS = () => {
+    const worksheet = XLSX.utils.json_to_sheet(trip.clients.map(c => {
+        const totalValue = getClientTotalValue(c, trip);
+        const amountPaid = c.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+        const remainingBalance = totalValue - amountPaid;
+        return {
+            Nome: c.name,
+            CPF: c.cpf,
+            RG: c.rg || '',
+            'Data de Nascimento': c.birthDate || '',
+            WhatsApp: c.whatsapp || '',
+            'Status Pagamento': c.paymentStatus,
+            'Valor Total': totalValue,
+            'Valor Pago': amountPaid,
+            'Saldo Devedor': remainingBalance,
+            'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não',
+            'Seguro?': c.hasInsurance ? 'Sim' : 'Não'
+        }
+    }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, `Lista_${trip.title}`);
+    XLSX.writeFile(workbook, `Lista_Financeira_${trip.title.replace(/\s+/g, '_')}.xlsx`);
+    toast({ title: "Exportação Concluída", description: "O arquivo XLS foi gerado." });
+  };
+
   return (
       <Tabs defaultValue="details" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
-          <TabsTrigger value="details">Detalhes e Custos</TabsTrigger>
-          <TabsTrigger value="clients">Clientes</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 md:w-[600px] mb-6">
+          <TabsTrigger value="details">Detalhes</TabsTrigger>
+          <TabsTrigger value="reservas">Reservas</TabsTrigger>
+          <TabsTrigger value="custos">Custos</TabsTrigger>
+          <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
         </TabsList>
-        <TabsContent value="details">
-          <TripDetails trip={trip} onTripUpdate={handleTripUpdate} />
+
+        <TabsContent value="details" className="space-y-6">
+           <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="info" />
+           <TripAdvisor trip={trip} />
         </TabsContent>
-        <TabsContent value="clients">
+
+        <TabsContent value="reservas">
           <ClientList trip={trip} allClients={allClients} onClientListUpdate={handleClientListUpdate} />
+        </TabsContent>
+
+        <TabsContent value="custos">
+          <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="costs" />
+        </TabsContent>
+
+        <TabsContent value="financeiro" className="space-y-6">
+            <div className="flex flex-wrap gap-3 mb-4">
+                 <Button asChild variant="secondary">
+                    <Link href={`/viagens/${trip.id}/relatorio-financeiro`} target="_blank">
+                        <DollarSign className="mr-2 h-4 w-4"/>
+                        Relatório Financeiro (PDF)
+                    </Link>
+                 </Button>
+                 <Button asChild variant="secondary">
+                    <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
+                        <ListChecks className="mr-2 h-4 w-4"/>
+                        Lista de Presença
+                    </Link>
+                 </Button>
+                 <Button asChild variant="secondary">
+                    <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
+                        <ShieldCheck className="mr-2 h-4 w-4"/>
+                        Lista Seguro
+                    </Link>
+                 </Button>
+                 <Button onClick={handleExportXLS} variant="outline">
+                    <FileDown className="mr-2 h-4 w-4"/>
+                    Exportar XLS
+                </Button>
+            </div>
+            <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="financial" />
         </TabsContent>
       </Tabs>
   );
