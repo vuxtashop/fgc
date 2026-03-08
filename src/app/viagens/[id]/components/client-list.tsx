@@ -1,7 +1,7 @@
 
 "use client"
 
-import type { Trip, PaymentStatus, Client, TripClient, Payment } from "@/lib/types"
+import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus } from "@/lib/types"
 import {
   Card,
   CardContent,
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, ClipboardList } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -64,6 +64,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [discount, setDiscount] = useState('');
   const [hotelValue, setHotelValue] = useState('');
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
+  const [reservationFilter, setReservationFilter] = useState<ReservationStatus | 'all'>('all');
   
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
@@ -184,6 +185,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     setIsStatusDialogOpen(false)
   }
 
+  const handleUpdateReservationStatus = (clientId: string, newStatus: ReservationStatus) => {
+    const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, reservationStatus: newStatus } : c);
+    onClientListUpdate(updatedClients);
+    toast({ title: "Status da Reserva Atualizado" });
+  };
+
   const handleAddClientToTrip = (clientToAdd: Client) => {
     if (trip.clients.some(c => c.id === clientToAdd.id)) return;
     const discountValue = parseFloat(discount);
@@ -195,6 +202,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         discount: isNaN(discountValue) ? 0 : discountValue,
         hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
         paymentStatus: 'Pendente', 
+        reservationStatus: 'Confirmado',
         payments: []
     };
     onClientListUpdate([...trip.clients, clientWithDetails]);
@@ -227,14 +235,24 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
   }
 
+  const getReservationVariant = (status: ReservationStatus | undefined) => {
+    switch (status) {
+      case 'Confirmado': return 'default';
+      case 'Lista de espera': return 'secondary';
+      case 'Cancelado': return 'destructive';
+      default: return 'outline';
+    }
+  }
+
   const filteredPageClients = useMemo(() => {
     return trip.clients.filter(client => {
         const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const nameMatch = norm(client.name).includes(norm(searchTerm));
         const statusMatch = statusFilter === 'all' || client.paymentStatus === statusFilter;
-        return nameMatch && statusMatch;
+        const reservationMatch = reservationFilter === 'all' || client.reservationStatus === reservationFilter;
+        return nameMatch && statusMatch && reservationMatch;
     });
-  }, [trip.clients, searchTerm, statusFilter]);
+  }, [trip.clients, searchTerm, statusFilter, reservationFilter]);
   
   const availableClientsToAdd = useMemo(() => {
     const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -261,12 +279,21 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <Input placeholder="Buscar na lista..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             </div>
              <Select onValueChange={(value: PaymentStatus | 'all') => setStatusFilter(value)} defaultValue="all">
-                <SelectTrigger className="w-full md:w-[180px]"><SelectValue placeholder="Status" /></SelectTrigger>
+                <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Pagamento" /></SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="all">Todos</SelectItem>
+                    <SelectItem value="all">Pagamentos</SelectItem>
                     <SelectItem value="Pago">Pago</SelectItem>
                     <SelectItem value="Pendente">Pendente</SelectItem>
                     <SelectItem value="Atrasado">Atrasado</SelectItem>
+                </SelectContent>
+            </Select>
+            <Select onValueChange={(value: ReservationStatus | 'all') => setReservationFilter(value)} defaultValue="all">
+                <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Reserva" /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Reservas</SelectItem>
+                    <SelectItem value="Confirmado">Confirmado</SelectItem>
+                    <SelectItem value="Lista de espera">Lista de espera</SelectItem>
+                    <SelectItem value="Cancelado">Cancelado</SelectItem>
                 </SelectContent>
             </Select>
         </div>
@@ -296,7 +323,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                                 <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
                                             )}
                                         </div>
-                                        <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus || 'Pendente'}</Badge>
+                                        <div className="flex items-center gap-2">
+                                            <Badge variant={getReservationVariant(client.reservationStatus)}>{client.reservationStatus || 'Confirmado'}</Badge>
+                                            <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus || 'Pendente'}</Badge>
+                                        </div>
                                     </div>
                                 </AccordionTrigger>
                                 <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" onClick={() => handleRemoveClientFromTrip(client.id)}><Trash2 className="h-4 w-4"/></Button>
@@ -316,11 +346,26 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                     </div>
                                     <div className="flex flex-col gap-4">
                                         <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <Label className="text-xs">Reserva</Label>
+                                                <Select value={client.reservationStatus || 'Confirmado'} onValueChange={(val: ReservationStatus) => handleUpdateReservationStatus(client.id, val)}>
+                                                    <SelectTrigger className="h-9">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="Confirmado">Confirmado</SelectItem>
+                                                        <SelectItem value="Lista de espera">Lista de espera</SelectItem>
+                                                        <SelectItem value="Cancelado">Cancelado</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                             <div><Label className="text-xs">Desconto (R$)</Label><Input type="number" defaultValue={client.discount?.toString() || ''} onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)} className="h-9" /></div>
-                                            <div className="flex items-end"><Button variant={client.hasInsurance ? "secondary" : "outline"} size="sm" className="w-full" onClick={() => handleToggleInsurance(client.id)}><ShieldCheck className="mr-2 h-4 w-4" />{client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}</Button></div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Button variant={client.hasInsurance ? "secondary" : "outline"} size="sm" className="flex-1" onClick={() => handleToggleInsurance(client.id)}><ShieldCheck className="mr-2 h-4 w-4" />{client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}</Button>
                                         </div>
                                         <div className="flex flex-wrap gap-2 justify-end mt-auto">
-                                            <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status</Button>
+                                            <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status Pag.</Button>
                                             <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client)}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
                                             <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)} disabled={amountPaid <= 0}><FileText className="mr-2 h-4 w-4" /> Recibo</Button>
                                         </div>

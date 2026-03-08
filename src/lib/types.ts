@@ -8,6 +8,8 @@ export interface EmergencyContact {
 
 export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado';
 
+export type ReservationStatus = 'Confirmado' | 'Lista de espera' | 'Cancelado';
+
 export interface LinkedClient {
   clientId: string;
   relationship: string;
@@ -66,6 +68,7 @@ export interface TripClient extends Client {
     discount?: number;
     hotelValue?: number;
     payments?: Payment[]; // Replaces amountPaid
+    reservationStatus?: ReservationStatus;
 }
 
 export interface Trip {
