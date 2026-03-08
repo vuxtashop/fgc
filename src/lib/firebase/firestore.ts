@@ -2,9 +2,56 @@
 "use server"
 
 import { db } from './config';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, runTransaction, query, where, limit } from 'firebase/firestore';
-import type { Partner, PartnerCategory, Client, Trip, ManualEvent, TripClient } from '@/lib/types';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, query, where, limit } from 'firebase/firestore';
+import type { Partner, PartnerCategory, Client, Trip, ManualEvent, TripClient, LinkedClient } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
+
+// --- HELPER FOR BI-DIRECTIONAL LINKS ---
+
+async function syncInverseLinks(sourceId: string, newLinks: LinkedClient[] = [], oldLinks: LinkedClient[] = []) {
+    const newIds = new Set(newLinks.map(l => l.clientId));
+    const oldIds = new Set(oldLinks.map(l => l.clientId));
+
+    // Links to add to other clients
+    const toAdd = newLinks.filter(l => !oldIds.has(l.clientId));
+    // Links to remove from other clients
+    const toRemove = oldLinks.filter(l => !newIds.has(l.clientId));
+
+    if (toAdd.length === 0 && toRemove.length === 0) return;
+
+    const batch = writeBatch(db);
+
+    // Add inverse links
+    for (const link of toAdd) {
+        const targetRef = doc(db, 'clients', link.clientId);
+        const targetSnap = await getDoc(targetRef);
+        if (targetSnap.exists()) {
+            const targetData = targetSnap.data();
+            const targetLinks: LinkedClient[] = targetData.linkedClients || [];
+            if (!targetLinks.some(l => l.clientId === sourceId)) {
+                // We use the same relationship string as a starting point
+                targetLinks.push({ clientId: sourceId, relationship: link.relationship });
+                batch.update(targetRef, { linkedClients: targetLinks });
+            }
+        }
+    }
+
+    // Remove inverse links
+    for (const link of toRemove) {
+        const targetRef = doc(db, 'clients', link.clientId);
+        const targetSnap = await getDoc(targetRef);
+        if (targetSnap.exists()) {
+            const targetData = targetSnap.data();
+            const targetLinks: LinkedClient[] = targetData.linkedClients || [];
+            const filteredLinks = targetLinks.filter(l => l.clientId !== sourceId);
+            if (filteredLinks.length !== targetLinks.length) {
+                batch.update(targetRef, { linkedClients: filteredLinks });
+            }
+        }
+    }
+
+    await batch.commit();
+}
 
 // --- PARTNER FUNCTIONS ---
 
@@ -132,6 +179,12 @@ export async function addClient(clientData: Omit<Client, 'id'>): Promise<string>
             cpf: cpfDigits || '',
         };
         const docRef = await addDoc(collection(db, 'clients'), dataToSave);
+        
+        // Handle bi-directional linking
+        if (dataToSave.linkedClients && dataToSave.linkedClients.length > 0) {
+            await syncInverseLinks(docRef.id, dataToSave.linkedClients);
+        }
+
         revalidatePath('/clientes');
         return docRef.id;
     } catch (error) {
@@ -142,13 +195,24 @@ export async function addClient(clientData: Omit<Client, 'id'>): Promise<string>
 
 export async function updateClient(clientId: string, clientData: Partial<Omit<Client, 'id'>>) {
     try {
+        // Get existing client to handle link synchronization
+        const clientRef = doc(db, 'clients', clientId);
+        const oldSnap = await getDoc(clientRef);
+        const oldLinks = oldSnap.exists() ? (oldSnap.data().linkedClients || []) : [];
+
         const cpfDigits = clientData.cpf?.replace(/\D/g, '');
         const dataToSave = {
             ...clientData,
             cpf: cpfDigits || '',
         };
-        const clientRef = doc(db, 'clients', clientId);
+        
         await updateDoc(clientRef, dataToSave);
+
+        // Sync bi-directional links
+        if (clientData.linkedClients !== undefined) {
+            await syncInverseLinks(clientId, clientData.linkedClients, oldLinks);
+        }
+
         revalidatePath('/clientes');
         revalidatePath(`/clientes/${clientId}/editar`);
     } catch (error) {
@@ -164,7 +228,16 @@ export async function deleteClient(clientId: string) {
     }
     try {
         const clientRef = doc(db, 'clients', clientId);
+        const clientSnap = await getDoc(clientRef);
+        const linksToRemove = clientSnap.exists() ? (clientSnap.data().linkedClients || []) : [];
+
         await deleteDoc(clientRef);
+
+        // Remove inverse links from other clients when a client is deleted
+        if (linksToRemove.length > 0) {
+            await syncInverseLinks(clientId, [], linksToRemove);
+        }
+
         revalidatePath('/clientes');
     } catch (error) {
         console.error("Error deleting client: ", error);
@@ -279,5 +352,3 @@ export async function addManualEvent(eventData: Omit<ManualEvent, 'id'>): Promis
         throw new Error("Failed to add manual event.");
     }
 }
-
-    
