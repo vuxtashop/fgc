@@ -25,29 +25,34 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getClients } from "@/lib/firebase/firestore";
-import type { Client } from "@/lib/types";
+import { getClients, getTrips } from "@/lib/firebase/firestore";
+import type { Client, Trip } from "@/lib/types";
 
 function ClientListComponent() {
     const [clients, setClients] = useState<Client[]>([]);
+    const [trips, setTrips] = useState<Trip[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [nameSearchTerm, setNameSearchTerm] = useState('');
     const [cpfSearchTerm, setCpfSearchTerm] = useState('');
     
     useEffect(() => {
-        async function fetchClients() {
+        async function fetchData() {
             setIsLoading(true);
             try {
-                const clientList = await getClients();
+                // Fetch both clients and trips to cross-reference trip history in the export
+                const [clientList, tripList] = await Promise.all([
+                    getClients(),
+                    getTrips()
+                ]);
                 setClients(clientList);
+                setTrips(tripList);
             } catch (error) {
-                console.error("Failed to fetch clients", error);
-                // Optionally show a toast message here
+                console.error("Failed to fetch data", error);
             } finally {
                 setIsLoading(false);
             }
         }
-        fetchClients();
+        fetchData();
     }, []);
 
     const filteredClients = useMemo(() => {
@@ -74,17 +79,27 @@ function ClientListComponent() {
     }, [clients, nameSearchTerm, cpfSearchTerm]);
 
     const handleExport = () => {
-        const worksheet = XLSX.utils.json_to_sheet(filteredClients.map(c => ({
-            Nome: c.name,
-            CPF: c.cpf,
-            Email: c.email,
-            WhatsApp: c.whatsapp,
-            'Data de Nascimento': c.birthDate,
-            Endereço: c.address,
-        })));
+        const worksheet = XLSX.utils.json_to_sheet(filteredClients.map(c => {
+            // Find all trips where this client is registered
+            const clientTrips = trips.filter(t => t.clients.some(tc => tc.id === c.id));
+            const tripHistory = clientTrips.map(t => t.title).join(', ');
+
+            return {
+                Nome: c.name,
+                CPF: c.cpf,
+                Email: c.email,
+                WhatsApp: c.whatsapp,
+                'Data de Nascimento': c.birthDate,
+                Endereço: c.address,
+                'Possui PCD?': c.hasDisability ? 'Sim' : 'Não',
+                'Detalhes PCD': c.disabilityDetails || '',
+                'Contatos de Emergência': c.emergencyContacts?.map(ec => `${ec.name} (${ec.phone} - ${ec.relationship})`).join('; ') || '',
+                'Histórico de Viagens': tripHistory
+            };
+        }));
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Clientes");
-        XLSX.writeFile(workbook, "Clientes.xlsx");
+        XLSX.writeFile(workbook, "Lista_Clientes_Completa.xlsx");
     };
 
     return (
@@ -94,12 +109,12 @@ function ClientListComponent() {
                 description="Gerencie sua base de clientes."
             >
                 <Button onClick={handleExport} variant="outline">
-                    <FileDown />
-                    Exportar XLS
+                    <FileDown className="mr-2 h-4 w-4" />
+                    Exportar XLS Completo
                 </Button>
                 <Button asChild>
                     <Link href="/clientes/novo">
-                        <PlusCircle />
+                        <PlusCircle className="mr-2 h-4 w-4" />
                         Novo Cliente
                     </Link>
                 </Button>
