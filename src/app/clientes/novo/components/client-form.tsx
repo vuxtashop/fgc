@@ -26,6 +26,7 @@ import type { Client } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const emergencyContactSchema = z.object({
   name: z.string().optional(),
@@ -35,7 +36,7 @@ const emergencyContactSchema = z.object({
 
 const linkedClientSchema = z.object({
   clientId: z.string(),
-  relationship: z.string().min(2, { message: "Relacionamento deve ser preenchido." }),
+  relationship: z.string().min(2, { message: "Relacionamento deve ser selecionado." }),
 });
 
 const formSchema = z.object({
@@ -145,7 +146,9 @@ export function ClientForm({ onSave, otherClients }: ClientFormProps) {
   }, [searchClientTerm, otherClients, linkedClientIds]);
 
   const handleLinkClient = (clientToLink: Client) => {
-    appendLinked({ clientId: clientToLink.id, relationship: "" });
+    // We append with "Outro" by default, and the user can change it in the form.
+    // Or we could show another step, but the user requested a combobox in the form logic.
+    appendLinked({ clientId: clientToLink.id, relationship: "Outro" });
     setIsLinkClientDialogOpen(false);
     setSearchClientTerm('');
   };
@@ -375,9 +378,21 @@ export function ClientForm({ onSave, otherClients }: ClientFormProps) {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Relacionamento</FormLabel>
-                                    <FormControl>
-                                    <Input {...field} placeholder="Ex: Esposa, Filho(a), Amigo(a)" />
-                                    </FormControl>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Selecione..." />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="Pai/Mãe">Pai/Mãe</SelectItem>
+                                            <SelectItem value="Filho(a)">Filho(a)</SelectItem>
+                                            <SelectItem value="Irmão(ã)">Irmão(ã)</SelectItem>
+                                            <SelectItem value="Cônjuge">Cônjuge</SelectItem>
+                                            <SelectItem value="Amigo(a)">Amigo(a)</SelectItem>
+                                            <SelectItem value="Outro">Outro</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                     <FormMessage />
                                 </FormItem>
                                 )}

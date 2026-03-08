@@ -44,6 +44,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const emergencyContactSchema = z.object({
   id: z.string().optional(),
@@ -54,7 +55,7 @@ const emergencyContactSchema = z.object({
 
 const linkedClientSchema = z.object({
   clientId: z.string(),
-  relationship: z.string().min(2, { message: "Relacionamento deve ser preenchido." }),
+  relationship: z.string().min(2, { message: "Relacionamento deve ser selecionado." }),
 });
 
 const formSchema = z.object({
@@ -194,7 +195,7 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
   }, [searchClientTerm, otherClients, linkedClientIds]);
 
   const handleLinkClient = (clientToLink: Client) => {
-    appendLinked({ clientId: clientToLink.id, relationship: "" });
+    appendLinked({ clientId: clientToLink.id, relationship: "Outro" });
     setIsLinkClientDialogOpen(false);
     setSearchClientTerm('');
   };
@@ -424,9 +425,21 @@ export function EditClientForm({ client, otherClients, tripHistory }: EditClient
                               render={({ field }) => (
                               <FormItem>
                                   <FormLabel>Relacionamento</FormLabel>
-                                  <FormControl>
-                                  <Input {...field} placeholder="Ex: Esposa, Filho(a), Amigo(a)" />
-                                  </FormControl>
+                                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Selecione..." />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="Pai/Mãe">Pai/Mãe</SelectItem>
+                                            <SelectItem value="Filho(a)">Filho(a)</SelectItem>
+                                            <SelectItem value="Irmão(ã)">Irmão(ã)</SelectItem>
+                                            <SelectItem value="Cônjuge">Cônjuge</SelectItem>
+                                            <SelectItem value="Amigo(a)">Amigo(a)</SelectItem>
+                                            <SelectItem value="Outro">Outro</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                   <FormMessage />
                               </FormItem>
                               )}

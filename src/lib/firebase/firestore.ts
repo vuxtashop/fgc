@@ -8,6 +8,19 @@ import { revalidatePath } from 'next/cache';
 
 // --- HELPER FOR BI-DIRECTIONAL LINKS ---
 
+const RELATIONSHIP_INVERSES: Record<string, string> = {
+    'Pai/Mãe': 'Filho(a)',
+    'Filho(a)': 'Pai/Mãe',
+    'Irmão(ã)': 'Irmão(ã)',
+    'Cônjuge': 'Cônjuge',
+    'Amigo(a)': 'Amigo(a)',
+    'Outro': 'Outro'
+};
+
+function getInverseRelationship(rel: string): string {
+    return RELATIONSHIP_INVERSES[rel] || rel;
+}
+
 async function syncInverseLinks(sourceId: string, newLinks: LinkedClient[] = [], oldLinks: LinkedClient[] = []) {
     const newIds = new Set(newLinks.map(l => l.clientId));
     const oldIds = new Set(oldLinks.map(l => l.clientId));
@@ -17,20 +30,31 @@ async function syncInverseLinks(sourceId: string, newLinks: LinkedClient[] = [],
     // Links to remove from other clients
     const toRemove = oldLinks.filter(l => !newIds.has(l.clientId));
 
-    if (toAdd.length === 0 && toRemove.length === 0) return;
+    // Also check for updated relationships in existing links
+    const toUpdate = newLinks.filter(l => oldIds.has(l.clientId));
 
     const batch = writeBatch(db);
 
-    // Add inverse links
-    for (const link of toAdd) {
+    // Add or Update inverse links
+    for (const link of [...toAdd, ...toUpdate]) {
         const targetRef = doc(db, 'clients', link.clientId);
         const targetSnap = await getDoc(targetRef);
         if (targetSnap.exists()) {
             const targetData = targetSnap.data();
             const targetLinks: LinkedClient[] = targetData.linkedClients || [];
-            if (!targetLinks.some(l => l.clientId === sourceId)) {
-                // We use the same relationship string as a starting point
-                targetLinks.push({ clientId: sourceId, relationship: link.relationship });
+            
+            const inverseRel = getInverseRelationship(link.relationship);
+            const existingLinkIndex = targetLinks.findIndex(l => l.clientId === sourceId);
+
+            if (existingLinkIndex > -1) {
+                // Update existing inverse link if relationship changed
+                if (targetLinks[existingLinkIndex].relationship !== inverseRel) {
+                    targetLinks[existingLinkIndex].relationship = inverseRel;
+                    batch.update(targetRef, { linkedClients: targetLinks });
+                }
+            } else {
+                // Add new inverse link
+                targetLinks.push({ clientId: sourceId, relationship: inverseRel });
                 batch.update(targetRef, { linkedClients: targetLinks });
             }
         }
