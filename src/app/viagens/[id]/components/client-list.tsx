@@ -1,5 +1,4 @@
 
-
 "use client"
 
 import type { Trip, PaymentStatus, Client, TripClient, Payment } from "@/lib/types"
@@ -468,25 +467,41 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   }, [searchClientTerm, trip.clients, allClients]);
 
   const handleExport = () => {
-    const worksheet = XLSX.utils.json_to_sheet(filteredPageClients.map(c => {
+    // Export ALL clients of the trip, ignoring search filters, with detailed internal data
+    const worksheet = XLSX.utils.json_to_sheet(trip.clients.map(c => {
         const totalValue = getClientTotalValue(c, trip);
         const amountPaid = getAmountPaid(c);
         const remainingBalance = totalValue - amountPaid;
         return {
             Nome: c.name,
             CPF: c.cpf,
+            RG: c.rg || '',
+            'Data de Nascimento': c.birthDate || '',
+            WhatsApp: c.whatsapp || '',
+            Email: c.email || '',
+            'Endereço': c.address || '',
+            'PCD?': c.hasDisability ? 'Sim' : 'Não',
+            'Detalhes PCD': c.disabilityDetails || '',
             'Status Pagamento': c.paymentStatus,
-            'Valor Total': totalValue,
+            'Valor Total (Viagem + Seguro)': totalValue,
             'Valor Pago': amountPaid,
             'Saldo Devedor': remainingBalance,
-            'Desconto': c.discount || 0,
+            'Desconto Aplicado': c.discount || 0,
+            'Valor Hotel (Controle)': c.hotelValue || 0,
             'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não',
-            'Seguro Viagem?': c.hasInsurance ? 'Sim' : 'Não',
+            'Contratou Seguro?': c.hasInsurance ? 'Sim' : 'Não',
+            'Contatos de Emergência': c.emergencyContacts?.map(ec => `${ec.name} (${ec.phone} - ${ec.relationship})`).join('; ') || '',
+            'Histórico de Pagamentos': c.payments?.map(p => `R$ ${p.amount.toFixed(2)} (${format(parseISO(p.date), 'dd/MM/yy')})`).join(' | ') || ''
         }
     }));
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, `Clientes-${trip.title}`);
-    XLSX.writeFile(workbook, `Clientes-${trip.title.replace(/\s+/g, '_')}.xlsx`);
+    XLSX.utils.book_append_sheet(workbook, worksheet, `Lista_Completa_${trip.title}`);
+    XLSX.writeFile(workbook, `Lista_Clientes_${trip.title.replace(/\s+/g, '_')}.xlsx`);
+    
+    toast({
+        title: "Exportação Concluída",
+        description: "A lista completa com todos os dados internos foi exportada."
+    });
   };
 
   return (
@@ -904,5 +919,3 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </>
   )
 }
-
-    

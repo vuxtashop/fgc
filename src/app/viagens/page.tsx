@@ -10,7 +10,7 @@ import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, getClientTotalValue } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Trip, TripStatus } from '@/lib/types';
@@ -72,20 +72,43 @@ function TripsComponent() {
     }, [trips, searchTerm, dateRange, statusFilter]);
     
     const handleExport = () => {
-        const worksheet = XLSX.utils.json_to_sheet(filteredTrips.map(t => ({
-            Título: t.title,
-            Destino: t.destination,
-            Status: t.status,
-            'Data de Início': t.startDate,
-            'Data de Fim': t.endDate,
-            Reservas: t.clients.length,
-            'Máximo de Reservas': t.maxReservations,
-            'Valor (Inteira)': t.estimatedValue,
-            'Valor (Meia)': t.halfPriceValue,
-        })));
+        // Export ALL trips in the database with their internal financial and reservation data
+        const worksheet = XLSX.utils.json_to_sheet(trips.map(t => {
+            // Financial calculations for each trip
+            const totalRevenue = t.clients.reduce((acc, c) => acc + getClientTotalValue(c, t), 0);
+            const totalPaidByClients = t.clients.reduce((acc, c) => acc + (c.payments?.reduce((pAcc, p) => pAcc + p.amount, 0) || 0), 0);
+            const totalHotelCost = t.clients.reduce((acc, c) => acc + (c.hotelValue || 0), 0);
+            const partnerCosts = t.partners.reduce((acc, p) => acc + p.cost, 0);
+            const otherCosts = t.otherCosts.reduce((acc, c) => acc + c.cost, 0);
+            const totalSuppliersCost = totalHotelCost + partnerCosts + otherCosts;
+            const estimatedProfit = totalRevenue - totalSuppliersCost;
+
+            return {
+                Título: t.title,
+                Destino: t.destination,
+                Status: t.status,
+                'Data de Início': format(new Date(t.startDate), 'dd/MM/yyyy'),
+                'Data de Fim': format(new Date(t.endDate), 'dd/MM/yyyy'),
+                Reservas: t.clients.length,
+                'Capacidade Máxima': t.maxReservations,
+                '% Ocupação': ((t.clients.length / t.maxReservations) * 100).toFixed(1) + '%',
+                'Valor (Inteira)': t.estimatedValue,
+                'Valor (Meia)': t.halfPriceValue || 0,
+                'Receita Estimada (Total Clientes)': totalRevenue,
+                'Valor Recebido (Até o momento)': totalPaidByClients,
+                'Saldo a Receber': totalRevenue - totalPaidByClients,
+                'Custo Total Fornecedores': totalSuppliersCost,
+                'Lucro Estimado': estimatedProfit
+            }
+        }));
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Viagens");
-        XLSX.writeFile(workbook, "Viagens.xlsx");
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Lista_Geral_Viagens");
+        XLSX.writeFile(workbook, "Relatorio_Geral_Viagens.xlsx");
+        
+        toast({
+            title: "Exportação Concluída",
+            description: "A lista completa de todas as viagens com dados financeiros foi exportada."
+        });
     };
 
     return (
@@ -95,12 +118,12 @@ function TripsComponent() {
                 description="Gerencie suas viagens e expedições."
             >
                 <Button onClick={handleExport} variant="outline">
-                    <FileDown />
-                    Exportar XLS
+                    <FileDown className="mr-2 h-4 w-4" />
+                    Exportar XLS Geral
                 </Button>
                 <Button asChild>
                     <Link href="/viagens/nova">
-                        <PlusCircle />
+                        <PlusCircle className="mr-2 h-4 w-4" />
                         Nova Viagem
                     </Link>
                 </Button>
