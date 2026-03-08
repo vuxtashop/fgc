@@ -386,7 +386,16 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <div className="flex flex-wrap gap-2 justify-end mt-auto">
                                             <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status Pag.</Button>
                                             <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client, 'trip')}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                                            <Button variant="outline" size="sm" className="border-green-600 text-green-600 hover:bg-green-50" onClick={() => handleOpenPaymentDialog(client, 'insurance')}><ShieldCheck className="mr-2 h-4 w-4" /> Pagar Seguro</Button>
+                                            {client.hasInsurance && (
+                                                <Button 
+                                                    variant="outline" 
+                                                    size="sm" 
+                                                    className="border-green-600 text-green-600 hover:bg-green-50" 
+                                                    onClick={() => handleOpenPaymentDialog(client, 'insurance')}
+                                                >
+                                                    <ShieldCheck className="mr-2 h-4 w-4" /> Pagar Seguro
+                                                </Button>
+                                            )}
                                             <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)} disabled={amountPaid <= 0}><FileText className="mr-2 h-4 w-4" /> Recibo</Button>
                                         </div>
                                     </div>
