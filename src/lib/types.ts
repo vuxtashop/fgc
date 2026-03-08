@@ -19,6 +19,7 @@ export interface Payment {
   id: string;
   amount: number;
   date: string; // ISO string date
+  type?: 'trip' | 'insurance';
 }
 
 // Firestore requires serializable data, so Date objects are often stored as Timestamps or ISO strings.

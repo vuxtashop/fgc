@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, ClipboardList } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -30,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useState, useMemo, useCallback, useEffect } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import jsPDF from 'jspdf';
@@ -68,6 +68,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
+  const [paymentTypeToAdd, setPaymentTypeToAdd] = useState<'trip' | 'insurance'>('trip');
 
   useEffect(() => {
     if (isAddClientDialogOpen) {
@@ -77,6 +78,13 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const getAmountPaid = (client: TripClient) => {
     return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+  }
+
+  const getAmountPaidByType = (client: TripClient, type: 'trip' | 'insurance') => {
+    if (type === 'trip') {
+       return client.payments?.filter(p => !p.type || p.type === 'trip').reduce((acc, p) => acc + p.amount, 0) || 0;
+    }
+    return client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
   }
 
   const handleGenerateReceipt = (client: TripClient) => {
@@ -129,15 +137,20 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     if (client.payments && client.payments.length > 0) {
         doc.setFontSize(14);
         doc.text("Histórico de Pagamentos:", 20, nextY + 10);
-        const paymentData = client.payments.map(p => [format(parseISO(p.date), "dd/MM/yyyy"), `R$ ${p.amount.toFixed(2)}`]);
-        (doc as any).autoTable({ startY: nextY + 15, head: [['Data', 'Valor Pago']], body: paymentData, theme: 'striped' });
+        const paymentData = client.payments.map(p => [
+            format(parseISO(p.date), "dd/MM/yyyy"), 
+            p.type === 'insurance' ? 'Seguro' : 'Viagem',
+            `R$ ${p.amount.toFixed(2)}`
+        ]);
+        (doc as any).autoTable({ startY: nextY + 15, head: [['Data', 'Tipo', 'Valor Pago']], body: paymentData, theme: 'striped' });
     }
 
     doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
   }
 
-  const handleOpenPaymentDialog = (client: TripClient) => {
+  const handleOpenPaymentDialog = (client: TripClient, type: 'trip' | 'insurance' = 'trip') => {
     setSelectedClient(client)
+    setPaymentTypeToAdd(type)
     setIsPaymentDialogOpen(true)
     setNewPaymentAmount('');
     setNewPaymentDate(new Date());
@@ -154,7 +167,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const amount = parseFloat(newPaymentAmount);
     if (isNaN(amount) || amount <= 0) return;
 
-    const newPayment: Payment = { id: `pay_${Date.now()}_${Math.random()}`, amount, date: newPaymentDate.toISOString() };
+    const newPayment: Payment = { 
+        id: `pay_${Date.now()}_${Math.random()}`, 
+        amount, 
+        date: newPaymentDate.toISOString(),
+        type: paymentTypeToAdd
+    };
     const updatedPayments = [...(selectedClient.payments || []), newPayment];
     const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
     const totalValue = getClientTotalValue(selectedClient, trip);
@@ -308,8 +326,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                        const discountValue = client.discount || 0;
                        const tripBaseValueWithDiscount = baseValue - discountValue;
                        const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
-                       const paidForTrip = Math.min(amountPaid, tripBaseValueWithDiscount);
-                       const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
+                       
+                       const paidForTrip = getAmountPaidByType(client, 'trip');
+                       const paidForInsurance = getAmountPaidByType(client, 'insurance');
 
                         return (
                         <AccordionItem value={client.id} key={client.id}>
@@ -366,7 +385,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         </div>
                                         <div className="flex flex-wrap gap-2 justify-end mt-auto">
                                             <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status Pag.</Button>
-                                            <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client)}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                            <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client, 'trip')}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                                            <Button variant="outline" size="sm" className="border-green-600 text-green-600 hover:bg-green-50" onClick={() => handleOpenPaymentDialog(client, 'insurance')}><ShieldCheck className="mr-2 h-4 w-4" /> Pagar Seguro</Button>
                                             <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)} disabled={amountPaid <= 0}><FileText className="mr-2 h-4 w-4" /> Recibo</Button>
                                         </div>
                                     </div>
@@ -384,14 +404,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
-            <DialogHeader><DialogTitle>Pagamentos de {selectedClient?.name}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Pagamentos de {selectedClient?.name} ({paymentTypeToAdd === 'insurance' ? 'Seguro' : 'Viagem'})</DialogTitle></DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="space-y-4">
                     <h4 className="font-medium">Histórico</h4>
                     <div className="max-h-60 overflow-y-auto pr-2 space-y-2 rounded-md border p-2">
                         {selectedClient?.payments?.map(payment => (
                             <div key={payment.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded-md">
-                                <div><p className="font-semibold">R$ {payment.amount.toFixed(2)}</p><p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p></div>
+                                <div>
+                                    <p className="font-semibold">R$ {payment.amount.toFixed(2)} {payment.type === 'insurance' && <Badge variant="outline" className="ml-2 text-[10px] py-0 border-green-600 text-green-600">Seguro</Badge>}</p>
+                                    <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
+                                </div>
                                 <Button variant="ghost" size="icon" onClick={() => handleRemovePayment(payment.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                             </div>
                         ))}

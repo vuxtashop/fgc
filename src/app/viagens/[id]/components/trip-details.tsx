@@ -231,11 +231,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     .reduce((sum) => sum + (trip.insuranceValue || 0), 0);
   
   const totalReceivedFromInsurance = trip.clients.reduce((sum, client) => {
-      const amountPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
-      const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-      const discountValue = client.discount || 0;
-      const tripBaseValueWithDiscount = baseValue - discountValue;
-      const paidForInsurance = Math.max(0, amountPaid - tripBaseValueWithDiscount);
+      const paidForInsurance = client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
       return sum + paidForInsurance;
   }, 0);
 
