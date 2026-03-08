@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -33,6 +33,7 @@ import {
 import { useState, useMemo, useEffect } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format, parseISO } from 'date-fns';
@@ -65,6 +66,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [hotelValue, setHotelValue] = useState('');
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [reservationFilter, setReservationFilter] = useState<ReservationStatus | 'all'>('all');
+  const [viewMode, setViewMode] = useState<'list' | 'group'>('list');
   
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
@@ -271,24 +273,171 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         return nameMatch && statusMatch && reservationMatch;
     });
   }, [trip.clients, searchTerm, statusFilter, reservationFilter]);
+
+  const clientGroups = useMemo(() => {
+    const groups: TripClient[][] = [];
+    const visited = new Set<string>();
+
+    filteredPageClients.forEach((client) => {
+      if (!visited.has(client.id)) {
+        const group: TripClient[] = [];
+        const queue: TripClient[] = [client];
+        visited.add(client.id);
+
+        while (queue.length > 0) {
+          const current = queue.shift()!;
+          group.push(current);
+
+          const linkedIdsInTrip = (current.linkedClients || [])
+            .map(l => l.clientId)
+            .filter(id => filteredPageClients.some(c => c.id === id));
+          
+          filteredPageClients.forEach(other => {
+            if (other.linkedClients?.some(l => l.clientId === current.id)) {
+              linkedIdsInTrip.push(other.id);
+            }
+          });
+
+          linkedIdsInTrip.forEach(id => {
+            const found = filteredPageClients.find(c => c.id === id);
+            if (found && !visited.has(id)) {
+              visited.add(id);
+              queue.push(found);
+            }
+          });
+        }
+        groups.push(group.sort((a, b) => a.name.localeCompare(b.name)));
+      }
+    });
+    
+    return groups.sort((a, b) => a[0].name.localeCompare(b[0].name));
+  }, [filteredPageClients]);
   
   const availableClientsToAdd = useMemo(() => {
     const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return allClients.filter(mc => !trip.clients.some(c => c.id === mc.id) && norm(mc.name).startsWith(norm(searchClientTerm)));
   }, [searchClientTerm, trip.clients, allClients]);
 
+  const renderClientItem = (client: TripClient) => {
+    const amountPaid = getAmountPaid(client);
+    const totalValue = getClientTotalValue(client, trip);
+    const remainingBalance = totalValue - amountPaid;
+    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
+    const discountValue = client.discount || 0;
+    const tripBaseValueWithDiscount = baseValue - discountValue;
+    const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
+    
+    const paidForTrip = getAmountPaidByType(client, 'trip');
+    const paidForInsurance = getAmountPaidByType(client, 'insurance');
+
+    return (
+      <AccordionItem value={client.id} key={client.id} className="border-none">
+        <div className="flex items-center pr-4">
+            <AccordionTrigger className="flex-1 px-4 py-3 hover:bg-muted/50 border-b">
+                <div className="flex flex-1 items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <span className="font-medium text-base">{client.name}</span>
+                        {client.hasInsurance && <Badge variant="outline" className="border-green-600 text-green-600"><ShieldCheck className="h-3 w-3 mr-1"/>Seguro</Badge>}
+                        {client.hasDisability && (
+                            <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Badge variant={getReservationVariant(client.reservationStatus)}>{client.reservationStatus || 'Confirmado'}</Badge>
+                        <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus || 'Pendente'}</Badge>
+                    </div>
+                </div>
+            </AccordionTrigger>
+            <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" onClick={() => handleRemoveClientFromTrip(client.id)}><Trash2 className="h-4 w-4"/></Button>
+        </div>
+        <AccordionContent className="p-4 bg-muted/10 border-b">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <h4 className="font-semibold text-sm uppercase text-muted-foreground">Financeiro Individual</h4>
+                    <Table>
+                        <TableHeader><TableRow><TableHead></TableHead><TableHead className="text-right">Viagem</TableHead><TableHead className="text-right">Seguro</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                            <TableRow><TableCell className="font-medium text-xs">Valor</TableCell><TableCell className="text-right text-xs">R$ {tripBaseValueWithDiscount.toFixed(2)}</TableCell><TableCell className="text-right text-xs">R$ {insuranceValue.toFixed(2)}</TableCell><TableCell className="text-right font-semibold text-xs">R$ {totalValue.toFixed(2)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Pago</TableCell><TableCell className="text-right text-green-600 text-xs">R$ {paidForTrip.toFixed(2)}</TableCell><TableCell className="text-right text-green-600 text-xs">R$ {paidForInsurance.toFixed(2)}</TableCell><TableCell className="text-right text-green-600 font-semibold text-xs">R$ {amountPaid.toFixed(2)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Saldo</TableCell><TableCell className="text-right text-red-600 text-xs">R$ {(tripBaseValueWithDiscount - paidForTrip).toFixed(2)}</TableCell><TableCell className="text-right text-red-600 text-xs">R$ {(insuranceValue - paidForInsurance).toFixed(2)}</TableCell><TableCell className="text-right text-red-600 font-bold text-xs">R$ {remainingBalance.toFixed(2)}</TableCell></TableRow>
+                        </TableBody>
+                    </Table>
+                </div>
+                <div className="flex flex-col gap-4">
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <Label className="text-xs">Reserva</Label>
+                            <Select value={client.reservationStatus || 'Confirmado'} onValueChange={(val: ReservationStatus) => handleUpdateReservationStatus(client.id, val)}>
+                                <SelectTrigger className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Confirmado">Confirmado</SelectItem>
+                                    <SelectItem value="Lista de espera">Lista de espera</SelectItem>
+                                    <SelectItem value="Cancelado">Cancelado</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div><Label className="text-xs">Desconto (R$)</Label><Input type="number" defaultValue={client.discount?.toString() || ''} onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)} className="h-9" /></div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button variant={client.hasInsurance ? "secondary" : "outline"} size="sm" className="flex-1" onClick={() => handleToggleInsurance(client.id)}><ShieldCheck className="mr-2 h-4 w-4" />{client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}</Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2 justify-end mt-auto">
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status Pag.</Button>
+                        <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client, 'trip')}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
+                        {client.hasInsurance && (
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="border-green-600 text-green-600 hover:bg-green-50" 
+                                onClick={() => handleOpenPaymentDialog(client, 'insurance')}
+                            >
+                                <ShieldCheck className="mr-2 h-4 w-4" /> Pagar Seguro
+                            </Button>
+                        )}
+                        <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)} disabled={amountPaid <= 0}><FileText className="mr-2 h-4 w-4" /> Recibo</Button>
+                    </div>
+                </div>
+            </div>
+        </AccordionContent>
+      </AccordionItem>
+    );
+  };
+
   return (
     <>
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
                 <CardTitle>Lista de Reservas</CardTitle>
                 <CardDescription>Ocupação: {trip.clients.length} / {trip.maxReservations}</CardDescription>
             </div>
-            <Button onClick={() => setIsAddClientDialogOpen(true)}>
-                <UserPlus className="mr-2 h-4 w-4"/>
-                Adicionar Passageiro
-            </Button>
+            <div className="flex items-center gap-2">
+                <div className="flex border rounded-md p-1 bg-muted/50">
+                    <Button 
+                        variant={viewMode === 'list' ? 'secondary' : 'ghost'} 
+                        size="sm" 
+                        className="h-8 px-3 text-xs"
+                        onClick={() => setViewMode('list')}
+                    >
+                        Em Lista
+                    </Button>
+                    <Button 
+                        variant={viewMode === 'group' ? 'secondary' : 'ghost'} 
+                        size="sm" 
+                        className="h-8 px-3 text-xs"
+                        onClick={() => setViewMode('group')}
+                    >
+                        <UsersIcon className="mr-2 h-3 w-3" />
+                        Grupos
+                    </Button>
+                </div>
+                <Button onClick={() => setIsAddClientDialogOpen(true)}>
+                    <UserPlus className="mr-2 h-4 w-4"/>
+                    Adicionar Passageiro
+                </Button>
+            </div>
       </CardHeader>
       <CardContent>
         <div className="mb-6 flex flex-col gap-4 md:flex-row">
@@ -315,99 +464,50 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 </SelectContent>
             </Select>
         </div>
-        <div className="rounded-md border">
-            {filteredPageClients.length > 0 ? (
-                <Accordion type="single" collapsible className="w-full">
-                    {filteredPageClients.map((client) => {
-                       const amountPaid = getAmountPaid(client);
-                       const totalValue = getClientTotalValue(client, trip);
-                       const remainingBalance = totalValue - amountPaid;
-                       const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-                       const discountValue = client.discount || 0;
-                       const tripBaseValueWithDiscount = baseValue - discountValue;
-                       const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
-                       
-                       const paidForTrip = getAmountPaidByType(client, 'trip');
-                       const paidForInsurance = getAmountPaidByType(client, 'insurance');
-
-                        return (
-                        <AccordionItem value={client.id} key={client.id}>
-                           <div className="flex items-center pr-4">
-                                <AccordionTrigger className="flex-1 px-4 py-3 hover:bg-muted/50">
-                                    <div className="flex flex-1 items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-medium text-base">{client.name}</span>
-                                            {client.hasInsurance && <Badge variant="outline" className="border-green-600 text-green-600"><ShieldCheck className="h-3 w-3 mr-1"/>Seguro</Badge>}
-                                            {client.hasDisability && (
-                                                <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <Badge variant={getReservationVariant(client.reservationStatus)}>{client.reservationStatus || 'Confirmado'}</Badge>
-                                            <Badge variant={getStatusVariant(client.paymentStatus)}>{client.paymentStatus || 'Pendente'}</Badge>
-                                        </div>
+        
+        {viewMode === 'list' ? (
+            <div className="rounded-md border">
+                {filteredPageClients.length > 0 ? (
+                    <Accordion type="single" collapsible className="w-full">
+                        {filteredPageClients.map(client => renderClientItem(client))}
+                    </Accordion>
+                ) : (
+                    <div className="h-24 text-center flex items-center justify-center text-muted-foreground">Sem passageiros encontrados.</div>
+                )}
+            </div>
+        ) : (
+            <div className="space-y-4">
+                {clientGroups.length > 0 ? (
+                    clientGroups.map((group, gIdx) => (
+                        <Collapsible key={gIdx} className="border rounded-lg overflow-hidden">
+                            <CollapsibleTrigger className="w-full bg-muted/30 hover:bg-muted/50 p-4 flex items-center justify-between transition-colors">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                                        <UsersIcon className="h-4 w-4 text-primary" />
                                     </div>
-                                </AccordionTrigger>
-                                <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" onClick={() => handleRemoveClientFromTrip(client.id)}><Trash2 className="h-4 w-4"/></Button>
-                            </div>
-                            <AccordionContent className="p-4 bg-muted/20">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div className="space-y-2">
-                                        <h4 className="font-semibold text-sm uppercase text-muted-foreground">Financeiro Individual</h4>
-                                        <Table>
-                                            <TableHeader><TableRow><TableHead></TableHead><TableHead className="text-right">Viagem</TableHead><TableHead className="text-right">Seguro</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
-                                            <TableBody>
-                                                <TableRow><TableCell className="font-medium">Valor</TableCell><TableCell className="text-right">R$ {tripBaseValueWithDiscount.toFixed(2)}</TableCell><TableCell className="text-right">R$ {insuranceValue.toFixed(2)}</TableCell><TableCell className="text-right font-semibold">R$ {totalValue.toFixed(2)}</TableCell></TableRow>
-                                                <TableRow><TableCell className="font-medium">Pago</TableCell><TableCell className="text-right text-green-600">R$ {paidForTrip.toFixed(2)}</TableCell><TableCell className="text-right text-green-600">R$ {paidForInsurance.toFixed(2)}</TableCell><TableCell className="text-right text-green-600 font-semibold">R$ {amountPaid.toFixed(2)}</TableCell></TableRow>
-                                                <TableRow><TableCell className="font-medium">Saldo</TableCell><TableCell className="text-right text-red-600">R$ {(tripBaseValueWithDiscount - paidForTrip).toFixed(2)}</TableCell><TableCell className="text-right text-red-600">R$ {(insuranceValue - paidForInsurance).toFixed(2)}</TableCell><TableCell className="text-right text-red-600 font-bold">R$ {remainingBalance.toFixed(2)}</TableCell></TableRow>
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                    <div className="flex flex-col gap-4">
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <Label className="text-xs">Reserva</Label>
-                                                <Select value={client.reservationStatus || 'Confirmado'} onValueChange={(val: ReservationStatus) => handleUpdateReservationStatus(client.id, val)}>
-                                                    <SelectTrigger className="h-9">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="Confirmado">Confirmado</SelectItem>
-                                                        <SelectItem value="Lista de espera">Lista de espera</SelectItem>
-                                                        <SelectItem value="Cancelado">Cancelado</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <div><Label className="text-xs">Desconto (R$)</Label><Input type="number" defaultValue={client.discount?.toString() || ''} onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)} className="h-9" /></div>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <Button variant={client.hasInsurance ? "secondary" : "outline"} size="sm" className="flex-1" onClick={() => handleToggleInsurance(client.id)}><ShieldCheck className="mr-2 h-4 w-4" />{client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}</Button>
-                                        </div>
-                                        <div className="flex flex-wrap gap-2 justify-end mt-auto">
-                                            <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status Pag.</Button>
-                                            <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client, 'trip')}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                                            {client.hasInsurance && (
-                                                <Button 
-                                                    variant="outline" 
-                                                    size="sm" 
-                                                    className="border-green-600 text-green-600 hover:bg-green-50" 
-                                                    onClick={() => handleOpenPaymentDialog(client, 'insurance')}
-                                                >
-                                                    <ShieldCheck className="mr-2 h-4 w-4" /> Pagar Seguro
-                                                </Button>
-                                            )}
-                                            <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)} disabled={amountPaid <= 0}><FileText className="mr-2 h-4 w-4" /> Recibo</Button>
-                                        </div>
+                                    <div className="text-left">
+                                        <h4 className="font-semibold text-sm">
+                                            {group[0].name} {group.length > 1 && `e mais ${group.length - 1}`}
+                                        </h4>
+                                        <p className="text-xs text-muted-foreground">
+                                            {group.length === 1 ? 'Independente' : `${group.length} pessoas no grupo`}
+                                        </p>
                                     </div>
                                 </div>
-                            </AccordionContent>
-                        </AccordionItem>
-                    )})}
-                </Accordion>
-            ) : (
-                <div className="h-24 text-center flex items-center justify-center text-muted-foreground">Sem passageiros encontrados.</div>
-            )}
-        </div>
+                                <ChevronRight className="h-4 w-4 transition-transform data-[state=open]:rotate-90" />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <Accordion type="single" collapsible className="w-full">
+                                    {group.map(client => renderClientItem(client))}
+                                </Accordion>
+                            </CollapsibleContent>
+                        </Collapsible>
+                    ))
+                ) : (
+                    <div className="h-24 text-center flex items-center justify-center text-muted-foreground border rounded-lg">Sem passageiros encontrados.</div>
+                )}
+            </div>
+        )}
       </CardContent>
     </Card>
 
