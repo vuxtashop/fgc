@@ -213,7 +213,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const totalValue = getClientTotalValue(client, trip);
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
-    const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
     const remainingBalance = totalValue - amountPaid;
 
     doc.setFontSize(22);
@@ -236,10 +235,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     let nextY = 117;
     doc.text(`Valor Base: ${formatCurrency(baseValue)}`, 22, nextY);
     nextY += 7;
-    if (insuranceValue > 0) {
-        doc.text(`Adicional Seguro Viagem: + ${formatCurrency(insuranceValue)}`, 22, nextY);
-        nextY += 7;
-    }
     if (discountValue > 0) {
         doc.text(`Desconto: - ${formatCurrency(discountValue)}`, 22, nextY);
         nextY += 7;
@@ -660,10 +655,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
     const tripBaseValueWithDiscount = baseValue - discountValue;
-    const insuranceValue = client.hasInsurance ? (trip.insuranceValue || 0) : 0;
     
     const paidForTrip = getAmountPaidByType(client, 'trip');
-    const paidForInsurance = getAmountPaidByType(client, 'insurance');
     
     const isSelected = selectedIds.includes(client.id);
 
@@ -680,7 +673,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <div className="flex flex-1 items-center justify-between">
                     <div className="flex items-center gap-2">
                         <span className="font-medium text-base">{client.name}</span>
-                        {client.hasInsurance && <Badge variant="outline" className="border-green-600 text-green-600"><ShieldCheck className="h-3 w-3 mr-1"/>Seguro</Badge>}
                         {client.hasDisability && (
                             <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
                         )}
@@ -721,11 +713,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <div className="space-y-2">
                     <h4 className="font-semibold text-sm uppercase text-muted-foreground">Financeiro Individual</h4>
                     <Table>
-                        <TableHeader><TableRow><TableHead></TableHead><TableHead className="text-right">Viagem</TableHead><TableHead className="text-right">Seguro</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
+                        <TableHeader><TableRow><TableHead></TableHead><TableHead className="text-right">Viagem</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
                         <TableBody>
-                            <TableRow><TableCell className="font-medium text-xs">Valor</TableCell><TableCell className="text-right text-xs">{formatCurrency(tripBaseValueWithDiscount)}</TableCell><TableCell className="text-right text-xs">{formatCurrency(insuranceValue)}</TableCell><TableCell className="text-right font-semibold text-xs">{formatCurrency(totalValue)}</TableCell></TableRow>
-                            <TableRow><TableCell className="font-medium text-xs">Pago</TableCell><TableCell className="text-right text-green-600 text-xs">{formatCurrency(paidForTrip)}</TableCell><TableCell className="text-right text-green-600 text-xs">{formatCurrency(paidForInsurance)}</TableCell><TableCell className="text-right text-green-600 font-semibold text-xs">{formatCurrency(amountPaid)}</TableCell></TableRow>
-                            <TableRow><TableCell className="font-medium text-xs">Saldo</TableCell><TableCell className="text-right text-red-600 text-xs">{formatCurrency(tripBaseValueWithDiscount - paidForTrip)}</TableCell><TableCell className="text-right text-red-600 text-xs">{formatCurrency(insuranceValue - paidForInsurance)}</TableCell><TableCell className="text-right text-red-600 font-bold text-xs">{formatCurrency(remainingBalance)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Valor</TableCell><TableCell className="text-right text-xs">{formatCurrency(tripBaseValueWithDiscount)}</TableCell><TableCell className="text-right font-semibold text-xs">{formatCurrency(totalValue)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Pago</TableCell><TableCell className="text-right text-green-600 text-xs">{formatCurrency(paidForTrip)}</TableCell><TableCell className="text-right text-green-600 font-semibold text-xs">{formatCurrency(amountPaid)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Saldo</TableCell><TableCell className="text-right text-red-600 text-xs">{formatCurrency(tripBaseValueWithDiscount - paidForTrip)}</TableCell><TableCell className="text-right text-red-600 font-bold text-xs">{formatCurrency(remainingBalance)}</TableCell></TableRow>
                         </TableBody>
                     </Table>
                 </div>
@@ -750,22 +742,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         </div>
                         <div><Label className="text-xs">Desconto (R$)</Label><Input type="number" defaultValue={client.discount?.toString() || ''} onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)} className="h-9" /></div>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <Button variant={client.hasInsurance ? "secondary" : "outline"} size="sm" className="flex-1" onClick={() => handleToggleInsurance(client.id)}><ShieldCheck className="mr-2 h-4 w-4" />{client.hasInsurance ? 'Remover Seguro' : 'Adicionar Seguro'}</Button>
-                    </div>
                     <div className="flex flex-wrap gap-2 justify-end mt-auto">
                         <Button variant="ghost" size="sm" onClick={() => handleOpenStatusDialog(client)}><Edit className="mr-2 h-4 w-4" /> Status Pag.</Button>
                         <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client, 'trip')}><CreditCard className="mr-2 h-4 w-4" /> Pagamentos</Button>
-                        {client.hasInsurance && (
-                            <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="border-green-600 text-green-600 hover:bg-green-50" 
-                                onClick={() => handleOpenPaymentDialog(client, 'insurance')}
-                            >
-                                <ShieldCheck className="mr-2 h-4 w-4" /> Pagar Seguro
-                            </Button>
-                        )}
                         <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)} disabled={amountPaid <= 0}><FileText className="mr-2 h-4 w-4" /> Recibo</Button>
                     </div>
                 </div>
@@ -826,20 +805,20 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Modo de Exibição</span>
                     <div className="flex border rounded-md p-1 bg-muted/50">
                         <Button 
-                            variant={viewMode === 'list' ? 'secondary' : 'ghost'} 
+                            variant={viewMode === 'list' ? 'default' : 'ghost'} 
                             size="sm" 
-                            className="h-8 px-3 text-xs"
+                            className={cn("h-8 px-3 text-xs transition-all shadow-none", viewMode === 'list' ? "" : "text-muted-foreground")}
                             onClick={() => setViewMode('list')}
                         >
                             Em Lista
                         </Button>
                         <Button 
-                            variant={viewMode === 'group' ? 'secondary' : 'ghost'} 
+                            variant={viewMode === 'group' ? 'default' : 'ghost'} 
                             size="sm" 
-                            className="h-8 px-3 text-xs"
+                            className={cn("h-8 px-3 text-xs transition-all shadow-none", viewMode === 'group' ? "" : "text-muted-foreground")}
                             onClick={() => setViewMode('group')}
                         >
-                            <UsersIcon className="mr-2 h-3 w-3" />
+                            <UsersIcon className={cn("mr-2 h-3 w-3", viewMode === 'group' ? "" : "text-muted-foreground")} />
                             Grupos
                         </Button>
                     </div>
@@ -996,14 +975,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                   <Button variant="outline" size="sm" className="h-8" onClick={() => handleOpenGroupPaymentDialog(group)}>
                                     <CreditCard className="mr-2 h-3 w-3" /> Pagar Grupo
                                   </Button>
-                                  <Button 
-                                    variant={group.every(c => c.hasInsurance) ? "secondary" : "outline"} 
-                                    size="sm" 
-                                    className="h-8" 
-                                    onClick={() => handleToggleGroupInsurance(group)}
-                                  >
-                                    <ShieldCheck className="mr-2 h-3 w-3" /> Seguro (Todos)
-                                  </Button>
                                   <Button variant="outline" size="sm" className="h-8" onClick={() => handleGenerateGroupReceipt(group)}>
                                     <FileText className="mr-2 h-3 w-3" /> Recibo Grupo
                                   </Button>
@@ -1024,7 +995,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
-            <DialogHeader><DialogTitle>Pagamentos de {selectedClient?.name} ({paymentTypeToAdd === 'insurance' ? 'Seguro' : 'Viagem'})</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Pagamentos de {selectedClient?.name}</DialogTitle></DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                 <div className="space-y-4">
                     <h4 className="font-medium">Histórico</h4>
@@ -1032,7 +1003,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         {selectedClient?.payments?.map(payment => (
                             <div key={payment.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded-md">
                                 <div>
-                                    <p className="font-semibold">{formatCurrency(payment.amount)} {payment.type === 'insurance' && <Badge variant="outline" className="ml-2 text-[10px] py-0 border-green-600 text-green-600">Seguro</Badge>}</p>
+                                    <p className="font-semibold">{formatCurrency(payment.amount)}</p>
                                     <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
                                 </div>
                                 <AlertDialog>
@@ -1088,16 +1059,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                       Cada integrante receberá um pagamento de <strong>{formatCurrency(parseFloat(newPaymentAmount) / selectedGroup.length)}</strong>.
                     </p>
                   )}
-                </div>
-                <div className="space-y-2">
-                  <Label>Tipo de Pagamento</Label>
-                  <Select value={paymentTypeToAdd} onValueChange={(val: 'trip' | 'insurance') => setPaymentTypeToAdd(val)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="trip">Viagem</SelectItem>
-                      <SelectItem value="insurance">Seguro Viagem</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Data</Label>
@@ -1182,16 +1143,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                     Meia-entrada?
                                 </label>
                             </div>
-                            <div className="flex items-center space-x-2 rounded-md border p-3">
-                                <Checkbox 
-                                    id="hasInsurance" 
-                                    checked={hasInsurance} 
-                                    onCheckedChange={(c) => setHasInsurance(!!c)} 
-                                />
-                                <label htmlFor="hasInsurance" className="text-sm font-medium leading-none cursor-pointer">
-                                    Contratar Seguro Viagem?
-                                </label>
-                            </div>
                         </div>
                         <div className="space-y-4">
                             <h4 className="font-semibold text-sm uppercase text-muted-foreground">Atribuição de Ônibus</h4>
@@ -1241,12 +1192,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             <span>Valor Base:</span>
                             <span>{formatCurrency(isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue)}</span>
                         </div>
-                        {hasInsurance && (
-                            <div className="flex justify-between text-sm text-green-600">
-                                <span>Seguro Viagem:</span>
-                                <span>+ {formatCurrency(trip.insuranceValue || 0)}</span>
-                            </div>
-                        )}
                         {parseFloat(discount) > 0 && (
                             <div className="flex justify-between text-sm text-red-600">
                                 <span>Desconto:</span>
@@ -1257,8 +1202,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         <div className="flex justify-between font-bold">
                             <span>Total a Pagar:</span>
                             <span>{formatCurrency(
-                                (isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue) +
-                                (hasInsurance ? (trip.insuranceValue || 0) : 0) -
+                                (isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue) -
                                 (isNaN(parseFloat(discount)) ? 0 : parseFloat(discount))
                             )}</span>
                         </div>
