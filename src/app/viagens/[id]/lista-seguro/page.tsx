@@ -6,10 +6,12 @@ import { notFound } from "next/navigation";
 import type { Trip, TripClient } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Printer } from "lucide-react";
+import { Loader2, Printer, FileDown } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 export default function ListaSeguroPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -49,6 +51,35 @@ export default function ListaSeguroPage({ params }: { params: { id: string } }) 
     .filter((client: TripClient) => client.hasInsurance)
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const handleDownloadPDF = () => {
+    if (!trip) return;
+    const doc = new jsPDF();
+    
+    doc.setFontSize(18);
+    doc.text(`Lista para Seguro Viagem: ${trip.title}`, 14, 20);
+    doc.setFontSize(10);
+    doc.text(`Destino: ${trip.destination}`, 14, 28);
+    doc.text(`Data: ${format(new Date(trip.startDate), "dd/MM/yyyy")} a ${format(new Date(trip.endDate), "dd/MM/yyyy")}`, 14, 34);
+
+    const tableData = clientsWithInsurance.map((c, index) => [
+        index + 1,
+        c.name,
+        c.cpf || '',
+        c.birthDate || ''
+    ]);
+
+    (doc as any).autoTable({
+        startY: 40,
+        head: [['Nº', 'Nome Completo', 'CPF', 'Data de Nascimento']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: { fillColor: [39, 174, 96] },
+        styles: { fontSize: 10 }
+    });
+
+    doc.save(`lista-seguro-${trip.title.replace(/\s+/g, '_')}.pdf`);
+  };
+
   return (
     <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
       <style jsx global>{`
@@ -57,7 +88,7 @@ export default function ListaSeguroPage({ params }: { params: { id: string } }) 
             -webkit-print-color-adjust: exact;
           }
           .no-print {
-            display: none;
+            display: none !important;
           }
            @page {
             margin: 1.5cm;
@@ -79,10 +110,16 @@ export default function ListaSeguroPage({ params }: { params: { id: string } }) 
                     {format(new Date(trip.startDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })} a {format(new Date(trip.endDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })}
                 </p>
             </div>
-            <Button onClick={handlePrint} className="no-print">
-                <Printer className="mr-2 h-4 w-4" />
-                Imprimir
-            </Button>
+            <div className="flex gap-2 no-print">
+                <Button onClick={handleDownloadPDF} variant="outline">
+                    <FileDown className="mr-2 h-4 w-4" />
+                    Salvar PDF
+                </Button>
+                <Button onClick={handlePrint}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Imprimir
+                </Button>
+            </div>
         </div>
       </header>
 

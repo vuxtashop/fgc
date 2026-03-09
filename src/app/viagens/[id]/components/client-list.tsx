@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, DollarSign } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -428,6 +428,31 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     return allClients.filter(mc => !trip.clients.some(c => c.id === mc.id) && norm(mc.name).startsWith(norm(searchClientTerm)));
   }, [searchClientTerm, trip.clients, allClients]);
 
+  const handleExportReservationsPDF = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.text(`Lista Geral de Reservas: ${trip.title}`, 14, 20);
+    
+    const tableData = filteredPageClients.map((c, index) => [
+        index + 1,
+        c.name,
+        c.reservationStatus || 'Confirmado',
+        c.paymentStatus || 'Pendente',
+        `R$ ${getClientTotalValue(c, trip).toFixed(2)}`,
+        `R$ ${getAmountPaid(c).toFixed(2)}`
+    ]);
+
+    (doc as any).autoTable({
+        startY: 30,
+        head: [['Nº', 'Nome', 'Reserva', 'Pagamento', 'Total', 'Pago']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: { fillColor: [52, 73, 94] }
+    });
+
+    doc.save(`lista-reservas-${trip.title.replace(/\s+/g, '_')}.pdf`);
+  };
+
   const renderClientItem = (client: TripClient) => {
     const amountPaid = getAmountPaid(client);
     const totalValue = getClientTotalValue(client, trip);
@@ -524,6 +549,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <CardDescription>Ocupação: {trip.clients.length} / {trip.maxReservations}</CardDescription>
             </div>
             <div className="flex items-center gap-2">
+                <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
+                    <FileDown className="mr-2 h-4 w-4" />
+                    Exportar PDF
+                </Button>
                 <div className="flex border rounded-md p-1 bg-muted/50">
                     <Button 
                         variant={viewMode === 'list' ? 'secondary' : 'ghost'} 

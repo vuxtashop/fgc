@@ -6,10 +6,12 @@ import { notFound } from "next/navigation";
 import type { Trip, TripClient } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Printer, Cake } from "lucide-react";
+import { Loader2, Printer, Cake, FileDown } from "lucide-react";
 import { format, parse } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 export default function ListaAniversariantesPage({ params }: { params: { id: string } }) {
     const [trip, setTrip] = useState<Trip | null>(null);
@@ -52,11 +54,39 @@ export default function ListaAniversariantesPage({ params }: { params: { id: str
 
     const handlePrint = () => window.print();
 
+    const handleDownloadPDF = () => {
+        if (!trip) return;
+        const doc = new jsPDF();
+        
+        doc.setFontSize(18);
+        doc.text(`Aniversariantes do Mês: ${trip.title}`, 14, 20);
+        doc.setFontSize(10);
+        doc.text(`Mês: ${format(new Date(trip.startDate), "MMMM", { locale: ptBR })}`, 14, 28);
+
+        const tableData = birthdayClients.map((c) => [
+            c.birthDate.split('/')[0],
+            c.name,
+            c.whatsapp || '',
+            'Parabenizar durante a viagem!'
+        ]);
+
+        (doc as any).autoTable({
+            startY: 35,
+            head: [['Dia', 'Nome Completo', 'WhatsApp', 'Sugestão']],
+            body: tableData,
+            theme: 'striped',
+            headStyles: { fillColor: [231, 76, 60] },
+            styles: { fontSize: 10 }
+        });
+
+        doc.save(`aniversariantes-${trip.title.replace(/\s+/g, '_')}.pdf`);
+    };
+
     return (
         <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
              <style jsx global>{`
                 @media print {
-                    .no-print { display: none; }
+                    .no-print { display: none !important; }
                     @page { margin: 1.5cm; }
                 }
             `}</style>
@@ -65,9 +95,16 @@ export default function ListaAniversariantesPage({ params }: { params: { id: str
                     <h1 className="text-3xl font-bold">Aniversariantes do Mês - {trip.title}</h1>
                     <p className="text-muted-foreground">Mês da Viagem: {format(new Date(trip.startDate), "MMMM", { locale: ptBR })}</p>
                 </div>
-                <Button onClick={handlePrint} className="no-print">
-                    <Printer className="mr-2 h-4 w-4" /> Imprimir
-                </Button>
+                <div className="flex gap-2 no-print">
+                    <Button onClick={handleDownloadPDF} variant="outline">
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Salvar PDF
+                    </Button>
+                    <Button onClick={handlePrint}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Imprimir
+                    </Button>
+                </div>
             </header>
 
             <main>
