@@ -533,25 +533,62 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
             <CardTitle>Resumo Financeiro Consolidado</CardTitle>
             <CardDescription>Visão geral de receitas, custos e lucros (excluindo seguro).</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4">
-                <div className="space-y-3">
-                    <h3 className="font-medium text-blue-600 border-b pb-1">Receitas</h3>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Receita Estimada (Viagem)</span><span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Recebido (Viagem)</span><span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span></div>
+        <CardContent className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8">
+                {/* Grupo Atual */}
+                <div className="space-y-4">
+                    <h3 className="font-bold text-lg text-primary border-b pb-2">Situação Atual (Realizado)</h3>
+                    <div className="space-y-3">
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Recebido dos Clientes</span>
+                            <span className="font-medium text-green-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Pago aos Fornecedores</span>
+                            <span className="font-medium text-red-600">- R$ {totalPaidToSuppliers.toFixed(2)}</span>
+                        </div>
+                        <Separator className="my-2" />
+                        <div className="flex justify-between items-center bg-muted/20 p-3 rounded-md">
+                            <span className="text-xs font-bold uppercase tracking-wider">Saldo Atual em Caixa</span>
+                            <span className={`text-xl font-bold ${totalReceivedFromTrip - totalPaidToSuppliers >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                R$ {(totalReceivedFromTrip - totalPaidToSuppliers).toFixed(2)}
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div className="space-y-3">
-                    <h3 className="font-medium text-red-600 border-b pb-1">Custos</h3>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Operacionais (Hotel/Parceiros)</span><span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Saldo Pendente Fornecedores</span><span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span></div>
+
+                {/* Grupo Estimado */}
+                <div className="space-y-4">
+                    <h3 className="font-bold text-lg text-primary border-b pb-2">Projeção Final (Estimado)</h3>
+                    <div className="space-y-3">
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Receita Total Esperada</span>
+                            <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Custo Operacional Total</span>
+                            <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
+                        </div>
+                        <Separator className="my-2" />
+                        <div className="flex justify-between items-center bg-primary/10 p-3 rounded-md border border-primary/20">
+                            <span className="text-xs font-bold uppercase tracking-wider">Lucro Líquido Estimado</span>
+                            <span className={`text-xl font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                R$ {estimatedProfit.toFixed(2)}
+                            </span>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <Separator className="my-6" />
-            <div className="flex justify-between items-center bg-muted/30 p-4 rounded-lg">
-                <span className="text-lg font-bold">Lucro Líquido Estimado</span>
-                <span className={`text-2xl font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    R$ {estimatedProfit.toFixed(2)}
-                </span>
+            
+            <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg flex items-start gap-3">
+                <Info className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-amber-800 space-y-1">
+                    <p><strong>Diferença entre Atual e Estimado:</strong></p>
+                    <ul className="list-disc ml-4 space-y-1">
+                        <li>O <strong>Saldo Atual em Caixa</strong> reflete apenas o dinheiro real que já entrou (clientes) e já saiu (fornecedores) até este momento.</li>
+                        <li>A <strong>Projeção Final</strong> considera todos os contratos fechados, mesmo os que ainda possuem parcelas a vencer.</li>
+                    </ul>
+                </div>
             </div>
         </CardContent>
     </Card>
