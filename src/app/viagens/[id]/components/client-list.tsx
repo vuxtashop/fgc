@@ -668,10 +668,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <CardDescription>Ocupação Geral: {trip.clients.length} / {trip.maxReservations}</CardDescription>
             </div>
             <div className="flex items-center gap-4">
-                <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
-                    <FileDown className="mr-2 h-4 w-4" />
-                    Exportar PDF
-                </Button>
                 <div className="flex flex-col gap-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Modo de Exibição</span>
                     <div className="flex border rounded-md p-1 bg-muted/50">
@@ -694,10 +690,16 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         </Button>
                     </div>
                 </div>
-                <Button onClick={() => setIsAddClientDialogOpen(true)}>
-                    <UserPlus className="mr-2 h-4 w-4"/>
-                    Adicionar Passageiro
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Exportar PDF
+                    </Button>
+                    <Button onClick={() => setIsAddClientDialogOpen(true)}>
+                        <UserPlus className="mr-2 h-4 w-4"/>
+                        Adicionar Passageiro
+                    </Button>
+                </div>
             </div>
       </CardHeader>
       <CardContent>
