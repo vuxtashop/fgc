@@ -359,13 +359,29 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   }
 
   const filteredPageClients = useMemo(() => {
-    return trip.clients.filter(client => {
+    const reservationOrder: Record<ReservationStatus, number> = {
+      'Confirmado': 1,
+      'Lista de espera': 2,
+      'Cancelado': 3
+    };
+
+    return trip.clients
+      .filter(client => {
         const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const nameMatch = norm(client.name).includes(norm(searchTerm));
         const statusMatch = statusFilter === 'all' || client.paymentStatus === statusFilter;
         const reservationMatch = reservationFilter === 'all' || client.reservationStatus === reservationFilter;
         return nameMatch && statusMatch && reservationMatch;
-    });
+      })
+      .sort((a, b) => {
+        const statusA = a.reservationStatus || 'Confirmado';
+        const statusB = b.reservationStatus || 'Confirmado';
+        
+        if (reservationOrder[statusA] !== reservationOrder[statusB]) {
+            return reservationOrder[statusA] - reservationOrder[statusB];
+        }
+        return a.name.localeCompare(b.name);
+      });
   }, [trip.clients, searchTerm, statusFilter, reservationFilter]);
 
   const clientGroups = useMemo(() => {
