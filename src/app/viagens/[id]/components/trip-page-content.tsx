@@ -74,12 +74,37 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
 
   return (
       <Tabs defaultValue="details" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 md:w-[750px] mb-6">
-          <TabsTrigger value="details">Detalhes</TabsTrigger>
-          <TabsTrigger value="reservas">Reservas</TabsTrigger>
-          <TabsTrigger value="onibus">Ônibus</TabsTrigger>
-          <TabsTrigger value="custos">Custos</TabsTrigger>
-          <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 md:w-[850px] mb-8 bg-muted/60 p-1.5 h-auto border shadow-sm rounded-lg">
+          <TabsTrigger 
+            value="details" 
+            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          >
+            Detalhes
+          </TabsTrigger>
+          <TabsTrigger 
+            value="reservas" 
+            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          >
+            Reservas
+          </TabsTrigger>
+          <TabsTrigger 
+            value="onibus" 
+            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          >
+            Ônibus
+          </TabsTrigger>
+          <TabsTrigger 
+            value="custos" 
+            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          >
+            Custos
+          </TabsTrigger>
+          <TabsTrigger 
+            value="financeiro" 
+            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          >
+            Financeiro
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="details" className="space-y-6">
