@@ -413,9 +413,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const filteredPageClients = useMemo(() => {
     const reservationOrder: Record<ReservationStatus, number> = {
       'Confirmado': 1,
-      'Reservado': 2,
-      'Lista de espera': 3,
-      'Cancelado': 4
+      'Reservado': 1, // Treat legacy 'Reservado' as Confirmado for sorting
+      'Lista de espera': 2,
+      'Cancelado': 3
     };
 
     return trip.clients
@@ -569,7 +569,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Confirmado">Confirmado</SelectItem>
-                                    <SelectItem value="Reservado">Reservado</SelectItem>
                                     <SelectItem value="Lista de espera">Lista de espera</SelectItem>
                                     <SelectItem value="Cancelado">Cancelado</SelectItem>
                                 </SelectContent>
@@ -685,9 +684,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Confirmado')}>
                                 Confirmado
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Reservado')}>
-                                Reservado
-                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Lista de espera')}>
                                 Lista de espera
                             </DropdownMenuItem>
@@ -722,7 +718,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <SelectContent>
                     <SelectItem value="all">Reservas</SelectItem>
                     <SelectItem value="Confirmado">Confirmado</SelectItem>
-                    <SelectItem value="Reservado">Reservado</SelectItem>
                     <SelectItem value="Lista de espera">Lista de espera</SelectItem>
                     <SelectItem value="Cancelado">Cancelado</SelectItem>
                 </SelectContent>
@@ -733,8 +728,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <div className="space-y-2">
                 {filteredPageClients.length > 0 ? (
                     <>
-                        {renderStatusSection("Confirmados", ["Confirmado"], filteredPageClients)}
-                        {renderStatusSection("Reservados", ["Reservado"], filteredPageClients)}
+                        {renderStatusSection("Confirmados", ["Confirmado", "Reservado"], filteredPageClients)}
                         {renderStatusSection("Lista de Espera / Cancelados", ["Lista de espera", "Cancelado"], filteredPageClients)}
                     </>
                 ) : (
