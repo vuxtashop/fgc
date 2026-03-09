@@ -84,8 +84,21 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
     );
 
     // Grouping linked clients to seat them together
-    const groups = groupClients(confirmedClients);
-    const seatedParticipants = groups.flat();
+    const rawGroups = groupClients(confirmedClients);
+
+    // Sort groups: Prioritize groups that have at least one PCD member
+    const sortedGroups = rawGroups.sort((a, b) => {
+        const aHasPcd = a.some(c => c.hasDisability);
+        const bHasPcd = b.some(c => c.hasDisability);
+
+        if (aHasPcd && !bHasPcd) return -1;
+        if (!aHasPcd && bHasPcd) return 1;
+        
+        // If both have PCD or neither has PCD, maintain alphabetical order by the first member
+        return a[0].name.localeCompare(b[0].name);
+    });
+
+    const seatedParticipants = sortedGroups.flat();
 
     // Map into rows based on the trip's max capacity or current participants
     const totalSeats = Math.max(trip.maxReservations || 44, seatedParticipants.length);
@@ -120,6 +133,10 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                     <h1 className="text-3xl font-bold">Mapa de Assentos - {trip.title}</h1>
                     <p className="text-muted-foreground">{trip.destination}</p>
                     <p className="text-sm">Configuração: 2 + Corredor + 2 | Total: {confirmedClients.length} Passageiros</p>
+                    <div className="flex items-center gap-2 mt-1 text-xs text-blue-600 font-medium no-print">
+                        <Accessibility className="h-3 w-3" />
+                        <span>Grupos com PCD priorizados na frente.</span>
+                    </div>
                 </div>
                 <Button onClick={handlePrint} className="no-print">
                     <Printer className="mr-2 h-4 w-4" /> Imprimir Mapa
