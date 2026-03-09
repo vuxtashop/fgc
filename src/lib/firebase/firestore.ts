@@ -303,6 +303,7 @@ const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tri
         partners: data.partners || [],
         otherCosts: data.otherCosts || [],
         hotelPayments: data.hotelPayments || [],
+        hotelScheduledPayments: data.hotelScheduledPayments || [],
         hotelPaymentDueDate: data.hotelPaymentDueDate,
         paperworkComplete: data.paperworkComplete || false,
         paymentsComplete: data.paymentsComplete || false,

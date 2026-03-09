@@ -55,14 +55,37 @@ export default function AgendaPage() {
             }));
             setTripIntervals(intervals);
 
-            const reminders: PaymentReminder[] = tripsData.flatMap(trip =>
-                (trip.partners || [])
-                .filter(p => p.paymentDueDate)
-                .map(p => ({
-                    date: startOfDay(parseISO(p.paymentDueDate!)),
-                    title: `Pagamento para ${p.name} (${trip.title})`
-                }))
-            );
+            // Fetch scheduled payments from partners, other costs, and hotel
+            const reminders: PaymentReminder[] = tripsData.flatMap(trip => {
+                const partnerReminders = (trip.partners || []).flatMap(p => 
+                    (p.scheduledPayments || []).map(s => ({
+                        date: startOfDay(parseISO(s.date)),
+                        title: `Pagar ${p.name} (${trip.title})`
+                    }))
+                );
+
+                const costReminders = (trip.otherCosts || []).flatMap(c => 
+                    (c.scheduledPayments || []).map(s => ({
+                        date: startOfDay(parseISO(s.date)),
+                        title: `Pagar ${c.description} (${trip.title})`
+                    }))
+                );
+
+                const hotelReminders = (trip.hotelScheduledPayments || []).map(s => ({
+                    date: startOfDay(parseISO(s.date)),
+                    title: `Pagar Hotel (${trip.title})`
+                }));
+
+                // Support legacy dueDate for backward compatibility during migration
+                const legacyPartnerReminders = (trip.partners || [])
+                    .filter(p => p.paymentDueDate)
+                    .map(p => ({
+                        date: startOfDay(parseISO(p.paymentDueDate!)),
+                        title: `Pagamento para ${p.name} (${trip.title})`
+                    }));
+
+                return [...partnerReminders, ...costReminders, ...hotelReminders, ...legacyPartnerReminders];
+            });
             setPaymentReminders(reminders);
             
             const birthdayEvents: Birthday[] = clientsData.map((client: Client) => {

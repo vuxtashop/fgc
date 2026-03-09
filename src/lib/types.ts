@@ -48,8 +48,9 @@ export interface TripPartner {
   type: 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Outro';
   cost: number;
   payments?: Payment[];
+  scheduledPayments?: Payment[];
   paymentStatus?: PaymentStatus;
-  paymentDueDate?: string;
+  paymentDueDate?: string; // Legacy support
 }
 
 export interface OtherCost {
@@ -57,6 +58,7 @@ export interface OtherCost {
   description: string;
   cost: number;
   payments?: Payment[];
+  scheduledPayments?: Payment[];
   paymentStatus?: PaymentStatus;
 }
 
@@ -91,7 +93,8 @@ export interface Trip {
   partners: TripPartner[];
   otherCosts: OtherCost[];
   hotelPayments?: Payment[];
-  hotelPaymentDueDate?: string;
+  hotelScheduledPayments?: Payment[];
+  hotelPaymentDueDate?: string; // Legacy support
   paperworkComplete: boolean;
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
