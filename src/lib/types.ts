@@ -70,6 +70,7 @@ export interface TripClient extends Client {
     hotelValue?: number;
     payments?: Payment[]; // Replaces amountPaid
     reservationStatus?: ReservationStatus;
+    seatNumber?: number;
 }
 
 export interface Trip {

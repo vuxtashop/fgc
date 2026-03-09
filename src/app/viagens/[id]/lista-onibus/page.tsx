@@ -1,14 +1,25 @@
 
 "use client"
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { notFound } from "next/navigation";
 import type { Trip, TripClient } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Loader2, Printer, Bus, Accessibility } from "lucide-react";
+import { Loader2, Printer, Bus, Accessibility, Edit2, Info } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { getTripById } from "@/lib/firebase/firestore";
+import { getTripById, updateTrip } from "@/lib/firebase/firestore";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { useToast } from "@/hooks/use-toast";
 
 // Helper to group clients by connections (linked clients)
 const groupClients = (clients: TripClient[]): TripClient[][] => {
@@ -16,7 +27,6 @@ const groupClients = (clients: TripClient[]): TripClient[][] => {
     const groups: TripClient[][] = [];
     const clientMap = new Map(clients.map(c => [c.id, c]));
 
-    // Sort all clients by name initially to have a predictable order
     const sortedClients = [...clients].sort((a, b) => a.name.localeCompare(b.name));
 
     for (const client of sortedClients) {
@@ -30,10 +40,11 @@ const groupClients = (clients: TripClient[]): TripClient[][] => {
             const current = queue.shift()!;
             group.push(current);
 
-            // Get linked IDs from the current client
-            const linkedIds = new Set((current.linkedClients || []).map(l => l.clientId));
+            const linkedIds = new Set((current.linkedClients || [])
+                .map(l => l.clientId)
+                .filter(id => clientMap.has(id))
+            );
             
-            // Bidirectional check: find others who link TO the current client
             clients.forEach(other => {
                 if (other.linkedClients?.some(l => l.clientId === current.id)) {
                     linkedIds.add(other.id);
@@ -41,13 +52,12 @@ const groupClients = (clients: TripClient[]): TripClient[][] => {
             });
 
             for (const id of linkedIds) {
-                if (clientMap.has(id) && !visited.has(id)) {
+                if (!visited.has(id)) {
                     visited.add(id);
                     queue.push(clientMap.get(id)!);
                 }
             }
         }
-        // Sort group internally by name
         groups.push(group.sort((a, b) => a.name.localeCompare(b.name)));
     }
     return groups;
@@ -56,7 +66,12 @@ const groupClients = (clients: TripClient[]): TripClient[][] => {
 export default function ListaOnibusPage({ params }: { params: { id: string } }) {
     const [trip, setTrip] = useState<Trip | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [isUpdating, setIsUpdating] = useState(false);
+    const [selectedClient, setSelectedClient] = useState<TripClient | null>(null);
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [newSeatNumber, setNewSeatNumber] = useState("");
     const { id } = params;
+    const { toast } = useToast();
 
     useEffect(() => {
         async function fetchTrip() {
@@ -73,69 +88,122 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
         fetchTrip();
     }, [id]);
 
+    const handlePrint = () => window.print();
+
+    const handleOpenEdit = (client: TripClient) => {
+        setSelectedClient(client);
+        setNewSeatNumber(client.seatNumber?.toString() || "");
+        setIsDialogOpen(true);
+    };
+
+    const handleSaveSeat = async () => {
+        if (!selectedClient || !trip) return;
+        setIsUpdating(true);
+
+        const seatNum = newSeatNumber === "" ? undefined : parseInt(newSeatNumber);
+        
+        try {
+            const updatedClients = trip.clients.map(c => 
+                c.id === selectedClient.id ? { ...c, seatNumber: seatNum } : c
+            );
+            
+            await updateTrip(trip.id, { clients: updatedClients });
+            setTrip({ ...trip, clients: updatedClients });
+            
+            toast({
+                title: "Assento atualizado",
+                description: `O assento de ${selectedClient.name} foi definido para Nº ${newSeatNumber || "Automático"}.`,
+            });
+            setIsDialogOpen(false);
+        } catch (error) {
+            toast({
+                title: "Erro ao salvar",
+                description: "Não foi possível atualizar o assento.",
+                variant: "destructive"
+            });
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const seatedParticipantsMap = useMemo(() => {
+        if (!trip) return [];
+        const totalSeats = Math.max(trip.maxReservations || 44, 44);
+        const map = new Array(totalSeats).fill(undefined);
+
+        const confirmedClients = trip.clients.filter(c => 
+            !c.reservationStatus || c.reservationStatus === 'Confirmado'
+        );
+
+        // 1. Place people with manual seat numbers
+        const remainingToPlace: TripClient[] = [];
+        confirmedClients.forEach(client => {
+            if (client.seatNumber && client.seatNumber > 0 && client.seatNumber <= totalSeats) {
+                // If the seat is already taken (collision), we treat it as remaining to be placed later
+                if (map[client.seatNumber - 1] === undefined) {
+                    map[client.seatNumber - 1] = client;
+                } else {
+                    remainingToPlace.push(client);
+                }
+            } else {
+                remainingToPlace.push(client);
+            }
+        });
+
+        // 2. Group the remaining people
+        const rawGroups = groupClients(remainingToPlace);
+        const sortedGroups = rawGroups.sort((a, b) => {
+            const aHasPcd = a.some(c => c.hasDisability);
+            const bHasPcd = b.some(c => c.hasDisability);
+            if (aHasPcd && !bHasPcd) return -1;
+            if (!aHasPcd && bHasPcd) return 1;
+            return a[0].name.localeCompare(b[0].name);
+        });
+
+        const flatRemaining = sortedGroups.flat();
+
+        // 3. Fill the empty slots in the map with remaining people
+        let currentRemainingIdx = 0;
+        for (let i = 0; i < totalSeats; i++) {
+            if (map[i] === undefined && currentRemainingIdx < flatRemaining.length) {
+                map[i] = flatRemaining[currentRemainingIdx];
+                currentRemainingIdx++;
+            }
+        }
+
+        return map;
+    }, [trip]);
+
     if (isLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     if (!trip) notFound();
 
-    const handlePrint = () => window.print();
-
-    // Get all clients that are confirmed (or have no status, which defaults to confirmed)
-    const confirmedClients = trip.clients.filter(c => 
-        !c.reservationStatus || c.reservationStatus === 'Confirmado'
-    );
-
-    // Grouping linked clients to seat them together
-    const rawGroups = groupClients(confirmedClients);
-
-    // Sort groups: Prioritize groups that have at least one PCD member
-    const sortedGroups = rawGroups.sort((a, b) => {
-        const aHasPcd = a.some(c => c.hasDisability);
-        const bHasPcd = b.some(c => c.hasDisability);
-
-        if (aHasPcd && !bHasPcd) return -1;
-        if (!aHasPcd && bHasPcd) return 1;
-        
-        // If both have PCD or neither has PCD, maintain alphabetical order by the first member
-        return a[0].name.localeCompare(b[0].name);
-    });
-
-    const seatedParticipants = sortedGroups.flat();
-
-    // Map into rows based on the trip's max capacity or current participants
-    const totalSeats = Math.max(trip.maxReservations || 44, seatedParticipants.length);
-    const numRows = Math.ceil(totalSeats / 4);
-    
     const rows = [];
+    const numRows = Math.ceil(seatedParticipantsMap.length / 4);
     for (let i = 0; i < numRows; i++) {
-        const rowParticipants = [];
-        for (let j = 0; j < 4; j++) {
-            // Get the participant for this specific seat index
-            rowParticipants.push(seatedParticipants[i * 4 + j]);
-        }
-        rows.push(rowParticipants);
+        rows.push(seatedParticipantsMap.slice(i * 4, i * 4 + 4));
     }
 
     return (
         <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
              <style jsx global>{`
                 @media print {
-                    .no-print { display: none; }
+                    .no-print { display: none !important; }
                     @page { margin: 1cm; size: portrait; }
-                    .seat-box { border-color: #000 !important; }
+                    .seat-box { border-color: #000 !important; cursor: default !important; }
                     .bus-container { border-width: 2px !important; box-shadow: none !important; }
                 }
-                .vertical-text {
-                    writing-mode: vertical-rl;
-                    text-orientation: mixed;
-                }
             `}</style>
+            
             <header className="mb-8 flex justify-between items-center">
                 <div>
                     <h1 className="text-3xl font-bold">Mapa de Assentos - {trip.title}</h1>
                     <p className="text-muted-foreground">{trip.destination}</p>
-                    <p className="text-sm">Configuração: 2 + Corredor + 2 | Total: {confirmedClients.length} Passageiros</p>
-                    <div className="flex items-center gap-2 mt-1 text-xs text-blue-600 font-medium no-print">
-                        <Accessibility className="h-3 w-3" />
-                        <span>Grupos com PCD priorizados na frente.</span>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm">
+                        <p>Total: {trip.clients.filter(c => !c.reservationStatus || c.reservationStatus === 'Confirmado').length} Passageiros</p>
+                        <div className="flex items-center gap-1 text-blue-600 font-medium no-print">
+                            <Info className="h-3 w-3" />
+                            <span>Clique em um passageiro para fixar seu assento.</span>
+                        </div>
                     </div>
                 </div>
                 <Button onClick={handlePrint} className="no-print">
@@ -153,16 +221,16 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                     {rows.map((row, rowIndex) => (
                         <div key={rowIndex} className="flex justify-between items-stretch gap-4 md:gap-6">
                             <div className="flex gap-2 flex-1">
-                                <Seat client={row[0]} number={rowIndex * 4 + 1} />
-                                <Seat client={row[1]} number={rowIndex * 4 + 2} />
+                                <Seat client={row[0]} number={rowIndex * 4 + 1} onClick={row[0] ? () => handleOpenEdit(row[0]) : undefined} />
+                                <Seat client={row[1]} number={rowIndex * 4 + 2} onClick={row[1] ? () => handleOpenEdit(row[1]) : undefined} />
                             </div>
                             <div className="w-8 md:w-12 flex flex-col items-center justify-center">
                                 {rowIndex === 0 && <span className="text-[8px] font-black text-muted-foreground/40 uppercase mb-1">C</span>}
                                 <div className="flex-1 w-px bg-muted/20 border-dashed border-l" />
                             </div>
                             <div className="flex gap-2 flex-1">
-                                <Seat client={row[2]} number={rowIndex * 4 + 3} />
-                                <Seat client={row[3]} number={rowIndex * 4 + 4} />
+                                <Seat client={row[2]} number={rowIndex * 4 + 3} onClick={row[2] ? () => handleOpenEdit(row[2]) : undefined} />
+                                <Seat client={row[3]} number={rowIndex * 4 + 4} onClick={row[3] ? () => handleOpenEdit(row[3]) : undefined} />
                             </div>
                         </div>
                     ))}
@@ -172,23 +240,104 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
             <footer className="mt-12 text-center text-xs text-muted-foreground print:block hidden">
                 <p>FGC Viagens - Mapa de Ocupação Gerado em {format(new Date(), "dd/MM/yyyy HH:mm")}</p>
             </footer>
+
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogContent className="sm:max-w-[425px] no-print">
+                    <DialogHeader>
+                        <DialogTitle>Dados do Passageiro</DialogTitle>
+                        <DialogDescription>
+                            Visualize as informações e altere o número da poltrona para este cliente.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {selectedClient && (
+                        <div className="grid gap-4 py-4">
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label className="text-right">Nome</Label>
+                                <div className="col-span-3 text-sm font-medium">{selectedClient.name}</div>
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label className="text-right">CPF</Label>
+                                <div className="col-span-3 text-sm">{selectedClient.cpf || "Não informado"}</div>
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label className="text-right">RG</Label>
+                                <div className="col-span-3 text-sm">{selectedClient.rg || "Não informado"}</div>
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label className="text-right">WhatsApp</Label>
+                                <div className="col-span-3 text-sm">{selectedClient.whatsapp || "Não informado"}</div>
+                            </div>
+                            {selectedClient.hasDisability && (
+                                <div className="grid grid-cols-4 items-center gap-4 text-blue-600">
+                                    <Label className="text-right">PCD</Label>
+                                    <div className="col-span-3 text-sm font-bold uppercase flex items-center gap-1">
+                                        <Accessibility className="h-4 w-4" /> Sim ({selectedClient.disabilityDetails || "Deficiência"})
+                                    </div>
+                                </div>
+                            )}
+                            <div className="grid grid-cols-4 items-center gap-4 mt-4 border-t pt-4">
+                                <Label htmlFor="seat" className="text-right font-bold">Assento</Label>
+                                <Input
+                                    id="seat"
+                                    type="number"
+                                    value={newSeatNumber}
+                                    onChange={(e) => setNewSeatNumber(e.target.value)}
+                                    className="col-span-3"
+                                    placeholder="Ex: 15 (Deixe vazio para automático)"
+                                />
+                            </div>
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <Button variant="ghost" onClick={() => setIsDialogOpen(false)} disabled={isUpdating}>Cancelar</Button>
+                        <Button onClick={handleSaveSeat} disabled={isUpdating}>
+                            {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Salvar Alterações
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
 
-function Seat({ client, number }: { client?: TripClient, number: number }) {
+function Seat({ client, number, onClick }: { client?: TripClient, number: number, onClick?: () => void }) {
+    const isManual = client?.seatNumber && client.seatNumber > 0;
+
     return (
-        <div className={`flex-1 min-h-[60px] border-2 rounded-lg flex flex-col p-1.5 seat-box transition-all ${client ? 'border-primary bg-primary/5' : 'border-muted/30 border-dashed'}`}>
-            <span className="text-[8px] font-black text-muted-foreground/50 uppercase">Nº {number}</span>
+        <div 
+            onClick={onClick}
+            className={`flex-1 min-h-[65px] border-2 rounded-lg flex flex-col p-1.5 seat-box transition-all group relative ${
+                client 
+                    ? 'border-primary bg-primary/5 cursor-pointer hover:bg-primary/10 active:scale-95' 
+                    : 'border-muted/30 border-dashed'
+            }`}
+        >
+            <div className="flex justify-between items-center mb-1">
+                <span className={`text-[8px] font-black uppercase ${client ? 'text-primary/60' : 'text-muted-foreground/50'}`}>Poltrona {number}</span>
+                {client && (
+                    <div className="no-print">
+                        <Edit2 className="h-2.5 w-2.5 text-muted-foreground/0 group-hover:opacity-100 group-hover:text-primary transition-all" />
+                    </div>
+                )}
+            </div>
+            
             {client ? (
                 <div className="flex-1 flex flex-col justify-center">
-                    <p className="text-[9px] font-bold leading-tight uppercase line-clamp-2">{client.name}</p>
-                    {client.hasDisability && (
-                        <div className="flex items-center gap-1 mt-0.5">
-                            <Accessibility className="h-2.5 w-2.5 text-blue-600" />
-                            <span className="text-[7px] text-blue-600 font-bold uppercase">PCD</span>
-                        </div>
-                    )}
+                    <p className={`text-[10px] font-bold leading-tight uppercase line-clamp-2 ${isManual ? 'text-primary' : ''}`}>
+                        {client.name}
+                    </p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                        {client.hasDisability && (
+                            <div className="flex items-center gap-0.5">
+                                <Accessibility className="h-2.5 w-2.5 text-blue-600" />
+                                <span className="text-[7px] text-blue-600 font-bold uppercase">PCD</span>
+                            </div>
+                        )}
+                        {isManual && (
+                            <span className="text-[6px] font-black text-primary uppercase bg-primary/10 px-1 rounded-full no-print">Fixo</span>
+                        )}
+                    </div>
                 </div>
             ) : (
                 <div className="flex-1 flex items-center justify-center">
