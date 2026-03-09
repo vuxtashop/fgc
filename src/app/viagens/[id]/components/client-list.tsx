@@ -755,29 +755,38 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             </div>
         )}
 
-        <div className="mb-6 flex flex-col gap-4 md:flex-row">
-            <div className="relative flex-grow">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Buscar na lista..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+        <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end">
+            <div className="flex-grow space-y-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Pesquisar</span>
+                <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Buscar na lista..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                </div>
             </div>
-             <Select onValueChange={(value: PaymentStatus | 'all') => setStatusFilter(value)} defaultValue="all">
-                <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Pagamento" /></SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="all">Pagamentos</SelectItem>
-                    <SelectItem value="Pago">Pago</SelectItem>
-                    <SelectItem value="Pendente">Pendente</SelectItem>
-                    <SelectItem value="Atrasado">Atrasado</SelectItem>
-                </SelectContent>
-            </Select>
-            <Select onValueChange={(value: ReservationStatus | 'all') => setReservationFilter(value)} defaultValue="all">
-                <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Reserva" /></SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="all">Reservas</SelectItem>
-                    <SelectItem value="Confirmado">Confirmado</SelectItem>
-                    <SelectItem value="Lista de espera">Lista de espera</SelectItem>
-                    <SelectItem value="Cancelado">Cancelado</SelectItem>
-                </SelectContent>
-            </Select>
+            <div className="space-y-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Filtrar Pagamento</span>
+                <Select onValueChange={(value: PaymentStatus | 'all') => setStatusFilter(value)} defaultValue="all">
+                    <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Pagamentos" /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos</SelectItem>
+                        <SelectItem value="Pago">Pago</SelectItem>
+                        <SelectItem value="Pendente">Pendente</SelectItem>
+                        <SelectItem value="Atrasado">Atrasado</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="space-y-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Filtrar Reserva</span>
+                <Select onValueChange={(value: ReservationStatus | 'all') => setReservationFilter(value)} defaultValue="all">
+                    <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Reservas" /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos</SelectItem>
+                        <SelectItem value="Confirmado">Confirmado</SelectItem>
+                        <SelectItem value="Lista de espera">Lista de espera</SelectItem>
+                        <SelectItem value="Cancelado">Cancelado</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
         </div>
         
         {viewMode === 'list' ? (
