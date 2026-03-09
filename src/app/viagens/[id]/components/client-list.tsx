@@ -796,7 +796,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     {title} 
                     <Badge variant="outline" className="font-mono bg-background">{sectionClients.length}</Badge>
                 </h3>
-                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-md border border-primary/20 shadow-sm transition-all hover:bg-primary hover:text-primary-foreground">
                     <span>Clique para ver</span>
                     <ChevronRight className="h-4 w-4 transition-transform duration-200 data-[state=open]:rotate-90" />
                 </div>
