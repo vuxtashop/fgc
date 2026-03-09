@@ -57,10 +57,12 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   
   const [isCostPaymentDialogOpen, setIsCostPaymentDialogOpen] = useState(false);
   const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
+  const [isEditBaseCostDialogOpen, setIsEditBaseCostDialogOpen] = useState(false);
   const [selectedCostItem, setSelectedCostItem] = useState<CostItem | null>(null);
   
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
+  const [editBaseCostValue, setEditBaseCostValue] = useState('');
 
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '' });
   const [newCost, setNewCost] = useState({ description: '', cost: '' });
@@ -169,6 +171,12 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     setNewPaymentAmount('');
     setNewPaymentDate(new Date());
   };
+
+  const handleOpenEditBaseCostDialog = (item: CostItem) => {
+    setSelectedCostItem(item);
+    setEditBaseCostValue(item.cost.toString());
+    setIsEditBaseCostDialogOpen(true);
+  };
   
   const handleAddCostPayment = () => {
     if (!selectedCostItem || !newPaymentAmount || !newPaymentDate) return;
@@ -218,6 +226,17 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     }
     toast({ title: "Pagamento Agendado" });
     setNewPaymentAmount('');
+  };
+
+  const handleSaveEditedBaseCost = () => {
+    if (!selectedCostItem || !editBaseCostValue) return;
+    
+    if (selectedCostItem.itemType === 'partner') {
+        handleUpdatePartnerCost(selectedCostItem.id, editBaseCostValue);
+    } else if (selectedCostItem.itemType === 'otherCost') {
+        handleUpdateOtherCost(selectedCostItem.id, editBaseCostValue);
+    }
+    setIsEditBaseCostDialogOpen(false);
   };
 
   const handleRemoveCostPaymentDirect = (itemType: 'partner' | 'otherCost' | 'hotel', itemId: string | undefined, paymentId: string) => {
@@ -491,10 +510,15 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
                                 <div className="flex-1 min-w-[180px]">
                                     <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
+                                    <div className="flex items-center gap-2 mt-1">
+                                        <span className="text-sm text-muted-foreground">Custo Total: <strong>{formatCurrency(partner.cost)}</strong></span>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={() => handleOpenEditBaseCostDialog({...partner, itemType: 'partner'})}>
+                                            <Edit className="h-3 w-3" />
+                                        </Button>
+                                    </div>
                                     <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600 font-bold">{formatCurrency(getAmountPaid(partner))}</span></p>
                                 </div>
                                 <div className="flex items-center gap-3 flex-wrap">
-                                    <div className="w-28"><Input type="number" defaultValue={partner.cost.toFixed(2)} onBlur={(e) => handleUpdatePartnerCost(partner.id, e.target.value)} className="h-9" /></div>
                                     <Badge variant={getStatusVariant(partner.paymentStatus)}>{partner.paymentStatus}</Badge>
                                     
                                     <Button variant="outline" size="sm" onClick={() => handleOpenScheduleDialog({...partner, itemType: 'partner'})} className="bg-background">
@@ -556,10 +580,15 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
                                 <div className="flex-1 min-w-[200px]">
                                     <p className="font-medium">{cost.description}</p>
+                                    <div className="flex items-center gap-2 mt-1">
+                                        <span className="text-sm text-muted-foreground">Custo Total: <strong>{formatCurrency(cost.cost)}</strong></span>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={() => handleOpenEditBaseCostDialog({...cost, itemType: 'otherCost'})}>
+                                            <Edit className="h-3 w-3" />
+                                        </Button>
+                                    </div>
                                     <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600 font-bold">{formatCurrency(getAmountPaid(cost))}</span></p>
                                 </div>
                                 <div className="flex items-center gap-3 flex-wrap">
-                                    <div className="w-28"><Input type="number" defaultValue={cost.cost.toFixed(2)} onBlur={(e) => handleUpdateOtherCost(cost.id, e.target.value)} className="h-9" /></div>
                                     <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
                                     
                                     <Button variant="outline" size="sm" onClick={() => handleOpenScheduleDialog({...cost, itemType: 'otherCost'})} className="bg-background">
@@ -736,6 +765,32 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                     </Popover>
                 </div>
                 <Button onClick={() => { handleAddSchedule(); setIsScheduleDialogOpen(false); }} className="w-full" variant="secondary">Agendar Vencimento</Button>
+            </div>
+        </DialogContent>
+    </Dialog>
+
+    {/* Edit Base Cost Dialog */}
+    <Dialog open={isEditBaseCostDialogOpen} onOpenChange={setIsEditBaseCostDialogOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+                <DialogTitle>Editar Custo Total</DialogTitle>
+                <DialogDescription>
+                    Altere o valor total acordado com o parceiro ou fornecedor.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                    <Label>Novo Valor Total (R$)</Label>
+                    <Input 
+                        type="number" 
+                        value={editBaseCostValue} 
+                        onChange={(e) => setEditBaseCostValue(e.target.value)} 
+                        placeholder="0,00"
+                    />
+                </div>
+                <Button onClick={handleSaveEditedBaseCost} className="w-full">
+                    Salvar Novo Valor
+                </Button>
             </div>
         </DialogContent>
     </Dialog>
