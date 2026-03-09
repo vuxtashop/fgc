@@ -563,16 +563,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <Label className="text-xs">Reserva</Label>
-                            <Select value={client.reservationStatus || 'Confirmado'} onValueChange={(val: ReservationStatus) => handleUpdateReservationStatus(client.id, val)}>
-                                <SelectTrigger className="h-9">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Confirmado">Confirmado</SelectItem>
-                                    <SelectItem value="Lista de espera">Lista de espera</SelectItem>
-                                    <SelectItem value="Cancelado">Cancelado</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <select value={client.reservationStatus || 'Confirmado'} onChange={(e) => handleUpdateReservationStatus(client.id, e.target.value as ReservationStatus)} className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                                <option value="Confirmado">Confirmado</option>
+                                <option value="Lista de espera">Lista de espera</option>
+                                <option value="Cancelado">Cancelado</option>
+                            </select>
                         </div>
                         <div><Label className="text-xs">Desconto (R$)</Label><Input type="number" defaultValue={client.discount?.toString() || ''} onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)} className="h-9" /></div>
                     </div>
@@ -636,29 +631,32 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <CardTitle>Lista de Reservas</CardTitle>
                 <CardDescription>Ocupação: {trip.clients.length} / {trip.maxReservations}</CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-4">
                 <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
                     <FileDown className="mr-2 h-4 w-4" />
                     Exportar PDF
                 </Button>
-                <div className="flex border rounded-md p-1 bg-muted/50">
-                    <Button 
-                        variant={viewMode === 'list' ? 'secondary' : 'ghost'} 
-                        size="sm" 
-                        className="h-8 px-3 text-xs"
-                        onClick={() => setViewMode('list')}
-                    >
-                        Em Lista
-                    </Button>
-                    <Button 
-                        variant={viewMode === 'group' ? 'secondary' : 'ghost'} 
-                        size="sm" 
-                        className="h-8 px-3 text-xs"
-                        onClick={() => setViewMode('group')}
-                    >
-                        <UsersIcon className="mr-2 h-3 w-3" />
-                        Grupos
-                    </Button>
+                <div className="flex flex-col gap-1">
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Modo de Exibição</span>
+                    <div className="flex border rounded-md p-1 bg-muted/50">
+                        <Button 
+                            variant={viewMode === 'list' ? 'secondary' : 'ghost'} 
+                            size="sm" 
+                            className="h-8 px-3 text-xs"
+                            onClick={() => setViewMode('list')}
+                        >
+                            Em Lista
+                        </Button>
+                        <Button 
+                            variant={viewMode === 'group' ? 'secondary' : 'ghost'} 
+                            size="sm" 
+                            className="h-8 px-3 text-xs"
+                            onClick={() => setViewMode('group')}
+                        >
+                            <UsersIcon className="mr-2 h-3 w-3" />
+                            Grupos
+                        </Button>
+                    </div>
                 </div>
                 <Button onClick={() => setIsAddClientDialogOpen(true)}>
                     <UserPlus className="mr-2 h-4 w-4"/>
