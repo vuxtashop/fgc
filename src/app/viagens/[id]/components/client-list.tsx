@@ -662,29 +662,29 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
     return (
       <AccordionItem value={client.id} key={client.id} className="border-none">
-        <div className="flex items-center pr-4 border-b hover:bg-muted/20 transition-colors">
-            <div className="pl-4 pr-2">
+        <div className="flex items-center pr-4 border-b hover:bg-muted/20 transition-colors h-14 md:h-auto">
+            <div className="w-[48px] flex items-center justify-center shrink-0">
                 <Checkbox 
                   checked={isSelected} 
                   onCheckedChange={() => handleToggleSelection(client.id)}
                 />
             </div>
-            <AccordionTrigger className="flex-1 px-4 py-3 hover:no-underline">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center w-full text-left">
+            <AccordionTrigger className="flex-1 px-4 py-3 hover:no-underline text-left">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center w-full">
                     <div className="md:col-span-5 flex items-center gap-2 min-w-0">
                         <span className="font-medium text-sm md:text-base truncate">{client.name}</span>
                         {client.hasDisability && (
                             <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500 shrink-0" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
                         )}
                     </div>
-                    <div className="hidden md:flex md:col-span-3 items-center">
+                    <div className="hidden md:flex md:col-span-3 items-center overflow-hidden">
                         <Badge variant="outline" className="bg-blue-50/50 truncate max-w-full"><BusIcon className="h-3 w-3 mr-1 shrink-0"/>{getBusName(client.busId)}</Badge>
                     </div>
-                    <div className="hidden md:block md:col-span-2">
-                        <Badge variant={getReservationVariant(client.reservationStatus)} className="text-[10px] md:text-xs">{client.reservationStatus || 'Confirmado'}</Badge>
+                    <div className="hidden md:flex md:col-span-2 justify-start">
+                        <Badge variant={getReservationVariant(client.reservationStatus)} className="text-[10px] md:text-xs whitespace-nowrap">{client.reservationStatus || 'Confirmado'}</Badge>
                     </div>
-                    <div className="hidden md:block md:col-span-2">
-                        <Badge variant={getStatusVariant(client.paymentStatus)} className="text-[10px] md:text-xs">{client.paymentStatus || 'Pendente'}</Badge>
+                    <div className="hidden md:flex md:col-span-2 justify-start">
+                        <Badge variant={getStatusVariant(client.paymentStatus)} className="text-[10px] md:text-xs whitespace-nowrap">{client.paymentStatus || 'Pendente'}</Badge>
                     </div>
                     {/* Mobile Badges */}
                     <div className="md:hidden flex flex-wrap gap-1 mt-1">
@@ -695,7 +695,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 </div>
             </AccordionTrigger>
             
-            <div className="flex items-center">
+            <div className="flex items-center shrink-0">
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 h-8 w-8">
@@ -775,14 +775,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     return (
       <Collapsible className="mb-6 border rounded-lg overflow-hidden bg-card shadow-sm" defaultOpen={true}>
         <div className="flex items-center px-4 py-3 bg-muted/20 border-b">
-            <div className="flex items-center gap-3 mr-4">
+            <div className="w-[48px] flex items-center justify-center shrink-0">
                 <Checkbox 
                     id={`select-all-${title}`}
                     checked={areAllSelected}
                     onCheckedChange={() => handleSelectAll(sectionClients)}
                 />
             </div>
-            <CollapsibleTrigger className="flex-1 flex items-center justify-between hover:opacity-80 transition-opacity">
+            <CollapsibleTrigger className="flex-1 flex items-center justify-between hover:opacity-80 transition-opacity ml-4">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                     {title} 
                     <Badge variant="outline" className="font-mono bg-background">{sectionClients.length}</Badge>
@@ -794,10 +794,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
-            {/* COLUMN HEADERS - Mimics the item row layout for perfect alignment */}
-            <div className="hidden md:flex items-center pr-4 border-b bg-muted/10">
-                <div className="pl-4 pr-2 opacity-0"> <Checkbox /> </div>
-                <div className="flex-1 px-4 py-2">
+            {/* COLUMN HEADERS - Perfectly aligned with row structure */}
+            <div className="hidden md:flex items-center pr-4 border-b bg-muted/5 h-10">
+                <div className="w-[48px] shrink-0"></div> {/* Spacer for checkbox */}
+                <div className="flex-1 px-4">
                     <div className="grid grid-cols-12 gap-4 items-center w-full text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                         <div className="col-span-5">Passageiro</div>
                         <div className="col-span-3">Veículo</div>
@@ -805,8 +805,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         <div className="col-span-2">Pagamento</div>
                     </div>
                 </div>
-                <div className="w-[40px]"></div> {/* Spacer for trash button */}
-                <div className="w-[24px]"></div> {/* Spacer for Accordion chevron */}
+                <div className="w-[32px] shrink-0"></div> {/* Spacer for trash button */}
+                <div className="w-[24px] shrink-0"></div> {/* Spacer for Accordion chevron */}
             </div>
             <div className="bg-background">
                 <Accordion type="single" collapsible className="w-full">
