@@ -22,6 +22,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -571,7 +582,29 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     </div>
                 </div>
             </AccordionTrigger>
-            <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10" onClick={() => handleRemoveClientFromTrip(client.id)}><Trash2 className="h-4 w-4"/></Button>
+            
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10">
+                        <Trash2 className="h-4 w-4"/>
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Remover Passageiro?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Tem certeza que deseja remover <strong>{client.name}</strong> desta viagem? 
+                            Esta ação não removerá o cadastro do cliente, apenas sua participação nesta expedição.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleRemoveClientFromTrip(client.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                            Remover
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
         <AccordionContent className="p-4 bg-muted/10 border-b">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
