@@ -65,10 +65,6 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
 
   const totalReceived = trip.clients.reduce((sum, client) => sum + getAmountPaid(client), 0);
 
-  const totalInsuranceCost = trip.clients
-    .filter(c => c.hasInsurance)
-    .reduce((sum) => sum + (trip.insuranceValue || 0), 0);
-
   const totalReceivedFromInsurance = trip.clients.reduce((sum, client) => {
       const paidForInsurance = client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
       return sum + paidForInsurance;
@@ -78,9 +74,12 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
   
   const totalPartnerCost = (trip.partners || []).reduce((sum, p) => sum + p.cost, 0);
   const totalOtherCost = (trip.otherCosts || []).reduce((sum, c) => sum + c.cost, 0);
-  const totalCost = totalPartnerCost + totalOtherCost;
+  const totalCost = totalHotelCost + totalPartnerCost + totalOtherCost;
   
-  const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getCostAmountPaid(item), 0);
+  const totalHotelCost = (trip.clients || []).reduce((sum, c) => sum + (c.hotelValue || 0), 0);
+  const totalHotelPaid = trip.hotelPayments?.reduce((sum, p) => sum + p.amount, 0) || 0;
+
+  const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getCostAmountPaid(item), 0) + totalHotelPaid;
   const pendingToPay = totalCost - totalPaidToSuppliers;
   
   const estimatedProfit = estimatedRevenue - totalCost;
@@ -199,20 +198,12 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
             </CardHeader>
             <CardContent className="space-y-3">
                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Receita Estimada (sem seguro)</span>
+                    <span className="text-muted-foreground">Receita Estimada (Viagem)</span>
                     <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">Valor Recebido (Clientes)</span>
                     <span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Custo Estimado Seguro</span>
-                    <span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Valor Recebido (Seguro)</span>
-                    <span className="font-medium text-blue-600">R$ {totalReceivedFromInsurance.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">Custo Total (Parceiros/Outros)</span>

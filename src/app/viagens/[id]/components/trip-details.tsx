@@ -226,10 +226,6 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     return sum + clientTotalPaid;
   }, 0);
   
-  const totalInsuranceCost = trip.clients
-    .filter(c => c.hasInsurance)
-    .reduce((sum) => sum + (trip.insuranceValue || 0), 0);
-  
   const totalReceivedFromInsurance = trip.clients.reduce((sum, client) => {
       const paidForInsurance = client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
       return sum + paidForInsurance;
@@ -394,7 +390,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     <Card>
         <CardHeader>
             <CardTitle>Resumo Financeiro Consolidado</CardTitle>
-            <CardDescription>Visão geral de receitas, custos e lucros.</CardDescription>
+            <CardDescription>Visão geral de receitas, custos e lucros (excluindo seguro).</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4">
@@ -402,11 +398,9 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                     <h3 className="font-medium text-blue-600 border-b pb-1">Receitas</h3>
                     <div className="flex justify-between text-sm"><span className="text-muted-foreground">Receita Estimada (Viagem)</span><span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span className="text-muted-foreground">Recebido (Viagem)</span><span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Recebido (Seguro)</span><span className="font-medium text-blue-600">R$ {totalReceivedFromInsurance.toFixed(2)}</span></div>
                 </div>
                 <div className="space-y-3">
                     <h3 className="font-medium text-red-600 border-b pb-1">Custos</h3>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Seguro Viagem</span><span className="font-medium text-red-600">- R$ {totalInsuranceCost.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span className="text-muted-foreground">Operacionais (Hotel/Parceiros)</span><span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span className="text-muted-foreground">Saldo Pendente Fornecedores</span><span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span></div>
                 </div>
