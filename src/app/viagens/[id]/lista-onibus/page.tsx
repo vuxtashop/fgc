@@ -129,30 +129,95 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
     const seatedParticipantsMap = useMemo(() => {
         if (!trip) return [];
         const totalSeats = Math.max(trip.maxReservations || 44, 44);
-        const map = new Array(totalSeats).fill(undefined);
+        const map: (TripClient | undefined)[] = new Array(totalSeats).fill(undefined);
 
         const confirmedClients = trip.clients.filter(c => 
             !c.reservationStatus || c.reservationStatus === 'Confirmado'
         );
 
-        // 1. Place people with manual seat numbers
-        const remainingToPlace: TripClient[] = [];
+        const placedIds = new Set<string>();
+
+        // Helper to find the best available seat near a set of placed clients
+        const findBestSeatNear = (placedInGrp: TripClient[]) => {
+            const occupiedIndices = placedInGrp
+                .map(c => map.findIndex(m => m?.id === c.id))
+                .filter(idx => idx !== -1);
+
+            if (occupiedIndices.length === 0) return -1;
+
+            const getRow = (idx: number) => Math.floor(idx / 4);
+            
+            // Level 1: Same pair
+            for (const idx of occupiedIndices) {
+                const partnerIndex = idx + (idx % 2 === 0 ? 1 : -1);
+                if (partnerIndex >= 0 && partnerIndex < totalSeats && map[partnerIndex] === undefined) {
+                    return partnerIndex;
+                }
+            }
+
+            // Level 2: Same row
+            for (const idx of occupiedIndices) {
+                const rowStart = getRow(idx) * 4;
+                for (let i = 0; i < 4; i++) {
+                    const checkIdx = rowStart + i;
+                    if (checkIdx >= 0 && checkIdx < totalSeats && map[checkIdx] === undefined) {
+                        return checkIdx;
+                    }
+                }
+            }
+
+            // Level 3: Nearest Row
+            let bestIdx = -1;
+            let minDistance = Infinity;
+            for (let i = 0; i < totalSeats; i++) {
+                if (map[i] === undefined) {
+                    for (const occ of occupiedIndices) {
+                        const dist = Math.abs(getRow(i) - getRow(occ));
+                        if (dist < minDistance) {
+                            minDistance = dist;
+                            bestIdx = i;
+                        }
+                    }
+                }
+            }
+            return bestIdx;
+        };
+
+        // 1. Place all people with manual seat numbers first
         confirmedClients.forEach(client => {
             if (client.seatNumber && client.seatNumber > 0 && client.seatNumber <= totalSeats) {
-                // If the seat is already taken (collision), we treat it as remaining to be placed later
                 if (map[client.seatNumber - 1] === undefined) {
                     map[client.seatNumber - 1] = client;
-                } else {
-                    remainingToPlace.push(client);
+                    placedIds.add(client.id);
                 }
-            } else {
-                remainingToPlace.push(client);
             }
         });
 
-        // 2. Group the remaining people
-        const rawGroups = groupClients(remainingToPlace);
-        const sortedGroups = rawGroups.sort((a, b) => {
+        const groups = groupClients(confirmedClients);
+
+        // 2. For groups that have at least one person placed manually, 
+        // try to place the rest of the group members near them.
+        groups.forEach(group => {
+            const placedInGroup = group.filter(c => placedIds.has(c.id));
+            if (placedInGroup.length > 0 && placedInGroup.length < group.length) {
+                const unplacedInGroup = group.filter(c => !placedIds.has(c.id));
+                unplacedInGroup.forEach(client => {
+                    const targetIdx = findBestSeatNear(placedInGroup);
+                    if (targetIdx !== -1) {
+                        map[targetIdx] = client;
+                        placedIds.add(client.id);
+                        placedInGroup.push(client); 
+                    }
+                });
+            }
+        });
+
+        // 3. Handle floating groups (no manual seats)
+        const floatingGroups = groups
+            .map(g => g.filter(c => !placedIds.has(c.id)))
+            .filter(g => g.length > 0);
+
+        const sortedFloatingGroups = floatingGroups.sort((a, b) => {
             const aHasPcd = a.some(c => c.hasDisability);
             const bHasPcd = b.some(c => c.hasDisability);
             if (aHasPcd && !bHasPcd) return -1;
@@ -160,9 +225,9 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
             return a[0].name.localeCompare(b[0].name);
         });
 
-        const flatRemaining = sortedGroups.flat();
+        const flatRemaining = sortedFloatingGroups.flat();
 
-        // 3. Fill the empty slots in the map with remaining people
+        // 4. Fill empty slots with remaining people
         let currentRemainingIdx = 0;
         for (let i = 0; i < totalSeats; i++) {
             if (map[i] === undefined && currentRemainingIdx < flatRemaining.length) {
@@ -202,7 +267,7 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                         <p>Total: {trip.clients.filter(c => !c.reservationStatus || c.reservationStatus === 'Confirmado').length} Passageiros</p>
                         <div className="flex items-center gap-1 text-blue-600 font-medium no-print">
                             <Info className="h-3 w-3" />
-                            <span>Clique em um passageiro para fixar seu assento.</span>
+                            <span>Clique em um passageiro para fixar seu assento. Seus acompanhantes serão atraídos para perto.</span>
                         </div>
                     </div>
                 </div>
