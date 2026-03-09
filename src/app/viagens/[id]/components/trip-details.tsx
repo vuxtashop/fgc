@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon } from "lucide-react"
+import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info } from "lucide-react"
 import { useState, useCallback } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -26,6 +26,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 interface TripDetailsProps {
   trip: Trip
@@ -276,11 +277,23 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
         </CardHeader>
         <CardContent className="space-y-8">
             <div className="space-y-4">
-                <h3 className="font-semibold text-lg">Hotel</h3>
+                <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-lg">Hotel</h3>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p className="max-w-xs">O custo total do hotel é a soma dos valores individuais definidos para cada passageiro na aba de Reservas.</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                </div>
                 <div className="flex flex-wrap items-center gap-2 p-3 rounded-md border bg-muted/20">
                     <div className="flex-1 min-w-[200px]">
-                        <p className="font-medium">Custo Estimado do Hotel</p>
-                        <p className="text-sm text-muted-foreground">Total: R$ {totalHotelCost.toFixed(2)} | Pago: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
+                        <p className="font-medium">Custo Estimado do Hotel (Soma das Reservas)</p>
+                        <p className="text-sm text-muted-foreground">Total: R$ {totalHotelCost.toFixed(2)} | Pago ao Hotel: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                         <Badge variant={getStatusVariant(hotelPaymentStatus)}>{hotelPaymentStatus}</Badge>

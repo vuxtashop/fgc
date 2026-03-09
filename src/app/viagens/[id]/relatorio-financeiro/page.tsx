@@ -72,13 +72,13 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
   
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
   
+  const totalHotelCost = (trip.clients || []).reduce((sum, c) => sum + (c.hotelValue || 0), 0);
+  const totalHotelPaid = trip.hotelPayments?.reduce((sum, p) => sum + p.amount, 0) || 0;
+
   const totalPartnerCost = (trip.partners || []).reduce((sum, p) => sum + p.cost, 0);
   const totalOtherCost = (trip.otherCosts || []).reduce((sum, c) => sum + c.cost, 0);
   const totalCost = totalHotelCost + totalPartnerCost + totalOtherCost;
   
-  const totalHotelCost = (trip.clients || []).reduce((sum, c) => sum + (c.hotelValue || 0), 0);
-  const totalHotelPaid = trip.hotelPayments?.reduce((sum, p) => sum + p.amount, 0) || 0;
-
   const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getCostAmountPaid(item), 0) + totalHotelPaid;
   const pendingToPay = totalCost - totalPaidToSuppliers;
   
@@ -206,11 +206,11 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                     <span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Custo Total (Parceiros/Outros)</span>
+                    <span className="text-muted-foreground">Custo Total Operacional (Soma das Reservas + Parceiros)</span>
                     <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Saldo a Pagar (Fornecedores)</span>
+                    <span className="text-muted-foreground">Saldo a Pagar ao Hotel e Parceiros</span>
                     <span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span>
                 </div>
                 <Separator />
