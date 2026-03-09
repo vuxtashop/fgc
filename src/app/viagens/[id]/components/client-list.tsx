@@ -89,6 +89,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [reservationFilter, setReservationFilter] = useState<ReservationStatus | 'all'>('all');
+  const [busFilter, setBusFilter] = useState<string | 'all'>('all');
   const [viewMode, setViewMode] = useState<'list' | 'group'>('list');
   
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
@@ -559,7 +560,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         const nameMatch = norm(client.name).includes(norm(searchTerm));
         const statusMatch = statusFilter === 'all' || client.paymentStatus === statusFilter;
         const reservationMatch = reservationFilter === 'all' || client.reservationStatus === reservationFilter;
-        return nameMatch && statusMatch && reservationMatch;
+        
+        let busMatch = true;
+        if (busFilter !== 'all') {
+            if (busFilter === 'unassigned') {
+                busMatch = !client.busId;
+            } else {
+                busMatch = client.busId === busFilter;
+            }
+        }
+
+        return nameMatch && statusMatch && reservationMatch && busMatch;
       })
       .sort((a, b) => {
         const statusA = a.reservationStatus || 'Confirmado';
@@ -570,7 +581,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         }
         return a.name.localeCompare(b.name);
       });
-  }, [trip.clients, searchTerm, statusFilter, reservationFilter]);
+  }, [trip.clients, searchTerm, statusFilter, reservationFilter, busFilter]);
 
   const clientGroups = useMemo(() => {
     const groups: TripClient[][] = [];
@@ -907,6 +918,19 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Buscar na lista..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                 </div>
+            </div>
+            <div className="space-y-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Filtrar Veículo</span>
+                <Select onValueChange={(value: string) => setBusFilter(value)} defaultValue="all">
+                    <SelectTrigger className="w-full md:w-[150px]"><SelectValue placeholder="Veículos" /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos</SelectItem>
+                        <SelectItem value="unassigned">Sem ônibus</SelectItem>
+                        {trip.buses?.map(bus => (
+                            <SelectItem key={bus.id} value={bus.id}>{bus.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </div>
             <div className="space-y-1">
                 <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Filtrar Pagamento</span>
