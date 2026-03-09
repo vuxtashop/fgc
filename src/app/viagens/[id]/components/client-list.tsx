@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check, CheckSquare, Square, MoreVertical } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface ClientListProps {
   trip: Trip;
@@ -59,6 +60,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false)
   const [currentPaymentStatus, setCurrentPaymentStatus] = useState<PaymentStatus | undefined>(undefined)
+  
+  // Selection states
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   
   // Add Client Dialog states
   const [isAddClientDialogOpen, setIsAddClientDialogOpen] = useState(false);
@@ -105,6 +109,34 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
     return client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
   }
+
+  const handleToggleSelection = (clientId: string) => {
+    setSelectedIds(prev => 
+      prev.includes(clientId) 
+        ? prev.filter(id => id !== clientId) 
+        : [...prev, clientId]
+    );
+  };
+
+  const handleSelectAll = (clients: TripClient[]) => {
+    const allIds = clients.map(c => c.id);
+    const areAllSelected = allIds.every(id => selectedIds.includes(id));
+    
+    if (areAllSelected) {
+      setSelectedIds(prev => prev.filter(id => !allIds.includes(id)));
+    } else {
+      setSelectedIds(prev => Array.from(new Set([...prev, ...allIds])));
+    }
+  };
+
+  const handleBulkUpdateStatus = (newStatus: ReservationStatus) => {
+    const updatedClients = trip.clients.map(c => 
+      selectedIds.includes(c.id) ? { ...c, reservationStatus: newStatus } : c
+    );
+    onClientListUpdate(updatedClients);
+    setSelectedIds([]);
+    toast({ title: "Status atualizado em massa", description: `${selectedIds.length} passageiros foram atualizados.` });
+  };
 
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
@@ -371,7 +403,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const getReservationVariant = (status: ReservationStatus | undefined) => {
     switch (status) {
       case 'Confirmado': return 'default';
-      case 'Lista de espera': return 'secondary';
+      case 'Reservado': return 'secondary';
+      case 'Lista de espera': return 'outline';
       case 'Cancelado': return 'destructive';
       default: return 'outline';
     }
@@ -380,8 +413,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const filteredPageClients = useMemo(() => {
     const reservationOrder: Record<ReservationStatus, number> = {
       'Confirmado': 1,
-      'Lista de espera': 2,
-      'Cancelado': 3
+      'Reservado': 2,
+      'Lista de espera': 3,
+      'Cancelado': 4
     };
 
     return trip.clients
@@ -483,10 +517,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     
     const paidForTrip = getAmountPaidByType(client, 'trip');
     const paidForInsurance = getAmountPaidByType(client, 'insurance');
+    
+    const isSelected = selectedIds.includes(client.id);
 
     return (
       <AccordionItem value={client.id} key={client.id} className="border-none">
         <div className="flex items-center pr-4">
+            <div className="pl-4 pr-2">
+                <Checkbox 
+                  checked={isSelected} 
+                  onCheckedChange={() => handleToggleSelection(client.id)}
+                />
+            </div>
             <AccordionTrigger className="flex-1 px-4 py-3 hover:bg-muted/50 border-b">
                 <div className="flex flex-1 items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -527,6 +569,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Confirmado">Confirmado</SelectItem>
+                                    <SelectItem value="Reservado">Reservado</SelectItem>
                                     <SelectItem value="Lista de espera">Lista de espera</SelectItem>
                                     <SelectItem value="Cancelado">Cancelado</SelectItem>
                                 </SelectContent>
@@ -558,6 +601,33 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       </AccordionItem>
     );
   };
+
+  const renderStatusSection = (title: string, statusList: ReservationStatus[], clients: TripClient[]) => {
+    const sectionClients = clients.filter(c => statusList.includes(c.reservationStatus || 'Confirmado'));
+    if (sectionClients.length === 0) return null;
+
+    const areAllSelected = sectionClients.length > 0 && sectionClients.every(c => selectedIds.includes(c.id));
+
+    return (
+      <div className="space-y-4 mb-8">
+        <div className="flex items-center justify-between border-b pb-2">
+            <div className="flex items-center gap-3">
+                <Checkbox 
+                    id={`select-all-${title}`}
+                    checked={areAllSelected}
+                    onCheckedChange={() => handleSelectAll(sectionClients)}
+                />
+                <h3 className="text-lg font-bold uppercase tracking-tight">{title} <Badge variant="secondary" className="ml-2">{sectionClients.length}</Badge></h3>
+            </div>
+        </div>
+        <div className="rounded-md border">
+            <Accordion type="single" collapsible className="w-full">
+                {sectionClients.map(client => renderClientItem(client))}
+            </Accordion>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -598,6 +668,41 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             </div>
       </CardHeader>
       <CardContent>
+        {/* Bulk Action Bar */}
+        {selectedIds.length > 0 && (
+            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-primary-foreground px-6 py-3 rounded-full shadow-2xl flex items-center gap-6 animate-in slide-in-from-bottom-10">
+                <span className="font-bold text-sm">{selectedIds.length} selecionados</span>
+                <Separator orientation="vertical" className="h-6 bg-primary-foreground/20" />
+                <div className="flex items-center gap-2">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="secondary" size="sm" className="h-8">
+                                Mudar Status para...
+                                <ChevronRight className="ml-2 h-3 w-3 rotate-90" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="center">
+                            <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Confirmado')}>
+                                Confirmado
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Reservado')}>
+                                Reservado
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Lista de espera')}>
+                                Lista de espera
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Cancelado')} className="text-destructive">
+                                Cancelado
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    <Button variant="ghost" size="sm" className="h-8 text-primary-foreground hover:bg-primary-foreground/10" onClick={() => setSelectedIds([])}>
+                        Limpar Seleção
+                    </Button>
+                </div>
+            </div>
+        )}
+
         <div className="mb-6 flex flex-col gap-4 md:flex-row">
             <div className="relative flex-grow">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -617,6 +722,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <SelectContent>
                     <SelectItem value="all">Reservas</SelectItem>
                     <SelectItem value="Confirmado">Confirmado</SelectItem>
+                    <SelectItem value="Reservado">Reservado</SelectItem>
                     <SelectItem value="Lista de espera">Lista de espera</SelectItem>
                     <SelectItem value="Cancelado">Cancelado</SelectItem>
                 </SelectContent>
@@ -624,13 +730,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         </div>
         
         {viewMode === 'list' ? (
-            <div className="rounded-md border">
+            <div className="space-y-2">
                 {filteredPageClients.length > 0 ? (
-                    <Accordion type="single" collapsible className="w-full">
-                        {filteredPageClients.map(client => renderClientItem(client))}
-                    </Accordion>
+                    <>
+                        {renderStatusSection("Confirmados", ["Confirmado"], filteredPageClients)}
+                        {renderStatusSection("Reservados", ["Reservado"], filteredPageClients)}
+                        {renderStatusSection("Lista de Espera / Cancelados", ["Lista de espera", "Cancelado"], filteredPageClients)}
+                    </>
                 ) : (
-                    <div className="h-24 text-center flex items-center justify-center text-muted-foreground">Sem passageiros encontrados.</div>
+                    <div className="h-24 text-center flex items-center justify-center text-muted-foreground border rounded-lg">Sem passageiros encontrados.</div>
                 )}
             </div>
         ) : (

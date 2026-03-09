@@ -8,7 +8,7 @@ export interface EmergencyContact {
 
 export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado';
 
-export type ReservationStatus = 'Confirmado' | 'Lista de espera' | 'Cancelado';
+export type ReservationStatus = 'Confirmado' | 'Reservado' | 'Lista de espera' | 'Cancelado';
 
 export interface LinkedClient {
   clientId: string;
