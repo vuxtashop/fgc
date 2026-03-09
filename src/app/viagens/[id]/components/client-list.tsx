@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, DollarSign } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -43,7 +43,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table"
+import { Separator } from "@/components/ui/separator"
 
 interface ClientListProps {
   trip: Trip;
@@ -71,6 +72,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
   const [paymentTypeToAdd, setPaymentTypeToAdd] = useState<'trip' | 'insurance'>('trip');
+
+  // Group actions state
+  const [isGroupPaymentDialogOpen, setIsGroupPaymentDialogOpen] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState<TripClient[] | null>(null);
 
   useEffect(() => {
     if (isAddClientDialogOpen) {
@@ -150,6 +155,44 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
   }
 
+  const handleGenerateGroupReceipt = (group: TripClient[]) => {
+    const doc = new jsPDF();
+    doc.setFontSize(22);
+    doc.text("Recibo de Pagamento (Grupo)", 105, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.text(`Viagem: ${trip.title}`, 20, 40);
+    doc.text(`Destino: ${trip.destination}`, 20, 50);
+    doc.text(`Data: ${format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`, 20, 60);
+    doc.line(20, 70, 190, 70);
+
+    doc.setFontSize(14);
+    doc.text("Passageiros do Grupo:", 20, 80);
+    
+    const tableData = group.map(client => {
+      const total = getClientTotalValue(client, trip);
+      const paid = getAmountPaid(client);
+      return [
+        client.name,
+        `R$ ${total.toFixed(2)}`,
+        `R$ ${paid.toFixed(2)}`,
+        `R$ ${(total - paid).toFixed(2)}`
+      ];
+    });
+
+    const totalValue = group.reduce((sum, c) => sum + getClientTotalValue(c, trip), 0);
+    const totalPaid = group.reduce((sum, c) => sum + getAmountPaid(c), 0);
+
+    (doc as any).autoTable({
+      startY: 85,
+      head: [['Nome', 'Valor Total', 'Valor Pago', 'Saldo']],
+      body: tableData,
+      theme: 'striped',
+      foot: [['TOTAL DO GRUPO', `R$ ${totalValue.toFixed(2)}`, `R$ ${totalPaid.toFixed(2)}`, `R$ ${(totalValue - totalPaid).toFixed(2)}`]]
+    });
+
+    doc.save(`recibo-grupo-${group[0].name.replace(/\s/g, '_')}.pdf`);
+  };
+
   const handleOpenPaymentDialog = (client: TripClient, type: 'trip' | 'insurance' = 'trip') => {
     setSelectedClient(client)
     setPaymentTypeToAdd(type)
@@ -157,6 +200,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     setNewPaymentAmount('');
     setNewPaymentDate(new Date());
   }
+
+  const handleOpenGroupPaymentDialog = (group: TripClient[]) => {
+    setSelectedGroup(group);
+    setIsGroupPaymentDialogOpen(true);
+    setNewPaymentAmount('');
+    setNewPaymentDate(new Date());
+    setPaymentTypeToAdd('trip');
+  };
 
   const handleOpenStatusDialog = (client: TripClient) => {
     setSelectedClient(client)
@@ -184,6 +235,36 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     onClientListUpdate(updatedClients);
     toast({ title: "Pagamento Adicionado" });
     setNewPaymentAmount('');
+  };
+
+  const handleAddGroupPayment = () => {
+    if (!selectedGroup || !newPaymentAmount || !newPaymentDate) return;
+    const totalAmount = parseFloat(newPaymentAmount);
+    if (isNaN(totalAmount) || totalAmount <= 0) return;
+
+    const amountPerPerson = totalAmount / selectedGroup.length;
+    const groupIds = selectedGroup.map(c => c.id);
+
+    const updatedClients = trip.clients.map(c => {
+      if (groupIds.includes(c.id)) {
+        const newPayment: Payment = { 
+          id: `pay_${Date.now()}_${Math.random()}`, 
+          amount: amountPerPerson, 
+          date: newPaymentDate!.toISOString(),
+          type: paymentTypeToAdd
+        };
+        const updatedPayments = [...(c.payments || []), newPayment];
+        const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
+        const totalValue = getClientTotalValue(c, trip);
+        const newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
+        return { ...c, payments: updatedPayments, paymentStatus: newStatus };
+      }
+      return c;
+    });
+
+    onClientListUpdate(updatedClients);
+    setIsGroupPaymentDialogOpen(false);
+    toast({ title: "Pagamento de Grupo Adicionado", description: `Valor de R$ ${amountPerPerson.toFixed(2)} para cada integrante.` });
   };
 
   const handleRemovePayment = (paymentId: string) => {
@@ -236,6 +317,19 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   
   const handleToggleInsurance = (clientId: string) => {
       onClientListUpdate(trip.clients.map(c => c.id === clientId ? { ...c, hasInsurance: !c.hasInsurance } : c));
+  };
+
+  const handleToggleGroupInsurance = (group: TripClient[]) => {
+    const allHaveInsurance = group.every(c => c.hasInsurance);
+    const groupIds = group.map(c => c.id);
+    const updatedClients = trip.clients.map(c => 
+      groupIds.includes(c.id) ? { ...c, hasInsurance: !allHaveInsurance } : c
+    );
+    onClientListUpdate(updatedClients);
+    toast({ 
+      title: allHaveInsurance ? "Seguro Removido do Grupo" : "Seguro Adicionado ao Grupo",
+      variant: allHaveInsurance ? "destructive" : "default"
+    });
   };
 
   const handleUpdateDiscount = (clientId: string, newDiscount: string) => {
@@ -496,7 +590,24 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                 </div>
                                 <ChevronRight className="h-4 w-4 transition-transform data-[state=open]:rotate-90" />
                             </CollapsibleTrigger>
-                            <CollapsibleContent>
+                            <CollapsibleContent className="bg-muted/5">
+                                <div className="p-3 border-b flex flex-wrap gap-2 items-center bg-muted/10">
+                                  <span className="text-xs font-semibold uppercase text-muted-foreground mr-2">Ações do Grupo:</span>
+                                  <Button variant="outline" size="sm" className="h-8" onClick={() => handleOpenGroupPaymentDialog(group)}>
+                                    <CreditCard className="mr-2 h-3 w-3" /> Pagar Grupo
+                                  </Button>
+                                  <Button 
+                                    variant={group.every(c => c.hasInsurance) ? "secondary" : "outline"} 
+                                    size="sm" 
+                                    className="h-8" 
+                                    onClick={() => handleToggleGroupInsurance(group)}
+                                  >
+                                    <ShieldCheck className="mr-2 h-3 w-3" /> Seguro (Todos)
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="h-8" onClick={() => handleGenerateGroupReceipt(group)}>
+                                    <FileText className="mr-2 h-3 w-3" /> Recibo Grupo
+                                  </Button>
+                                </div>
                                 <Accordion type="single" collapsible className="w-full">
                                     {group.map(client => renderClientItem(client))}
                                 </Accordion>
@@ -536,6 +647,55 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <Button onClick={handleAddPayment} className="w-full">Registrar Pagamento</Button>
                 </div>
             </div>
+        </DialogContent>
+    </Dialog>
+
+    {/* Group Payment Dialog */}
+    <Dialog open={isGroupPaymentDialogOpen} onOpenChange={setIsGroupPaymentDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle>Pagamento Coletivo (Grupo)</DialogTitle>
+              <DialogDescription>
+                O valor total informado será dividido igualmente entre os {selectedGroup?.length} integrantes do grupo.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Valor Total do Grupo (R$)</Label>
+                  <Input type="number" value={newPaymentAmount} onChange={(e) => setNewPaymentAmount(e.target.value)} placeholder="0.00" />
+                  {newPaymentAmount && selectedGroup && (
+                    <p className="text-xs text-muted-foreground">
+                      Cada integrante receberá um pagamento de <strong>R$ {(parseFloat(newPaymentAmount) / selectedGroup.length).toFixed(2)}</strong>.
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label>Tipo de Pagamento</Label>
+                  <Select value={paymentTypeToAdd} onValueChange={(val: 'trip' | 'insurance') => setPaymentTypeToAdd(val)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="trip">Viagem</SelectItem>
+                      <SelectItem value="insurance">Seguro Viagem</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Data</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {newPaymentDate ? format(newPaymentDate, "dd/MM/yyyy") : <span>Data</span>}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={newPaymentDate} onSelect={setNewPaymentDate} initialFocus /></PopoverContent>
+                  </Popover>
+                </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsGroupPaymentDialogOpen(false)}>Cancelar</Button>
+              <Button onClick={handleAddGroupPayment}>Registrar para o Grupo</Button>
+            </DialogFooter>
         </DialogContent>
     </Dialog>
 
