@@ -32,13 +32,13 @@
     --event-trip: 45 93% 47%;
     --event-birthday: 262 83% 58%;
     --event-manual: 180 82% 45%;
-    --sidebar-background: 240 10% 3.9%;
-    --sidebar-foreground: 0 0% 98%;
+    --sidebar-background: 240 5% 98%;
+    --sidebar-foreground: 240 10% 3.9%;
     --sidebar-primary: 226 71% 45%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-accent: 240 5% 94%;
+    --sidebar-accent-foreground: 240 10% 3.9%;
+    --sidebar-border: 240 5% 90%;
     --sidebar-ring: 226 71% 45%;
   }
 
