@@ -88,37 +88,43 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
         </TabsContent>
 
         <TabsContent value="reservas">
-          <div className="flex flex-wrap gap-3 mb-4 no-print">
-             <Button asChild variant="outline" size="sm">
-                <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
-                    <ListChecks className="mr-2 h-4 w-4"/>
-                    Lista Presença
-                </Link>
-             </Button>
-             <Button asChild variant="outline" size="sm">
-                <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
-                    <ShieldCheck className="mr-2 h-4 w-4"/>
-                    Lista Seguro
-                </Link>
-             </Button>
-             <Button asChild variant="outline" size="sm">
-                <Link href={`/viagens/${trip.id}/lista-aniversariantes`} target="_blank">
-                    <Cake className="mr-2 h-4 w-4"/>
-                    Aniversariantes
-                </Link>
-             </Button>
+          <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/10 no-print">
+            <span className="text-[10px] font-bold uppercase text-primary/60 mb-3 block ml-1">Relatórios e Listas de Embarque</span>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild variant="outline" size="sm" className="bg-background">
+                  <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
+                      <ListChecks className="mr-2 h-4 w-4"/>
+                      Lista Presença
+                  </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="bg-background">
+                  <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
+                      <ShieldCheck className="mr-2 h-4 w-4"/>
+                      Lista Seguro
+                  </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="bg-background">
+                  <Link href={`/viagens/${trip.id}/lista-aniversariantes`} target="_blank">
+                      <Cake className="mr-2 h-4 w-4"/>
+                      Aniversariantes
+                  </Link>
+              </Button>
+            </div>
           </div>
           <ClientList trip={trip} allClients={allClients} onClientListUpdate={handleClientListUpdate} />
         </TabsContent>
 
         <TabsContent value="onibus">
-            <div className="flex flex-wrap gap-3 mb-4 no-print">
-                <Button asChild variant="outline" size="sm">
-                    <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
-                        <Bus className="mr-2 h-4 w-4"/>
-                        Mapa Geral de Ônibus
-                    </Link>
-                </Button>
+            <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/10 no-print">
+                <span className="text-[10px] font-bold uppercase text-primary/60 mb-3 block ml-1">Visualização Logística</span>
+                <div className="flex flex-wrap gap-3">
+                    <Button asChild variant="outline" size="sm" className="bg-background">
+                        <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
+                            <Bus className="mr-2 h-4 w-4"/>
+                            Mapa Geral de Ônibus (Impressão)
+                        </Link>
+                    </Button>
+                </div>
             </div>
             <BusManagement trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
@@ -128,17 +134,20 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
         </TabsContent>
 
         <TabsContent value="financeiro" className="space-y-6">
-            <div className="flex flex-wrap gap-3 mb-4">
-                 <Button asChild variant="secondary">
-                    <Link href={`/viagens/${trip.id}/relatorio-financeiro`} target="_blank">
-                        <DollarSign className="mr-2 h-4 w-4"/>
-                        Relatório Financeiro (PDF)
-                    </Link>
-                 </Button>
-                 <Button onClick={handleExportXLS} variant="outline">
-                    <FileDown className="mr-2 h-4 w-4"/>
-                    Exportar XLS Financeiro
-                </Button>
+            <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/10">
+                <span className="text-[10px] font-bold uppercase text-primary/60 mb-3 block ml-1">Exportação de Dados Financeiros</span>
+                <div className="flex flex-wrap gap-3">
+                    <Button asChild variant="secondary" size="sm">
+                        <Link href={`/viagens/${trip.id}/relatorio-financeiro`} target="_blank">
+                            <DollarSign className="mr-2 h-4 w-4"/>
+                            Relatório Financeiro (PDF)
+                        </Link>
+                    </Button>
+                    <Button onClick={handleExportXLS} variant="outline" size="sm" className="bg-background">
+                        <FileDown className="mr-2 h-4 w-4"/>
+                        Exportar XLS Financeiro
+                    </Button>
+                </div>
             </div>
             <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="financial" />
         </TabsContent>
