@@ -112,6 +112,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
   }, [isAddClientDialogOpen, trip.hotelValue, trip.buses]);
 
+  // Helper to count confirmed passengers in a bus
+  const getBusOccupancy = (busId: string) => {
+    return trip.clients.filter(c => c.busId === busId && (c.reservationStatus === 'Confirmado' || !c.reservationStatus)).length;
+  };
+
   const getAmountPaid = (client: TripClient) => {
     return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
   }
@@ -143,6 +148,26 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   };
 
   const handleBulkUpdateStatus = (newStatus: ReservationStatus) => {
+    if (newStatus === 'Confirmado') {
+        const buses = trip.buses || [];
+        for (const bus of buses) {
+            const currentConfirmed = getBusOccupancy(bus.id);
+            const movingToConfirmed = selectedIds.filter(id => {
+                const client = trip.clients.find(c => c.id === id);
+                return client?.busId === bus.id && client.reservationStatus !== 'Confirmado';
+            }).length;
+
+            if (currentConfirmed + movingToConfirmed > bus.capacity) {
+                toast({ 
+                    title: "Capacidade Excedida", 
+                    description: `O veículo ${bus.name} não suporta mais ${movingToConfirmed} confirmações. Mova os passageiros para outro veículo ou remova alguém antes.`,
+                    variant: "destructive" 
+                });
+                return;
+            }
+        }
+    }
+
     const updatedClients = trip.clients.map(c => 
       selectedIds.includes(c.id) ? { ...c, reservationStatus: newStatus } : c
     );
@@ -152,6 +177,27 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   };
 
   const handleBulkUpdateBus = (newBusId: string) => {
+    if (newBusId !== 'unassigned') {
+        const bus = trip.buses?.find(b => b.id === newBusId);
+        if (bus) {
+            const currentConfirmed = getBusOccupancy(newBusId);
+            const movingToThisBusConfirmed = selectedIds.filter(id => {
+                const client = trip.clients.find(c => c.id === id);
+                const isConfirmed = !client?.reservationStatus || client?.reservationStatus === 'Confirmado';
+                return isConfirmed && client?.busId !== newBusId;
+            }).length;
+
+            if (currentConfirmed + movingToThisBusConfirmed > bus.capacity) {
+                toast({ 
+                    title: "Ônibus Lotado", 
+                    description: `O veículo ${bus.name} tem apenas ${bus.capacity - currentConfirmed} vagas, mas você tentou mover ${movingToThisBusConfirmed} passageiros confirmados.`,
+                    variant: "destructive" 
+                });
+                return;
+            }
+        }
+    }
+
     const updatedClients = trip.clients.map(c => 
       selectedIds.includes(c.id) ? { ...c, busId: newBusId === 'unassigned' ? undefined : newBusId, seatNumber: undefined } : c
     );
@@ -353,12 +399,50 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   }
 
   const handleUpdateReservationStatus = (clientId: string, newStatus: ReservationStatus) => {
+    const client = trip.clients.find(c => c.id === clientId);
+    if (newStatus === 'Confirmado' && client?.busId) {
+        const bus = trip.buses?.find(b => b.id === client.busId);
+        if (bus) {
+            const occupancy = getBusOccupancy(bus.id);
+            if (occupancy >= bus.capacity && client.reservationStatus !== 'Confirmado') {
+                 toast({ 
+                    title: "Ônibus Lotado", 
+                    description: `O veículo ${bus.name} não possui assentos livres. Remova alguém ou troque o veículo antes de confirmar.`, 
+                    variant: "destructive" 
+                });
+                 return;
+            }
+        }
+    }
+
     const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, reservationStatus: newStatus } : c);
     onClientListUpdate(updatedClients);
     toast({ title: "Status da Reserva Atualizado" });
   };
 
   const handleUpdateBusAssignment = (clientId: string, busId: string) => {
+    if (busId !== 'unassigned') {
+        const bus = trip.buses?.find(b => b.id === busId);
+        if (bus) {
+            const client = trip.clients.find(c => c.id === clientId);
+            const isConfirmed = !client?.reservationStatus || client?.reservationStatus === 'Confirmado';
+            
+            if (isConfirmed) {
+                const occupancy = getBusOccupancy(busId);
+                const isAlreadyInThisBus = client?.busId === busId;
+                
+                if (!isAlreadyInThisBus && occupancy >= bus.capacity) {
+                    toast({ 
+                        title: "Ônibus Lotado", 
+                        description: `O veículo ${bus.name} já atingiu a capacidade máxima de ${bus.capacity} assentos ocupados.`,
+                        variant: "destructive" 
+                    });
+                    return;
+                }
+            }
+        }
+    }
+
     const updatedClients = trip.clients.map(c => 
         c.id === clientId ? { ...c, busId: busId === 'unassigned' ? undefined : busId, seatNumber: undefined } : c
     );
@@ -371,6 +455,21 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     if (trip.clients.some(c => c.id === clientToConfigure.id)) {
         toast({ title: "Cliente já está na viagem", variant: "destructive" });
         return;
+    }
+
+    if (selectedBusId !== 'unassigned') {
+        const bus = trip.buses?.find(b => b.id === selectedBusId);
+        if (bus) {
+            const occupancy = getBusOccupancy(selectedBusId);
+            if (occupancy >= bus.capacity) {
+                toast({ 
+                    title: "Ônibus Lotado", 
+                    description: `Não há assentos disponíveis no ${bus.name} para este novo passageiro.`,
+                    variant: "destructive" 
+                });
+                return;
+            }
+        }
     }
     
     const discountValue = parseFloat(discount);
