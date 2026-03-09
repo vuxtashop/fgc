@@ -19,8 +19,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useToast } from "@/hooks/use-toast"
 import { Separator } from "@/components/ui/separator"
@@ -33,10 +31,6 @@ interface TripAdvisorProps {
 export function TripAdvisor({ trip }: TripAdvisorProps) {
   const { toast } = useToast()
   
-  const [paperworkComplete, setPaperworkComplete] = useState(false);
-  const [paymentsComplete, setPaymentsComplete] = useState(false);
-  const [schedulingConflicts, setSchedulingConflicts] = useState(false);
-
   const [isLoading, setIsLoading] = useState(false)
   const [advice, setAdvice] = useState<AdviseTripOutput | null>(null)
 
@@ -75,9 +69,6 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
           pendingCount,
           totalReceived,
       },
-      paperworkComplete,
-      paymentsComplete,
-      schedulingConflicts,
     }
 
     try {
@@ -109,44 +100,24 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-6 pt-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4 rounded-xl border bg-muted/30 p-5">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4" /> Status Operacional
-                </h3>
-                <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                        <Label htmlFor="paperwork-complete" className="cursor-pointer">Documentação OK?</Label>
-                        <Switch id="paperwork-complete" checked={paperworkComplete} onCheckedChange={setPaperworkComplete} />
-                    </div>
-                    <div className="flex items-center justify-between">
-                        <Label htmlFor="payments-complete" className="cursor-pointer">Pagamentos OK?</Label>
-                        <Switch id="payments-complete" checked={paymentsComplete} onCheckedChange={setPaymentsComplete} />
-                    </div>
-                    <div className="flex items-center justify-between">
-                        <Label htmlFor="scheduling-conflicts" className="cursor-pointer">Conflitos de Agenda?</Label>
-                        <Switch id="scheduling-conflicts" checked={schedulingConflicts} onCheckedChange={setSchedulingConflicts} />
-                    </div>
+        <div className="rounded-xl border bg-muted/30 p-5">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-4">
+                <TrendingUp className="h-4 w-4" /> Dados Alimentados para Análise
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-3 border rounded-lg bg-background">
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase">Passageiros</p>
+                    <p className="text-lg font-bold flex items-center gap-1"><Users className="h-4 w-4 text-primary"/> {trip.clients.length}</p>
                 </div>
-            </div>
-
-            <div className="space-y-4 p-2">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4" /> Dados Alimentados
-                </h3>
-                <div className="grid grid-cols-2 gap-2">
-                    <div className="p-3 border rounded-lg bg-background">
-                        <p className="text-[10px] text-muted-foreground font-bold uppercase">Passageiros</p>
-                        <p className="text-lg font-bold flex items-center gap-1"><Users className="h-4 w-4 text-primary"/> {trip.clients.length}</p>
-                    </div>
-                    <div className="p-3 border rounded-lg bg-background">
-                        <p className="text-[10px] text-muted-foreground font-bold uppercase">Em Caixa</p>
-                        <p className="text-lg font-bold flex items-center gap-1 text-green-600"><Wallet className="h-4 w-4"/> OK</p>
-                    </div>
+                <div className="p-3 border rounded-lg bg-background">
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase">Financeiro</p>
+                    <p className="text-lg font-bold flex items-center gap-1 text-green-600"><Wallet className="h-4 w-4"/> Sincronizado</p>
                 </div>
-                <p className="text-[10px] text-muted-foreground italic">
-                    A IA analisará automaticamente as idades dos passageiros e o faturamento total da viagem.
-                </p>
+                <div className="p-3 border rounded-lg bg-background flex items-center">
+                    <p className="text-[10px] text-muted-foreground italic leading-tight">
+                        A IA analisará automaticamente as idades, destino e faturamento.
+                    </p>
+                </div>
             </div>
         </div>
         

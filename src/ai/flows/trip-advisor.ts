@@ -21,9 +21,6 @@ const AdviseTripInputSchema = z.object({
     pendingCount: z.number().describe('Quantidade de clientes com pendências.'),
     totalReceived: z.number().describe('Valor total já recebido em caixa.'),
   }),
-  paperworkComplete: z.boolean().describe('Status da documentação.'),
-  paymentsComplete: z.boolean().describe('Status geral dos pagamentos.'),
-  schedulingConflicts: z.boolean().describe('Se há conflitos de agenda.'),
 });
 
 export type AdviseTripInput = z.infer<typeof AdviseTripInputSchema>;
@@ -52,9 +49,6 @@ Analise os seguintes dados da viagem:
 - Total de Passageiros: {{{numberOfReservations}}}
 - Perfil Etário (Idades): {{#each clientAges}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
 - Estatísticas Financeiras: {{{paymentStats.paidCount}}} totalmente pagos, {{{paymentStats.pendingCount}}} com saldo a pagar. Total em caixa: R$ {{{paymentStats.totalReceived}}}
-- Status de Documentação: {{#if paperworkComplete}}OK{{else}}Pendente{{/if}}
-- Status de Pagamento Geral: {{#if paymentsComplete}}Finalizado{{else}}Em aberto{{/if}}
-- Conflitos Logísticos: {{#if schedulingConflicts}}Sim (Atenção!){{else}}Não{{/if}}
 
 Forneça uma análise estratégica rigorosa dividida nos seguintes pontos (use Markdown):
 
