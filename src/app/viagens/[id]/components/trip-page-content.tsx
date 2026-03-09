@@ -14,7 +14,7 @@ import dynamic from "next/dynamic";
 import { TripAdvisor } from "../trip-advisor";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { DollarSign, ListChecks, ShieldCheck, FileDown } from "lucide-react";
+import { DollarSign, ListChecks, ShieldCheck, FileDown, Cake, Bus } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { getClientTotalValue } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -86,6 +86,32 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
         </TabsContent>
 
         <TabsContent value="reservas">
+          <div className="flex flex-wrap gap-3 mb-4 no-print">
+             <Button asChild variant="outline" size="sm">
+                <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
+                    <ListChecks className="mr-2 h-4 w-4"/>
+                    Lista Presença
+                </Link>
+             </Button>
+             <Button asChild variant="outline" size="sm">
+                <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
+                    <ShieldCheck className="mr-2 h-4 w-4"/>
+                    Lista Seguro
+                </Link>
+             </Button>
+             <Button asChild variant="outline" size="sm">
+                <Link href={`/viagens/${trip.id}/lista-aniversariantes`} target="_blank">
+                    <Cake className="mr-2 h-4 w-4"/>
+                    Aniversariantes
+                </Link>
+             </Button>
+             <Button asChild variant="outline" size="sm">
+                <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
+                    <Bus className="mr-2 h-4 w-4"/>
+                    Mapa Ônibus
+                </Link>
+             </Button>
+          </div>
           <ClientList trip={trip} allClients={allClients} onClientListUpdate={handleClientListUpdate} />
         </TabsContent>
 
@@ -101,21 +127,9 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
                         Relatório Financeiro (PDF)
                     </Link>
                  </Button>
-                 <Button asChild variant="secondary">
-                    <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
-                        <ListChecks className="mr-2 h-4 w-4"/>
-                        Lista de Presença
-                    </Link>
-                 </Button>
-                 <Button asChild variant="secondary">
-                    <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
-                        <ShieldCheck className="mr-2 h-4 w-4"/>
-                        Lista Seguro
-                    </Link>
-                 </Button>
                  <Button onClick={handleExportXLS} variant="outline">
                     <FileDown className="mr-2 h-4 w-4"/>
-                    Exportar XLS
+                    Exportar XLS Financeiro
                 </Button>
             </div>
             <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="financial" />
