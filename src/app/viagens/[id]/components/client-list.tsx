@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -59,12 +59,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false)
   const [currentPaymentStatus, setCurrentPaymentStatus] = useState<PaymentStatus | undefined>(undefined)
+  
+  // Add Client Dialog states
   const [isAddClientDialogOpen, setIsAddClientDialogOpen] = useState(false);
   const [searchClientTerm, setSearchClientTerm] = useState('');
+  const [clientToConfigure, setClientToConfigure] = useState<Client | null>(null);
+  
+  // Configuration states for the new passenger
   const [isHalfPrice, setIsHalfPrice] = useState(false);
   const [hasInsurance, setHasInsurance] = useState(false);
   const [discount, setDiscount] = useState('');
   const [hotelValue, setHotelValue] = useState('');
+  
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [reservationFilter, setReservationFilter] = useState<ReservationStatus | 'all'>('all');
   const [viewMode, setViewMode] = useState<'list' | 'group'>('list');
@@ -77,8 +83,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [isGroupPaymentDialogOpen, setIsGroupPaymentDialogOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<TripClient[] | null>(null);
 
+  // Reset fields when opening the dialog or selecting a new client to link
   useEffect(() => {
     if (isAddClientDialogOpen) {
+        setSearchClientTerm('');
+        setClientToConfigure(null);
+        setIsHalfPrice(false);
+        setHasInsurance(false);
+        setDiscount('');
         setHotelValue((trip.hotelValue || 0).toString());
     }
   }, [isAddClientDialogOpen, trip.hotelValue]);
@@ -292,12 +304,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     toast({ title: "Status da Reserva Atualizado" });
   };
 
-  const handleAddClientToTrip = (clientToAdd: Client) => {
-    if (trip.clients.some(c => c.id === clientToAdd.id)) return;
+  const handleConfirmAddClient = () => {
+    if (!clientToConfigure) return;
+    if (trip.clients.some(c => c.id === clientToConfigure.id)) {
+        toast({ title: "Cliente já está na viagem", variant: "destructive" });
+        return;
+    }
+    
     const discountValue = parseFloat(discount);
     const hotelVal = parseFloat(hotelValue);
+    
     const clientWithDetails: TripClient = { 
-        ...clientToAdd, 
+        ...clientToConfigure, 
         isHalfPrice, 
         hasInsurance,
         discount: isNaN(discountValue) ? 0 : discountValue,
@@ -306,9 +324,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         reservationStatus: 'Confirmado',
         payments: []
     };
+    
     onClientListUpdate([...trip.clients, clientWithDetails]);
-    toast({ title: "Cliente Adicionado!" });
-    setSearchClientTerm('');
+    toast({ title: "Passageiro Adicionado!", description: `${clientToConfigure.name} foi vinculado à expedição.` });
+    setIsAddClientDialogOpen(false);
   }
 
   const handleRemoveClientFromTrip = (clientId: string) => {
@@ -425,7 +444,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   
   const availableClientsToAdd = useMemo(() => {
     const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    return allClients.filter(mc => !trip.clients.some(c => c.id === mc.id) && norm(mc.name).startsWith(norm(searchClientTerm)));
+    return allClients.filter(mc => !trip.clients.some(c => c.id === mc.id) && norm(mc.name).includes(norm(searchClientTerm)));
   }, [searchClientTerm, trip.clients, allClients]);
 
   const handleExportReservationsPDF = () => {
@@ -754,19 +773,136 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     
     <Dialog open={isAddClientDialogOpen} onOpenChange={setIsAddClientDialogOpen}>
         <DialogContent className="max-w-2xl">
-            <DialogHeader><DialogTitle>Adicionar Passageiro</DialogTitle></DialogHeader>
-            <div className="grid grid-cols-2 gap-4 my-4">
-                <div className="flex items-center space-x-2"><Checkbox id="isHalfPrice" checked={isHalfPrice} onCheckedChange={(c) => setIsHalfPrice(!!c)} /><label htmlFor="isHalfPrice" className="text-sm">Meia-entrada?</label></div>
-                <div className="flex items-center space-x-2"><Checkbox id="hasInsurance" checked={hasInsurance} onCheckedChange={(c) => setHasInsurance(!!c)} /><label htmlFor="hasInsurance" className="text-sm">Seguro Viagem?</label></div>
-                <div><Label>Desconto (R$)</Label><Input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
-                <div><Label>Valor Hotel (Controle)</Label><Input type="number" value={hotelValue} onChange={(e) => setHotelValue(e.target.value)} /></div>
-            </div>
-            <div className="relative my-4"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Buscar por nome..." className="pl-10" value={searchClientTerm} onChange={(e) => setSearchClientTerm(e.target.value)} /></div>
-            <div className="max-h-[250px] overflow-y-auto pr-2 space-y-1">
-                {availableClientsToAdd.map(client => (
-                    <div key={client.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted"><div><p className="font-medium">{client.name}</p><p className="text-xs text-muted-foreground">{client.cpf}</p></div><Button size="sm" onClick={() => handleAddClientToTrip(client)}>Vincular</Button></div>
-                ))}
-            </div>
+            <DialogHeader>
+                <DialogTitle>Adicionar Passageiro</DialogTitle>
+                <DialogDescription>
+                    {clientToConfigure 
+                        ? `Configure os detalhes da reserva para ${clientToConfigure.name}`
+                        : "Pesquise e selecione um cliente cadastrado para incluir nesta viagem."}
+                </DialogDescription>
+            </DialogHeader>
+
+            {!clientToConfigure ? (
+                <>
+                    <div className="relative my-4">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                            placeholder="Buscar por nome..." 
+                            className="pl-10" 
+                            value={searchClientTerm} 
+                            onChange={(e) => setSearchClientTerm(e.target.value)} 
+                        />
+                    </div>
+                    <div className="max-h-[350px] overflow-y-auto pr-2 space-y-1">
+                        {availableClientsToAdd.length > 0 ? (
+                            availableClientsToAdd.map(client => (
+                                <div key={client.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted border border-transparent hover:border-border transition-colors">
+                                    <div>
+                                        <p className="font-medium">{client.name}</p>
+                                        <p className="text-xs text-muted-foreground">{client.cpf ? `CPF: ${client.cpf}` : 'Sem CPF cadastrado'}</p>
+                                    </div>
+                                    <Button size="sm" onClick={() => setClientToConfigure(client)}>
+                                        Vincular
+                                    </Button>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="text-center text-muted-foreground py-8">Nenhum cliente disponível encontrado.</p>
+                        )}
+                    </div>
+                </>
+            ) : (
+                <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-4">
+                            <h4 className="font-semibold text-sm uppercase text-muted-foreground">Opções de Valor</h4>
+                            <div className="flex items-center space-x-2 rounded-md border p-3">
+                                <Checkbox 
+                                    id="isHalfPrice" 
+                                    checked={isHalfPrice} 
+                                    onCheckedChange={(c) => setIsHalfPrice(!!c)} 
+                                />
+                                <label htmlFor="isHalfPrice" className="text-sm font-medium leading-none cursor-pointer">
+                                    Meia-entrada?
+                                </label>
+                            </div>
+                            <div className="flex items-center space-x-2 rounded-md border p-3">
+                                <Checkbox 
+                                    id="hasInsurance" 
+                                    checked={hasInsurance} 
+                                    onCheckedChange={(c) => setHasInsurance(!!c)} 
+                                />
+                                <label htmlFor="hasInsurance" className="text-sm font-medium leading-none cursor-pointer">
+                                    Contratar Seguro Viagem?
+                                </label>
+                            </div>
+                        </div>
+                        <div className="space-y-4">
+                            <h4 className="font-semibold text-sm uppercase text-muted-foreground">Ajustes Financeiros</h4>
+                            <div className="space-y-2">
+                                <Label htmlFor="hotelValue">Valor Hotel (Controle Interno)</Label>
+                                <Input 
+                                    id="hotelValue"
+                                    type="number" 
+                                    value={hotelValue} 
+                                    onChange={(e) => setHotelValue(e.target.value)} 
+                                    placeholder="0.00"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="discount">Desconto (R$)</Label>
+                                <Input 
+                                    id="discount"
+                                    type="number" 
+                                    value={discount} 
+                                    onChange={(e) => setDiscount(e.target.value)} 
+                                    placeholder="0.00"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <Separator />
+                    
+                    <div className="bg-primary/5 p-4 rounded-lg border border-primary/10">
+                        <h4 className="text-sm font-bold mb-2">Resumo da Reserva:</h4>
+                        <div className="flex justify-between text-sm">
+                            <span>Valor Base:</span>
+                            <span>R$ {(isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue).toFixed(2)}</span>
+                        </div>
+                        {hasInsurance && (
+                            <div className="flex justify-between text-sm text-green-600">
+                                <span>Seguro Viagem:</span>
+                                <span>+ R$ {(trip.insuranceValue || 0).toFixed(2)}</span>
+                            </div>
+                        )}
+                        {parseFloat(discount) > 0 && (
+                            <div className="flex justify-between text-sm text-red-600">
+                                <span>Desconto:</span>
+                                <span>- R$ {parseFloat(discount).toFixed(2)}</span>
+                            </div>
+                        )}
+                        <Separator className="my-2" />
+                        <div className="flex justify-between font-bold">
+                            <span>Total a Pagar:</span>
+                            <span>R$ {(
+                                (isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue) +
+                                (hasInsurance ? (trip.insuranceValue || 0) : 0) -
+                                (isNaN(parseFloat(discount)) ? 0 : parseFloat(discount))
+                            ).toFixed(2)}</span>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="gap-2">
+                        <Button variant="ghost" onClick={() => setClientToConfigure(null)}>
+                            <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
+                        </Button>
+                        <Button onClick={handleConfirmAddClient}>
+                            <Check className="mr-2 h-4 w-4" /> Confirmar Inclusão
+                        </Button>
+                    </DialogFooter>
+                </div>
+            )}
         </DialogContent>
     </Dialog>
     </>
