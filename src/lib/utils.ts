@@ -7,6 +7,16 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Formats a number as Brazilian Real currency (R$ 1.234,56)
+ */
+export function formatCurrency(value: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value);
+}
+
+/**
  * Calculates the total value a client has to pay for a specific trip,
  * considering if they pay half price, any applicable discounts, and travel insurance.
  * @param client The client object, which may contain trip-specific details.

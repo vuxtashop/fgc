@@ -10,6 +10,7 @@ import { getTrips, getClients } from "@/lib/firebase/firestore";
 import type { Trip, Client } from "@/lib/types";
 import { Loader2 } from "lucide-react";
 import { differenceInYears, parse } from 'date-fns';
+import { formatCurrency } from "@/lib/utils";
 
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
 
@@ -103,7 +104,7 @@ export default function RelatoriosPage() {
                                         <ChartTooltip 
                                             cursor={false} 
                                             content={<ChartTooltipContent 
-                                                formatter={(value) => `R$ ${Number(value).toLocaleString('pt-BR')}`}
+                                                formatter={(value) => formatCurrency(Number(value))}
                                                 labelClassName="font-bold"
                                                 className="text-sm" 
                                             />} 

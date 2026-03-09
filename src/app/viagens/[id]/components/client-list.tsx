@@ -49,7 +49,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { getClientTotalValue } from "@/lib/utils"
+import { getClientTotalValue, formatCurrency } from "@/lib/utils"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
@@ -234,23 +234,23 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.text("Resumo Financeiro:", 20, 110);
     doc.setFontSize(12);
     let nextY = 117;
-    doc.text(`Valor Base: R$ ${baseValue.toFixed(2)}`, 22, nextY);
+    doc.text(`Valor Base: ${formatCurrency(baseValue)}`, 22, nextY);
     nextY += 7;
     if (insuranceValue > 0) {
-        doc.text(`Adicional Seguro Viagem: + R$ ${insuranceValue.toFixed(2)}`, 22, nextY);
+        doc.text(`Adicional Seguro Viagem: + ${formatCurrency(insuranceValue)}`, 22, nextY);
         nextY += 7;
     }
     if (discountValue > 0) {
-        doc.text(`Desconto: - R$ ${discountValue.toFixed(2)}`, 22, nextY);
+        doc.text(`Desconto: - ${formatCurrency(discountValue)}`, 22, nextY);
         nextY += 7;
     }
-    doc.text(`Valor Total: R$ ${totalValue.toFixed(2)}`, 22, nextY);
+    doc.text(`Valor Total: ${formatCurrency(totalValue)}`, 22, nextY);
     nextY += 7;
     doc.setTextColor(0, 128, 0);
-    doc.text(`Valor Pago: R$ ${amountPaid.toFixed(2)}`, 22, nextY);
+    doc.text(`Valor Pago: ${formatCurrency(amountPaid)}`, 22, nextY);
     nextY += 7;
     doc.setTextColor(255, 0, 0);
-    doc.text(`Saldo Devedor: R$ ${remainingBalance.toFixed(2)}`, 22, nextY);
+    doc.text(`Saldo Devedor: ${formatCurrency(remainingBalance)}`, 22, nextY);
     nextY += 7;
     doc.setTextColor(0, 0, 0);
 
@@ -260,7 +260,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         const paymentData = client.payments.map(p => [
             format(parseISO(p.date), "dd/MM/yyyy"), 
             p.type === 'insurance' ? 'Seguro' : 'Viagem',
-            `R$ ${p.amount.toFixed(2)}`
+            formatCurrency(p.amount)
         ]);
         (doc as any).autoTable({ startY: nextY + 15, head: [['Data', 'Tipo', 'Valor Pago']], body: paymentData, theme: 'striped' });
     }
@@ -286,9 +286,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       const paid = getAmountPaid(client);
       return [
         client.name,
-        `R$ ${total.toFixed(2)}`,
-        `R$ ${paid.toFixed(2)}`,
-        `R$ ${(total - paid).toFixed(2)}`
+        formatCurrency(total),
+        formatCurrency(paid),
+        formatCurrency(total - paid)
       ];
     });
 
@@ -300,7 +300,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       head: [['Nome', 'Valor Total', 'Valor Pago', 'Saldo']],
       body: tableData,
       theme: 'striped',
-      foot: [['TOTAL DO GRUPO', `R$ ${totalValue.toFixed(2)}`, `R$ ${totalPaid.toFixed(2)}`, `R$ ${(totalValue - totalPaid).toFixed(2)}`]]
+      foot: [['TOTAL DO GRUPO', formatCurrency(totalValue), formatCurrency(totalPaid), formatCurrency(totalValue - totalPaid)]]
     });
 
     doc.save(`recibo-grupo-${group[0].name.replace(/\s/g, '_')}.pdf`);
@@ -377,7 +377,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
     onClientListUpdate(updatedClients);
     setIsGroupPaymentDialogOpen(false);
-    toast({ title: "Pagamento de Grupo Adicionado", description: `Valor de R$ ${amountPerPerson.toFixed(2)} para cada integrante.` });
+    toast({ title: "Pagamento de Grupo Adicionado", description: `Valor de ${formatCurrency(amountPerPerson)} para cada integrante.` });
   };
 
   const handleRemovePayment = (paymentId: string) => {
@@ -638,8 +638,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         c.reservationStatus || 'Confirmado',
         getBusName(c.busId),
         c.paymentStatus || 'Pendente',
-        `R$ ${getClientTotalValue(c, trip).toFixed(2)}`,
-        `R$ ${getAmountPaid(c).toFixed(2)}`
+        formatCurrency(getClientTotalValue(c, trip)),
+        formatCurrency(getAmountPaid(c))
     ]);
 
     (doc as any).autoTable({
@@ -723,9 +723,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <Table>
                         <TableHeader><TableRow><TableHead></TableHead><TableHead className="text-right">Viagem</TableHead><TableHead className="text-right">Seguro</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
                         <TableBody>
-                            <TableRow><TableCell className="font-medium text-xs">Valor</TableCell><TableCell className="text-right text-xs">R$ {tripBaseValueWithDiscount.toFixed(2)}</TableCell><TableCell className="text-right text-xs">R$ {insuranceValue.toFixed(2)}</TableCell><TableCell className="text-right font-semibold text-xs">R$ {totalValue.toFixed(2)}</TableCell></TableRow>
-                            <TableRow><TableCell className="font-medium text-xs">Pago</TableCell><TableCell className="text-right text-green-600 text-xs">R$ {paidForTrip.toFixed(2)}</TableCell><TableCell className="text-right text-green-600 text-xs">R$ {paidForInsurance.toFixed(2)}</TableCell><TableCell className="text-right text-green-600 font-semibold text-xs">R$ {amountPaid.toFixed(2)}</TableCell></TableRow>
-                            <TableRow><TableCell className="font-medium text-xs">Saldo</TableCell><TableCell className="text-right text-red-600 text-xs">R$ {(tripBaseValueWithDiscount - paidForTrip).toFixed(2)}</TableCell><TableCell className="text-right text-red-600 text-xs">R$ {(insuranceValue - paidForInsurance).toFixed(2)}</TableCell><TableCell className="text-right text-red-600 font-bold text-xs">R$ {remainingBalance.toFixed(2)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Valor</TableCell><TableCell className="text-right text-xs">{formatCurrency(tripBaseValueWithDiscount)}</TableCell><TableCell className="text-right text-xs">{formatCurrency(insuranceValue)}</TableCell><TableCell className="text-right font-semibold text-xs">{formatCurrency(totalValue)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Pago</TableCell><TableCell className="text-right text-green-600 text-xs">{formatCurrency(paidForTrip)}</TableCell><TableCell className="text-right text-green-600 text-xs">{formatCurrency(paidForInsurance)}</TableCell><TableCell className="text-right text-green-600 font-semibold text-xs">{formatCurrency(amountPaid)}</TableCell></TableRow>
+                            <TableRow><TableCell className="font-medium text-xs">Saldo</TableCell><TableCell className="text-right text-red-600 text-xs">{formatCurrency(tripBaseValueWithDiscount - paidForTrip)}</TableCell><TableCell className="text-right text-red-600 text-xs">{formatCurrency(insuranceValue - paidForInsurance)}</TableCell><TableCell className="text-right text-red-600 font-bold text-xs">{formatCurrency(remainingBalance)}</TableCell></TableRow>
                         </TableBody>
                     </Table>
                 </div>
@@ -1032,7 +1032,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         {selectedClient?.payments?.map(payment => (
                             <div key={payment.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded-md">
                                 <div>
-                                    <p className="font-semibold">R$ {payment.amount.toFixed(2)} {payment.type === 'insurance' && <Badge variant="outline" className="ml-2 text-[10px] py-0 border-green-600 text-green-600">Seguro</Badge>}</p>
+                                    <p className="font-semibold">{formatCurrency(payment.amount)} {payment.type === 'insurance' && <Badge variant="outline" className="ml-2 text-[10px] py-0 border-green-600 text-green-600">Seguro</Badge>}</p>
                                     <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
                                 </div>
                                 <AlertDialog>
@@ -1043,7 +1043,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <AlertDialogHeader>
                                             <AlertDialogTitle>Excluir Registro de Pagamento?</AlertDialogTitle>
                                             <AlertDialogDescription>
-                                                Esta ação irá remover permanentemente o registro de pagamento de R$ {payment.amount.toFixed(2)} do histórico.
+                                                Esta ação irá remover permanentemente o registro de pagamento de {formatCurrency(payment.amount)} do histórico.
                                             </AlertDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
@@ -1085,7 +1085,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                   <Input type="number" value={newPaymentAmount} onChange={(e) => setNewPaymentAmount(e.target.value)} placeholder="0.00" />
                   {newPaymentAmount && selectedGroup && (
                     <p className="text-xs text-muted-foreground">
-                      Cada integrante receberá um pagamento de <strong>R$ {(parseFloat(newPaymentAmount) / selectedGroup.length).toFixed(2)}</strong>.
+                      Cada integrante receberá um pagamento de <strong>{formatCurrency(parseFloat(newPaymentAmount) / selectedGroup.length)}</strong>.
                     </p>
                   )}
                 </div>
@@ -1239,28 +1239,28 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         <h4 className="text-sm font-bold mb-2">Resumo da Reserva:</h4>
                         <div className="flex justify-between text-sm">
                             <span>Valor Base:</span>
-                            <span>R$ {(isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue).toFixed(2)}</span>
+                            <span>{formatCurrency(isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue)}</span>
                         </div>
                         {hasInsurance && (
                             <div className="flex justify-between text-sm text-green-600">
                                 <span>Seguro Viagem:</span>
-                                <span>+ R$ {(trip.insuranceValue || 0).toFixed(2)}</span>
+                                <span>+ {formatCurrency(trip.insuranceValue || 0)}</span>
                             </div>
                         )}
                         {parseFloat(discount) > 0 && (
                             <div className="flex justify-between text-sm text-red-600">
                                 <span>Desconto:</span>
-                                <span>- R$ {parseFloat(discount).toFixed(2)}</span>
+                                <span>- {formatCurrency(parseFloat(discount))}</span>
                             </div>
                         )}
                         <Separator className="my-2" />
                         <div className="flex justify-between font-bold">
                             <span>Total a Pagar:</span>
-                            <span>R$ {(
+                            <span>{formatCurrency(
                                 (isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue) +
                                 (hasInsurance ? (trip.insuranceValue || 0) : 0) -
                                 (isNaN(parseFloat(discount)) ? 0 : parseFloat(discount))
-                            ).toFixed(2)}</span>
+                            )}</span>
                         </div>
                     </div>
 

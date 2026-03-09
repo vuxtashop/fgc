@@ -174,7 +174,7 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
                     <FormItem>
                         <FormLabel>Valor por Pessoa (Inteira)</FormLabel>
                         <FormControl>
-                        <Input type="number" placeholder="2500.00" {...field} />
+                        <Input type="number" placeholder="2.500,00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -187,7 +187,7 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
                     <FormItem>
                         <FormLabel>Valor por Pessoa (Meia)</FormLabel>
                         <FormControl>
-                        <Input type="number" placeholder="1250.00" {...field} />
+                        <Input type="number" placeholder="1.250,00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -200,7 +200,7 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
                     <FormItem>
                         <FormLabel>Valor do Hotel (Opcional)</FormLabel>
                         <FormControl>
-                        <Input type="number" placeholder="800.00" {...field} />
+                        <Input type="number" placeholder="800,00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -213,7 +213,7 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
                     <FormItem>
                         <FormLabel>Valor do Seguro (Opcional)</FormLabel>
                         <FormControl>
-                        <Input type="number" placeholder="150.00" {...field} />
+                        <Input type="number" placeholder="150,00" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>

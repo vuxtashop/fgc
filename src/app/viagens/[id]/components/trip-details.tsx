@@ -20,7 +20,7 @@ import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { EditTripForm } from "./edit-trip-form"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { getClientTotalValue } from "@/lib/utils"
+import { getClientTotalValue, formatCurrency } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -283,7 +283,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
                 {payments.map(p => (
                     <div key={p.id} className="flex items-center justify-between bg-muted/40 border rounded px-2 py-1 text-[11px]">
-                        <span className="font-semibold text-green-700">R$ {p.amount.toFixed(2)}</span>
+                        <span className="font-semibold text-green-700">{formatCurrency(p.amount)}</span>
                         <div className="flex items-center gap-2">
                             <span className="text-muted-foreground">{format(parseISO(p.date), "dd/MM/yy")}</span>
                             <AlertDialog>
@@ -300,7 +300,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                     <AlertDialogHeader>
                                         <AlertDialogTitle>Remover Pagamento?</AlertDialogTitle>
                                         <AlertDialogDescription>
-                                            Tem certeza que deseja excluir o registro de pagamento de R$ {p.amount.toFixed(2)} do dia {format(parseISO(p.date), "dd/MM/yyyy")}?
+                                            Tem certeza que deseja excluir o registro de pagamento de {formatCurrency(p.amount)} do dia {format(parseISO(p.date), "dd/MM/yyyy")}?
                                         </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
@@ -340,10 +340,10 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-y-4 text-sm">
                 <p><strong>Destino:</strong> {trip.destination}</p>
                 <p><strong>Período:</strong> {format(new Date(trip.startDate), "PPP", { locale: ptBR })} a {format(new Date(trip.endDate), "PPP", { locale: ptBR })}</p>
-                <p><strong>Valor (Inteira):</strong> R$ {trip.estimatedValue.toFixed(2)}</p>
-                <p><strong>Valor (Meia):</strong> R$ {(trip.halfPriceValue || 0).toFixed(2)}</p>
-                <p><strong>Valor Hotel (Padrão):</strong> R$ {(trip.hotelValue || 0).toFixed(2)}</p>
-                <p><strong>Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
+                <p><strong>Valor (Inteira):</strong> {formatCurrency(trip.estimatedValue)}</p>
+                <p><strong>Valor (Meia):</strong> {formatCurrency(trip.halfPriceValue || 0)}</p>
+                <p><strong>Valor Hotel (Padrão):</strong> {formatCurrency(trip.hotelValue || 0)}</p>
+                <p><strong>Seguro Viagem:</strong> {formatCurrency(trip.insuranceValue || 0)}</p>
                 <p><strong>Total de Reservas:</strong> {trip.clients.length}</p>
             </CardContent>
         </Card>
@@ -380,7 +380,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                 <div className="flex flex-wrap items-center gap-2 p-3 rounded-md border bg-muted/20">
                     <div className="flex-1 min-w-[200px]">
                         <p className="font-medium">Custo Estimado do Hotel (Soma das Reservas)</p>
-                        <p className="text-sm text-muted-foreground">Total: R$ {totalHotelCost.toFixed(2)} | Pago ao Hotel: <span className="text-green-600">R$ {totalHotelPaid.toFixed(2)}</span></p>
+                        <p className="text-sm text-muted-foreground">Total: {formatCurrency(totalHotelCost)} | Pago ao Hotel: <span className="text-green-600">{formatCurrency(totalHotelPaid)}</span></p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                         <Badge variant={getStatusVariant(hotelPaymentStatus)}>{hotelPaymentStatus}</Badge>
@@ -411,7 +411,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
                                 <div className="flex-1 min-w-[180px]">
                                     <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
-                                    <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600">R$ {getAmountPaid(partner).toFixed(2)}</span></p>
+                                    <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600">{formatCurrency(getAmountPaid(partner))}</span></p>
                                 </div>
                                 <div className="flex items-center gap-3 flex-wrap">
                                     <div className="w-28">
@@ -483,7 +483,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
                                 <div className="flex-1 min-w-[200px]">
                                     <p className="font-medium">{cost.description}</p>
-                                    <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600">R$ {getAmountPaid(cost).toFixed(2)}</span></p>
+                                    <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600">{formatCurrency(getAmountPaid(cost))}</span></p>
                                 </div>
                                 <div className="flex items-center gap-3 flex-wrap">
                                     <div className="w-28">
@@ -541,17 +541,17 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                     <div className="space-y-3">
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Recebido dos Clientes</span>
-                            <span className="font-medium text-green-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
+                            <span className="font-medium text-green-600">{formatCurrency(totalReceivedFromTrip)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Pago aos Fornecedores</span>
-                            <span className="font-medium text-red-600">- R$ {totalPaidToSuppliers.toFixed(2)}</span>
+                            <span className="font-medium text-red-600">- {formatCurrency(totalPaidToSuppliers)}</span>
                         </div>
                         <Separator className="my-2" />
                         <div className="flex justify-between items-center bg-muted/20 p-3 rounded-md">
                             <span className="text-xs font-bold uppercase tracking-wider">Saldo Atual em Caixa</span>
                             <span className={`text-xl font-bold ${totalReceivedFromTrip - totalPaidToSuppliers >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                R$ {(totalReceivedFromTrip - totalPaidToSuppliers).toFixed(2)}
+                                {formatCurrency(totalReceivedFromTrip - totalPaidToSuppliers)}
                             </span>
                         </div>
                     </div>
@@ -563,17 +563,17 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                     <div className="space-y-3">
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Receita Total Esperada</span>
-                            <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
+                            <span className="font-medium">{formatCurrency(estimatedRevenue)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Custo Operacional Total</span>
-                            <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
+                            <span className="font-medium text-red-600">- {formatCurrency(totalCost)}</span>
                         </div>
                         <Separator className="my-2" />
                         <div className="flex justify-between items-center bg-primary/10 p-3 rounded-md border border-primary/20">
                             <span className="text-xs font-bold uppercase tracking-wider">Lucro Líquido Estimado</span>
                             <span className={`text-xl font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                R$ {estimatedProfit.toFixed(2)}
+                                {formatCurrency(estimatedProfit)}
                             </span>
                         </div>
                     </div>
@@ -617,7 +617,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             selectedCostItem.payments.map(payment => (
                                 <div key={payment.id} className="flex items-center justify-between text-sm p-2 bg-muted/50 rounded-md">
                                     <div>
-                                        <p className="font-semibold">R$ {payment.amount.toFixed(2)}</p>
+                                        <p className="font-semibold">{formatCurrency(payment.amount)}</p>
                                         <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
                                     </div>
                                     <AlertDialog>
@@ -630,7 +630,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                             <AlertDialogHeader>
                                                 <AlertDialogTitle>Excluir Pagamento?</AlertDialogTitle>
                                                 <AlertDialogDescription>
-                                                    Tem certeza que deseja remover este pagamento de R$ {payment.amount.toFixed(2)} do histórico?
+                                                    Tem certeza que deseja remover este pagamento de {formatCurrency(payment.amount)} do histórico?
                                                 </AlertDialogDescription>
                                             </AlertDialogHeader>
                                             <AlertDialogFooter>

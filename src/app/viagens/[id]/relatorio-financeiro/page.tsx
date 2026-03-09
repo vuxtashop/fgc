@@ -12,7 +12,7 @@ import { Loader2, Printer, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById } from "@/lib/firebase/firestore";
-import { getClientTotalValue } from "@/lib/utils";
+import { getClientTotalValue, formatCurrency } from "@/lib/utils";
 
 export default function RelatorioFinanceiroPage({ params }: { params: { id: string } }) {
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -165,10 +165,10 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                                             <span>Não</span>
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-right">{client.totalValue.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right text-green-600">{client.amountPaid.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">{formatCurrency(client.totalValue)}</TableCell>
+                                    <TableCell className="text-right text-green-600">{formatCurrency(client.amountPaid)}</TableCell>
                                     <TableCell className={`text-right font-medium ${client.remainingBalance > 0 ? 'text-red-600' : ''}`}>
-                                        {client.remainingBalance.toFixed(2)}
+                                        {formatCurrency(client.remainingBalance)}
                                     </TableCell>
                                 </TableRow>
                             ))
@@ -183,9 +183,9 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                     <TableFooter>
                         <TableRow>
                             <TableHead colSpan={2}>Total</TableHead>
-                            <TableHead className="text-right">R$ {totalClientsValue.toFixed(2)}</TableHead>
-                            <TableHead className="text-right">R$ {totalClientsPaid.toFixed(2)}</TableHead>
-                            <TableHead className="text-right">R$ {totalClientsRemaining.toFixed(2)}</TableHead>
+                            <TableHead className="text-right">{formatCurrency(totalClientsValue)}</TableHead>
+                            <TableHead className="text-right">{formatCurrency(totalClientsPaid)}</TableHead>
+                            <TableHead className="text-right">{formatCurrency(totalClientsRemaining)}</TableHead>
                         </TableRow>
                     </TableFooter>
                 </Table>
@@ -199,25 +199,25 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
             <CardContent className="space-y-3">
                 <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">Receita Estimada (Viagem)</span>
-                    <span className="font-medium">R$ {estimatedRevenue.toFixed(2)}</span>
+                    <span className="font-medium">{formatCurrency(estimatedRevenue)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">Valor Recebido (Clientes)</span>
-                    <span className="font-medium text-blue-600">R$ {totalReceivedFromTrip.toFixed(2)}</span>
+                    <span className="font-medium text-blue-600">{formatCurrency(totalReceivedFromTrip)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">Custo Total Operacional (Soma das Reservas + Parceiros)</span>
-                    <span className="font-medium text-red-600">- R$ {totalCost.toFixed(2)}</span>
+                    <span className="font-medium text-red-600">- {formatCurrency(totalCost)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">Saldo a Pagar ao Hotel e Parceiros</span>
-                    <span className="font-medium text-red-600">- R$ {pendingToPay.toFixed(2)}</span>
+                    <span className="font-medium text-red-600">- {formatCurrency(pendingToPay)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between items-center text-base">
                     <span className="font-semibold">Lucro Estimado</span>
                     <span className={`font-bold ${estimatedProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        R$ {estimatedProfit.toFixed(2)}
+                        {formatCurrency(estimatedProfit)}
                     </span>
                 </div>
             </CardContent>
