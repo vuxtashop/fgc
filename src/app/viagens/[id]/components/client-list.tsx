@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select"
 import { useState, useMemo, useEffect } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -639,23 +639,34 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const areAllSelected = sectionClients.length > 0 && sectionClients.every(c => selectedIds.includes(c.id));
 
     return (
-      <div className="space-y-4 mb-8">
-        <div className="flex items-center justify-between border-b pb-2">
-            <div className="flex items-center gap-3">
+      <Collapsible className="mb-6 border rounded-lg overflow-hidden bg-card shadow-sm" defaultOpen={false}>
+        <div className="flex items-center px-4 py-3 bg-muted/20 border-b">
+            <div className="flex items-center gap-3 mr-4">
                 <Checkbox 
                     id={`select-all-${title}`}
                     checked={areAllSelected}
                     onCheckedChange={() => handleSelectAll(sectionClients)}
                 />
-                <h3 className="text-lg font-bold uppercase tracking-tight">{title} <Badge variant="secondary" className="ml-2">{sectionClients.length}</Badge></h3>
             </div>
+            <CollapsibleTrigger className="flex-1 flex items-center justify-between hover:opacity-80 transition-opacity">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    {title} 
+                    <Badge variant="outline" className="font-mono bg-background">{sectionClients.length}</Badge>
+                </h3>
+                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <span>Clique para ver</span>
+                    <ChevronRight className="h-4 w-4 transition-transform duration-200 data-[state=open]:rotate-90" />
+                </div>
+            </CollapsibleTrigger>
         </div>
-        <div className="rounded-md border">
-            <Accordion type="single" collapsible className="w-full">
-                {sectionClients.map(client => renderClientItem(client))}
-            </Accordion>
-        </div>
-      </div>
+        <CollapsibleContent>
+            <div className="bg-background">
+                <Accordion type="single" collapsible className="w-full">
+                    {sectionClients.map(client => renderClientItem(client))}
+                </Accordion>
+            </div>
+        </CollapsibleContent>
+      </Collapsible>
     );
   }
 
