@@ -147,7 +147,7 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
 
             const getRow = (idx: number) => Math.floor(idx / 4);
             
-            // Level 1: Same pair
+            // Level 1: Poltrona ao lado (mesmo par, não atravessa o corredor)
             for (const idx of occupiedIndices) {
                 const partnerIndex = idx + (idx % 2 === 0 ? 1 : -1);
                 if (partnerIndex >= 0 && partnerIndex < totalSeats && map[partnerIndex] === undefined) {
@@ -155,18 +155,29 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                 }
             }
 
-            // Level 2: Same row
+            // Level 2: Poltrona imediatamente à frente ou atrás (mesmo lado do corredor)
             for (const idx of occupiedIndices) {
-                const rowStart = getRow(idx) * 4;
-                for (let i = 0; i < 4; i++) {
-                    const checkIdx = rowStart + i;
-                    if (checkIdx >= 0 && checkIdx < totalSeats && map[checkIdx] === undefined) {
-                        return checkIdx;
+                const neighbors = [idx - 4, idx + 4];
+                for (const nIdx of neighbors) {
+                    if (nIdx >= 0 && nIdx < totalSeats && map[nIdx] === undefined) {
+                        return nIdx;
                     }
                 }
             }
 
-            // Level 3: Nearest Row
+            // Level 3: Outro lado do corredor na mesma fileira
+            for (const idx of occupiedIndices) {
+                const rowStart = getRow(idx) * 4;
+                const sideStart = idx % 4 < 2 ? 2 : 0;
+                const otherSideIndices = [rowStart + sideStart, rowStart + sideStart + 1];
+                for (const osIdx of otherSideIndices) {
+                    if (osIdx >= 0 && osIdx < totalSeats && map[osIdx] === undefined) {
+                        return osIdx;
+                    }
+                }
+            }
+
+            // Level 4: Fileira mais próxima (fallback geral)
             let bestIdx = -1;
             let minDistance = Infinity;
             for (let i = 0; i < totalSeats; i++) {
@@ -196,7 +207,7 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
         const groups = groupClients(confirmedClients);
 
         // 2. For groups that have at least one person placed manually, 
-        // try to place the rest of the group members near them.
+        // try to place the rest of the group members near them using the proximity levels.
         groups.forEach(group => {
             const placedInGroup = group.filter(c => placedIds.has(c.id));
             if (placedInGroup.length > 0 && placedInGroup.length < group.length) {
@@ -225,16 +236,41 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
             return a[0].name.localeCompare(b[0].name);
         });
 
-        const flatRemaining = sortedFloatingGroups.flat();
+        // 4. Fill empty slots with remaining people group by group
+        sortedFloatingGroups.forEach(group => {
+            group.forEach((client) => {
+                const alreadyPlaced = group.filter(c => placedIds.has(c.id));
+                let targetIdx = -1;
 
-        // 4. Fill empty slots with remaining people
-        let currentRemainingIdx = 0;
-        for (let i = 0; i < totalSeats; i++) {
-            if (map[i] === undefined && currentRemainingIdx < flatRemaining.length) {
-                map[i] = flatRemaining[currentRemainingIdx];
-                currentRemainingIdx++;
-            }
-        }
+                if (alreadyPlaced.length > 0) {
+                    targetIdx = findBestSeatNear(alreadyPlaced);
+                } else {
+                    // Para o primeiro do grupo, tenta achar um assento que tenha o par livre
+                    // Isso evita que um grupo comece em uma poltrona "sozinha" (ex: poltrona 14 ou 15)
+                    if (group.length > 1) {
+                        for (let i = 0; i < totalSeats; i++) {
+                            if (map[i] === undefined) {
+                                const partnerIdx = i + (i % 2 === 0 ? 1 : -1);
+                                if (partnerIdx >= 0 && partnerIdx < totalSeats && map[partnerIdx] === undefined) {
+                                    targetIdx = i;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Se não achou início ideal ou é passageiro solo, pega a primeira disponível
+                    if (targetIdx === -1) {
+                        targetIdx = map.findIndex(m => m === undefined);
+                    }
+                }
+
+                if (targetIdx !== -1) {
+                    map[targetIdx] = client;
+                    placedIds.add(client.id);
+                }
+            });
+        });
 
         return map;
     }, [trip]);
