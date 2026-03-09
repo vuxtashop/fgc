@@ -18,6 +18,7 @@ import { DollarSign, ListChecks, ShieldCheck, FileDown, Cake, Bus } from "lucide
 import * as XLSX from 'xlsx';
 import { getClientTotalValue } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { BusManagement } from "./bus-management";
 
 const TripDetails = dynamic(() => import('./trip-details').then(mod => mod.TripDetails));
 const ClientList = dynamic(() => import('./client-list').then(mod => mod.ClientList));
@@ -73,9 +74,10 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
 
   return (
       <Tabs defaultValue="details" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 md:w-[600px] mb-6">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 md:w-[750px] mb-6">
           <TabsTrigger value="details">Detalhes</TabsTrigger>
           <TabsTrigger value="reservas">Reservas</TabsTrigger>
+          <TabsTrigger value="onibus">Ônibus</TabsTrigger>
           <TabsTrigger value="custos">Custos</TabsTrigger>
           <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
         </TabsList>
@@ -105,14 +107,20 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
                     Aniversariantes
                 </Link>
              </Button>
-             <Button asChild variant="outline" size="sm">
-                <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
-                    <Bus className="mr-2 h-4 w-4"/>
-                    Mapa Ônibus
-                </Link>
-             </Button>
           </div>
           <ClientList trip={trip} allClients={allClients} onClientListUpdate={handleClientListUpdate} />
+        </TabsContent>
+
+        <TabsContent value="onibus">
+            <div className="flex flex-wrap gap-3 mb-4 no-print">
+                <Button asChild variant="outline" size="sm">
+                    <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
+                        <Bus className="mr-2 h-4 w-4"/>
+                        Mapa Geral de Ônibus
+                    </Link>
+                </Button>
+            </div>
+            <BusManagement trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
 
         <TabsContent value="custos">

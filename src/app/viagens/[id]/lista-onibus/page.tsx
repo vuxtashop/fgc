@@ -3,9 +3,9 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { notFound } from "next/navigation";
-import type { Trip, TripClient } from "@/lib/types";
+import type { Trip, TripClient, Bus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Loader2, Printer, Bus, Accessibility, Edit2, Info } from "lucide-react";
+import { Loader2, Printer, Bus as BusIcon, Accessibility, Edit2, Info } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getTripById, updateTrip } from "@/lib/firebase/firestore";
@@ -126,75 +126,41 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
         }
     };
 
-    const seatedParticipantsMap = useMemo(() => {
-        if (!trip) return [];
-        const totalSeats = Math.max(trip.maxReservations || 44, 44);
-        const map: (TripClient | undefined)[] = new Array(totalSeats).fill(undefined);
-
-        const confirmedClients = trip.clients.filter(c => 
-            !c.reservationStatus || c.reservationStatus === 'Confirmado'
+    const renderBusMap = (bus: Bus) => {
+        const confirmedClients = (trip?.clients || []).filter(c => 
+            c.busId === bus.id && (!c.reservationStatus || c.reservationStatus === 'Confirmado')
         );
 
+        const totalSeats = bus.capacity;
+        const map: (TripClient | undefined)[] = new Array(totalSeats).fill(undefined);
         const placedIds = new Set<string>();
 
-        // Helper to find the best available seat near a set of placed clients
+        // Lógica de posicionamento (mesma de antes, mas filtrada por busId)
         const findBestSeatNear = (placedInGrp: TripClient[]) => {
             const occupiedIndices = placedInGrp
                 .map(c => map.findIndex(m => m?.id === c.id))
                 .filter(idx => idx !== -1);
 
             if (occupiedIndices.length === 0) return -1;
-
             const getRow = (idx: number) => Math.floor(idx / 4);
             
-            // Level 1: Poltrona ao lado (mesmo par, não atravessa o corredor)
             for (const idx of occupiedIndices) {
                 const partnerIndex = idx + (idx % 2 === 0 ? 1 : -1);
-                if (partnerIndex >= 0 && partnerIndex < totalSeats && map[partnerIndex] === undefined) {
-                    return partnerIndex;
-                }
+                if (partnerIndex >= 0 && partnerIndex < totalSeats && map[partnerIndex] === undefined) return partnerIndex;
             }
-
-            // Level 2: Poltrona imediatamente à frente ou atrás (mesmo lado do corredor)
             for (const idx of occupiedIndices) {
                 const neighbors = [idx - 4, idx + 4];
-                for (const nIdx of neighbors) {
-                    if (nIdx >= 0 && nIdx < totalSeats && map[nIdx] === undefined) {
-                        return nIdx;
-                    }
-                }
+                for (const nIdx of neighbors) if (nIdx >= 0 && nIdx < totalSeats && map[nIdx] === undefined) return nIdx;
             }
-
-            // Level 3: Outro lado do corredor na mesma fileira
             for (const idx of occupiedIndices) {
                 const rowStart = getRow(idx) * 4;
                 const sideStart = idx % 4 < 2 ? 2 : 0;
                 const otherSideIndices = [rowStart + sideStart, rowStart + sideStart + 1];
-                for (const osIdx of otherSideIndices) {
-                    if (osIdx >= 0 && osIdx < totalSeats && map[osIdx] === undefined) {
-                        return osIdx;
-                    }
-                }
+                for (const osIdx of otherSideIndices) if (osIdx >= 0 && osIdx < totalSeats && map[osIdx] === undefined) return osIdx;
             }
-
-            // Level 4: Fileira mais próxima (fallback geral)
-            let bestIdx = -1;
-            let minDistance = Infinity;
-            for (let i = 0; i < totalSeats; i++) {
-                if (map[i] === undefined) {
-                    for (const occ of occupiedIndices) {
-                        const dist = Math.abs(getRow(i) - getRow(occ));
-                        if (dist < minDistance) {
-                            minDistance = dist;
-                            bestIdx = i;
-                        }
-                    }
-                }
-            }
-            return bestIdx;
+            return map.findIndex(m => m === undefined);
         };
 
-        // 1. Place all people with manual seat numbers first
         confirmedClients.forEach(client => {
             if (client.seatNumber && client.seatNumber > 0 && client.seatNumber <= totalSeats) {
                 if (map[client.seatNumber - 1] === undefined) {
@@ -205,14 +171,10 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
         });
 
         const groups = groupClients(confirmedClients);
-
-        // 2. For groups that have at least one person placed manually, 
-        // try to place the rest of the group members near them using the proximity levels.
         groups.forEach(group => {
             const placedInGroup = group.filter(c => placedIds.has(c.id));
             if (placedInGroup.length > 0 && placedInGroup.length < group.length) {
-                const unplacedInGroup = group.filter(c => !placedIds.has(c.id));
-                unplacedInGroup.forEach(client => {
+                group.filter(c => !placedIds.has(c.id)).forEach(client => {
                     const targetIdx = findBestSeatNear(placedInGroup);
                     if (targetIdx !== -1) {
                         map[targetIdx] = client;
@@ -223,30 +185,24 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
             }
         });
 
-        // 3. Handle floating groups (no manual seats)
-        const floatingGroups = groups
+        const sortedFloatingGroups = groups
             .map(g => g.filter(c => !placedIds.has(c.id)))
-            .filter(g => g.length > 0);
+            .filter(g => g.length > 0)
+            .sort((a, b) => {
+                const aHasPcd = a.some(c => c.hasDisability);
+                const bHasPcd = b.some(c => c.hasDisability);
+                if (aHasPcd && !bHasPcd) return -1;
+                if (!aHasPcd && bHasPcd) return 1;
+                return a[0].name.localeCompare(b[0].name);
+            });
 
-        const sortedFloatingGroups = floatingGroups.sort((a, b) => {
-            const aHasPcd = a.some(c => c.hasDisability);
-            const bHasPcd = b.some(c => c.hasDisability);
-            if (aHasPcd && !bHasPcd) return -1;
-            if (!aHasPcd && bHasPcd) return 1;
-            return a[0].name.localeCompare(b[0].name);
-        });
-
-        // 4. Fill empty slots with remaining people group by group
         sortedFloatingGroups.forEach(group => {
             group.forEach((client) => {
                 const alreadyPlaced = group.filter(c => placedIds.has(c.id));
                 let targetIdx = -1;
-
                 if (alreadyPlaced.length > 0) {
                     targetIdx = findBestSeatNear(alreadyPlaced);
                 } else {
-                    // Para o primeiro do grupo, tenta achar um assento que tenha o par livre
-                    // Isso evita que um grupo comece em uma poltrona "sozinha" (ex: poltrona 14 ou 15)
                     if (group.length > 1) {
                         for (let i = 0; i < totalSeats; i++) {
                             if (map[i] === undefined) {
@@ -258,13 +214,8 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                             }
                         }
                     }
-                    
-                    // Se não achou início ideal ou é passageiro solo, pega a primeira disponível
-                    if (targetIdx === -1) {
-                        targetIdx = map.findIndex(m => m === undefined);
-                    }
+                    if (targetIdx === -1) targetIdx = map.findIndex(m => m === undefined);
                 }
-
                 if (targetIdx !== -1) {
                     map[targetIdx] = client;
                     placedIds.add(client.id);
@@ -272,17 +223,57 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
             });
         });
 
-        return map;
-    }, [trip]);
+        const rows = [];
+        for (let i = 0; i < Math.ceil(totalSeats / 4); i++) {
+            rows.push(map.slice(i * 4, i * 4 + 4));
+        }
+
+        return (
+            <div key={bus.id} className="mb-20 page-break-after-always">
+                <div className="flex items-center gap-3 mb-6">
+                    <div className="p-3 bg-primary text-primary-foreground rounded-lg">
+                        <BusIcon className="h-6 w-6" />
+                    </div>
+                    <div>
+                        <h2 className="text-2xl font-bold">{bus.name}</h2>
+                        <p className="text-muted-foreground">{confirmedClients.length} de {bus.capacity} Lugares Ocupados</p>
+                    </div>
+                </div>
+
+                <div className="max-w-3xl mx-auto border-4 border-muted rounded-t-[4rem] p-8 pb-20 relative bg-card shadow-sm bus-container">
+                    <div className="absolute top-6 left-1/2 -translate-x-1/2 flex flex-col items-center">
+                        <BusIcon className="h-10 w-10 text-muted-foreground mb-1" />
+                        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground border-b-2 border-muted pb-1">Frente / Motorista</span>
+                    </div>
+                    
+                    <div className="mt-20 space-y-3">
+                        {rows.map((row, rowIndex) => (
+                            <div key={rowIndex} className="flex justify-between items-stretch gap-4 md:gap-6">
+                                <div className="flex gap-2 flex-1">
+                                    <Seat client={row[0]} number={rowIndex * 4 + 1} onClick={row[0] ? () => handleOpenEdit(row[0]) : undefined} />
+                                    <Seat client={row[1]} number={rowIndex * 4 + 2} onClick={row[1] ? () => handleOpenEdit(row[1]) : undefined} />
+                                </div>
+                                <div className="w-8 md:w-12 flex flex-col items-center justify-center">
+                                    {rowIndex === 0 && <span className="text-[8px] font-black text-muted-foreground/40 uppercase mb-1">C</span>}
+                                    <div className="flex-1 w-px bg-muted/20 border-dashed border-l" />
+                                </div>
+                                <div className="flex gap-2 flex-1">
+                                    <Seat client={row[2]} number={rowIndex * 4 + 3} onClick={row[2] ? () => handleOpenEdit(row[2]) : undefined} />
+                                    <Seat client={row[3]} number={rowIndex * 4 + 4} onClick={row[3] ? () => handleOpenEdit(row[3]) : undefined} />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        );
+    };
 
     if (isLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     if (!trip) notFound();
 
-    const rows = [];
-    const numRows = Math.ceil(seatedParticipantsMap.length / 4);
-    for (let i = 0; i < numRows; i++) {
-        rows.push(seatedParticipantsMap.slice(i * 4, i * 4 + 4));
-    }
+    const buses = trip.buses || [{ id: 'default', name: 'Ônibus Principal', capacity: trip.maxReservations || 44 }];
+    const unassignedCount = trip.clients.filter(c => !c.busId && (!c.reservationStatus || c.reservationStatus === 'Confirmado')).length;
 
     return (
         <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
@@ -292,50 +283,28 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                     @page { margin: 1cm; size: portrait; }
                     .seat-box { border-color: #000 !important; cursor: default !important; }
                     .bus-container { border-width: 2px !important; box-shadow: none !important; }
+                    .page-break-after-always { page-break-after: always; }
                 }
             `}</style>
             
             <header className="mb-8 flex justify-between items-center">
                 <div>
-                    <h1 className="text-3xl font-bold">Mapa de Assentos - {trip.title}</h1>
+                    <h1 className="text-3xl font-bold">Mapa de Ocupação - {trip.title}</h1>
                     <p className="text-muted-foreground">{trip.destination}</p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm">
-                        <p>Total: {trip.clients.filter(c => !c.reservationStatus || c.reservationStatus === 'Confirmado').length} Passageiros</p>
-                        <div className="flex items-center gap-1 text-blue-600 font-medium no-print">
-                            <Info className="h-3 w-3" />
-                            <span>Clique em um passageiro para fixar seu assento. Seus acompanhantes serão atraídos para perto.</span>
-                        </div>
+                        <p>Total Geral: {trip.clients.filter(c => !c.reservationStatus || c.reservationStatus === 'Confirmado').length} Passageiros</p>
+                        {unassignedCount > 0 && (
+                            <p className="text-destructive font-bold">⚠️ {unassignedCount} passageiros sem ônibus atribuído!</p>
+                        )}
                     </div>
                 </div>
                 <Button onClick={handlePrint} className="no-print">
-                    <Printer className="mr-2 h-4 w-4" /> Imprimir Mapa
+                    <Printer className="mr-2 h-4 w-4" /> Imprimir Mapas
                 </Button>
             </header>
 
-            <div className="max-w-3xl mx-auto border-4 border-muted rounded-t-[4rem] p-8 pb-20 relative bg-card shadow-sm bus-container">
-                <div className="absolute top-6 left-1/2 -translate-x-1/2 flex flex-col items-center">
-                    <Bus className="h-10 w-10 text-muted-foreground mb-1" />
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground border-b-2 border-muted pb-1">Frente / Motorista</span>
-                </div>
-                
-                <div className="mt-20 space-y-3">
-                    {rows.map((row, rowIndex) => (
-                        <div key={rowIndex} className="flex justify-between items-stretch gap-4 md:gap-6">
-                            <div className="flex gap-2 flex-1">
-                                <Seat client={row[0]} number={rowIndex * 4 + 1} onClick={row[0] ? () => handleOpenEdit(row[0]) : undefined} />
-                                <Seat client={row[1]} number={rowIndex * 4 + 2} onClick={row[1] ? () => handleOpenEdit(row[1]) : undefined} />
-                            </div>
-                            <div className="w-8 md:w-12 flex flex-col items-center justify-center">
-                                {rowIndex === 0 && <span className="text-[8px] font-black text-muted-foreground/40 uppercase mb-1">C</span>}
-                                <div className="flex-1 w-px bg-muted/20 border-dashed border-l" />
-                            </div>
-                            <div className="flex gap-2 flex-1">
-                                <Seat client={row[2]} number={rowIndex * 4 + 3} onClick={row[2] ? () => handleOpenEdit(row[2]) : undefined} />
-                                <Seat client={row[3]} number={rowIndex * 4 + 4} onClick={row[3] ? () => handleOpenEdit(row[3]) : undefined} />
-                            </div>
-                        </div>
-                    ))}
-                </div>
+            <div className="space-y-12">
+                {buses.map(bus => renderBusMap(bus))}
             </div>
 
             <footer className="mt-12 text-center text-xs text-muted-foreground print:block hidden">
@@ -357,16 +326,8 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
                                 <div className="col-span-3 text-sm font-medium">{selectedClient.name}</div>
                             </div>
                             <div className="grid grid-cols-4 items-center gap-4">
-                                <Label className="text-right">CPF</Label>
-                                <div className="col-span-3 text-sm">{selectedClient.cpf || "Não informado"}</div>
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label className="text-right">RG</Label>
-                                <div className="col-span-3 text-sm">{selectedClient.rg || "Não informado"}</div>
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label className="text-right">WhatsApp</Label>
-                                <div className="col-span-3 text-sm">{selectedClient.whatsapp || "Não informado"}</div>
+                                <Label className="text-right">Veículo</Label>
+                                <div className="col-span-3 text-sm">{getBusName(selectedClient.busId, buses)}</div>
                             </div>
                             {selectedClient.hasDisability && (
                                 <div className="grid grid-cols-4 items-center gap-4 text-blue-600">
@@ -400,6 +361,11 @@ export default function ListaOnibusPage({ params }: { params: { id: string } }) 
             </Dialog>
         </div>
     );
+}
+
+function getBusName(busId: string | undefined, buses: Bus[]) {
+    if (!busId) return "Não atribuído";
+    return buses.find(b => b.id === busId)?.name || "Desconhecido";
 }
 
 function Seat({ client, number, onClick }: { client?: TripClient, number: number, onClick?: () => void }) {

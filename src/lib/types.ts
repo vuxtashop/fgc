@@ -22,12 +22,10 @@ export interface Payment {
   type?: 'trip' | 'insurance';
 }
 
-// Firestore requires serializable data, so Date objects are often stored as Timestamps or ISO strings.
-// We'll use string for simplicity in the client-side type definitions.
 export interface Client {
   id: string;
   name: string;
-  birthDate: string; // Changed from Date to string
+  birthDate: string;
   rg: string;
   cpf: string;
   address: string;
@@ -36,7 +34,6 @@ export interface Client {
   emergencyContacts: EmergencyContact[];
   hasDisability: boolean;
   disabilityDetails?: string;
-  // paymentStatus and amountPaid might be deprecated on the root client in favor of trip-specific tracking
   paymentStatus?: PaymentStatus;
   amountPaid?: number; 
   linkedClients?: LinkedClient[];
@@ -52,7 +49,7 @@ export interface TripPartner {
   cost: number;
   payments?: Payment[];
   paymentStatus?: PaymentStatus;
-  paymentDueDate?: string; // ISO string date
+  paymentDueDate?: string;
 }
 
 export interface OtherCost {
@@ -63,14 +60,20 @@ export interface OtherCost {
   paymentStatus?: PaymentStatus;
 }
 
+export interface Bus {
+  id: string;
+  name: string;
+  capacity: number;
+}
+
 export interface TripClient extends Client {
-    // Trip-specific details for a client
     hasInsurance?: boolean;
     discount?: number;
     hotelValue?: number;
-    payments?: Payment[]; // Replaces amountPaid
+    payments?: Payment[];
     reservationStatus?: ReservationStatus;
     seatNumber?: number;
+    busId?: string; // ID of the bus assigned to this client
 }
 
 export interface Trip {
@@ -82,8 +85,8 @@ export interface Trip {
   hotelValue?: number;
   insuranceValue?: number;
   maxReservations: number;
-  startDate: string; // Changed from Date to string
-  endDate: string; // Changed from Date to string
+  startDate: string;
+  endDate: string;
   clients: TripClient[];
   partners: TripPartner[];
   otherCosts: OtherCost[];
@@ -93,6 +96,7 @@ export interface Trip {
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
   status: TripStatus;
+  buses?: Bus[]; // List of buses for this trip
 }
 
 export type PartnerCategory = 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Guias' | 'Seguros' | 'Outro';
@@ -110,5 +114,5 @@ export interface Partner {
 export interface ManualEvent {
     id: string;
     title: string;
-    date: string; // Changed from Date to string
+    date: string;
 }

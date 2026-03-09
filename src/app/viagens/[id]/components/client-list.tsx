@@ -1,7 +1,7 @@
 
 "use client"
 
-import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus } from "@/lib/types"
+import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus, Bus } from "@/lib/types"
 import {
   Card,
   CardContent,
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check, CheckSquare, Square, MoreVertical } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check, CheckSquare, Square, MoreVertical, Bus as BusIcon } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -74,6 +74,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [hasInsurance, setHasInsurance] = useState(false);
   const [discount, setDiscount] = useState('');
   const [hotelValue, setHotelValue] = useState('');
+  const [selectedBusId, setSelectedBusId] = useState<string>('unassigned');
   
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [reservationFilter, setReservationFilter] = useState<ReservationStatus | 'all'>('all');
@@ -96,8 +97,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         setHasInsurance(false);
         setDiscount('');
         setHotelValue((trip.hotelValue || 0).toString());
+        setSelectedBusId(trip.buses && trip.buses.length > 0 ? trip.buses[0].id : 'unassigned');
     }
-  }, [isAddClientDialogOpen, trip.hotelValue]);
+  }, [isAddClientDialogOpen, trip.hotelValue, trip.buses]);
 
   const getAmountPaid = (client: TripClient) => {
     return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
@@ -136,6 +138,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     onClientListUpdate(updatedClients);
     setSelectedIds([]);
     toast({ title: "Status atualizado em massa", description: `${selectedIds.length} passageiros foram atualizados.` });
+  };
+
+  const handleBulkUpdateBus = (newBusId: string) => {
+    const updatedClients = trip.clients.map(c => 
+      selectedIds.includes(c.id) ? { ...c, busId: newBusId === 'unassigned' ? undefined : newBusId, seatNumber: undefined } : c
+    );
+    onClientListUpdate(updatedClients);
+    setSelectedIds([]);
+    toast({ title: "Ônibus alterado em massa", description: `${selectedIds.length} passageiros foram movidos.` });
   };
 
   const handleGenerateReceipt = (client: TripClient) => {
@@ -336,6 +347,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     toast({ title: "Status da Reserva Atualizado" });
   };
 
+  const handleUpdateBusAssignment = (clientId: string, busId: string) => {
+    const updatedClients = trip.clients.map(c => 
+        c.id === clientId ? { ...c, busId: busId === 'unassigned' ? undefined : busId, seatNumber: undefined } : c
+    );
+    onClientListUpdate(updatedClients);
+    toast({ title: "Veículo Atribuído" });
+  };
+
   const handleConfirmAddClient = () => {
     if (!clientToConfigure) return;
     if (trip.clients.some(c => c.id === clientToConfigure.id)) {
@@ -352,6 +371,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         hasInsurance,
         discount: isNaN(discountValue) ? 0 : discountValue,
         hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
+        busId: selectedBusId === 'unassigned' ? undefined : selectedBusId,
         paymentStatus: 'Pendente', 
         reservationStatus: 'Confirmado',
         payments: []
@@ -410,10 +430,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     }
   }
 
+  const getBusName = (busId: string | undefined) => {
+    if (!busId) return 'Sem ônibus';
+    return trip.buses?.find(b => b.id === busId)?.name || 'Desconhecido';
+  };
+
   const filteredPageClients = useMemo(() => {
     const reservationOrder: Record<ReservationStatus, number> = {
       'Confirmado': 1,
-      'Reservado': 1, // Treat legacy 'Reservado' as Confirmado for sorting
+      'Reservado': 1,
       'Lista de espera': 2,
       'Cancelado': 3
     };
@@ -490,6 +515,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         index + 1,
         c.name,
         c.reservationStatus || 'Confirmado',
+        getBusName(c.busId),
         c.paymentStatus || 'Pendente',
         `R$ ${getClientTotalValue(c, trip).toFixed(2)}`,
         `R$ ${getAmountPaid(c).toFixed(2)}`
@@ -497,7 +523,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
     (doc as any).autoTable({
         startY: 30,
-        head: [['Nº', 'Nome', 'Reserva', 'Pagamento', 'Total', 'Pago']],
+        head: [['Nº', 'Nome', 'Reserva', 'Ônibus', 'Pagamento', 'Total', 'Pago']],
         body: tableData,
         theme: 'striped',
         headStyles: { fillColor: [52, 73, 94] }
@@ -537,6 +563,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         {client.hasDisability && (
                             <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
                         )}
+                        <Badge variant="outline" className="ml-2 bg-blue-50/50"><BusIcon className="h-3 w-3 mr-1"/>{getBusName(client.busId)}</Badge>
                     </div>
                     <div className="flex items-center gap-2">
                         <Badge variant={getReservationVariant(client.reservationStatus)}>{client.reservationStatus || 'Confirmado'}</Badge>
@@ -567,6 +594,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                 <option value="Confirmado">Confirmado</option>
                                 <option value="Lista de espera">Lista de espera</option>
                                 <option value="Cancelado">Cancelado</option>
+                            </select>
+                        </div>
+                        <div>
+                            <Label className="text-xs">Ônibus</Label>
+                            <select value={client.busId || 'unassigned'} onChange={(e) => handleUpdateBusAssignment(client.id, e.target.value)} className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                                <option value="unassigned">Sem ônibus</option>
+                                {trip.buses?.map(bus => (
+                                    <option key={bus.id} value={bus.id}>{bus.name}</option>
+                                ))}
                             </select>
                         </div>
                         <div><Label className="text-xs">Desconto (R$)</Label><Input type="number" defaultValue={client.discount?.toString() || ''} onBlur={(e) => handleUpdateDiscount(client.id, e.target.value)} className="h-9" /></div>
@@ -629,7 +665,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
                 <CardTitle>Lista de Reservas</CardTitle>
-                <CardDescription>Ocupação: {trip.clients.length} / {trip.maxReservations}</CardDescription>
+                <CardDescription>Ocupação Geral: {trip.clients.length} / {trip.maxReservations}</CardDescription>
             </div>
             <div className="flex items-center gap-4">
                 <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
@@ -674,7 +710,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="secondary" size="sm" className="h-8">
-                                Mudar Status para...
+                                Mudar Status...
                                 <ChevronRight className="ml-2 h-3 w-3 rotate-90" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -690,6 +726,28 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
+
+                    {trip.buses && trip.buses.length > 0 && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="secondary" size="sm" className="h-8">
+                                    Mover para Ônibus...
+                                    <ChevronRight className="ml-2 h-3 w-3 rotate-90" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="center">
+                                <DropdownMenuItem onClick={() => handleBulkUpdateBus('unassigned')}>
+                                    Sem ônibus
+                                </DropdownMenuItem>
+                                {trip.buses.map(bus => (
+                                    <DropdownMenuItem key={bus.id} onClick={() => handleBulkUpdateBus(bus.id)}>
+                                        {bus.name}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
+
                     <Button variant="ghost" size="sm" className="h-8 text-primary-foreground hover:bg-primary-foreground/10" onClick={() => setSelectedIds([])}>
                         Limpar Seleção
                     </Button>
@@ -814,7 +872,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         </DialogContent>
     </Dialog>
 
-    {/* Group Payment Dialog */}
     <Dialog open={isGroupPaymentDialogOpen} onOpenChange={setIsGroupPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
@@ -938,7 +995,22 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             </div>
                         </div>
                         <div className="space-y-4">
-                            <h4 className="font-semibold text-sm uppercase text-muted-foreground">Ajustes Financeiros</h4>
+                            <h4 className="font-semibold text-sm uppercase text-muted-foreground">Atribuição de Ônibus</h4>
+                            <div className="space-y-2">
+                                <Label>Escolha o Veículo</Label>
+                                <Select value={selectedBusId} onValueChange={setSelectedBusId}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Selecione..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="unassigned">Sem ônibus</SelectItem>
+                                        {trip.buses?.map(bus => (
+                                            <SelectItem key={bus.id} value={bus.id}>{bus.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <h4 className="font-semibold text-sm uppercase text-muted-foreground pt-2">Ajustes Financeiros</h4>
                             <div className="space-y-2">
                                 <Label htmlFor="hotelValue">Valor Hotel (Controle Interno)</Label>
                                 <Input 
