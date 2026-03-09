@@ -14,7 +14,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,8 +28,6 @@ interface TripCardProps {
 }
 
 export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
-  const reservationPercentage = (trip.clients.length / trip.maxReservations) * 100;
-
   const getStatusVariant = (status: TripStatus) => {
     switch (status) {
       case 'Em andamento':
@@ -91,9 +88,8 @@ export function TripCard({ trip, onUpdateStatus }: TripCardProps) {
                     <Users className="mr-2 size-4" />
                     <span>Reservas</span>
                 </div>
-                <span>{trip.clients.length} / {trip.maxReservations}</span>
+                <span className="font-bold">{trip.clients.length}</span>
             </div>
-          <Progress value={reservationPercentage} aria-label={`${reservationPercentage}% de reservas preenchidas`} />
         </div>
          <div className="flex items-center justify-between pt-1 text-sm">
             <span className="text-muted-foreground">Status</span>

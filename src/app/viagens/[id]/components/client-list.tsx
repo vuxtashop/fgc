@@ -808,7 +808,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
                 <CardTitle>Lista de Reservas</CardTitle>
-                <CardDescription>Ocupação Geral: {trip.clients.length} / {trip.maxReservations}</CardDescription>
+                <CardDescription>Total de Passageiros: {trip.clients.length}</CardDescription>
             </div>
             <div className="flex items-center gap-4">
                 <div className="flex flex-col gap-1">

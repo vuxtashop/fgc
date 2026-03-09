@@ -188,7 +188,7 @@ function DashboardComponent() {
                 <div className="flex items-center justify-between">
                     <div className="flex items-center">
                     <User className="mr-2 size-4 text-muted-foreground" />
-                    <span className="text-sm">{upcomingTrip.clients.length} / {upcomingTrip.maxReservations} Reservas</span>
+                    <span className="text-sm">{upcomingTrip.clients.length} Reservas</span>
                     </div>
                     <Button variant="outline" size="sm" asChild>
                     <Link href={`/viagens/${upcomingTrip.id}`}>

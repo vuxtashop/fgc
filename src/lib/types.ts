@@ -84,7 +84,7 @@ export interface Trip {
   halfPriceValue?: number;
   hotelValue?: number;
   insuranceValue?: number;
-  maxReservations: number;
+  maxReservations?: number;
   startDate: string;
   endDate: string;
   clients: TripClient[];

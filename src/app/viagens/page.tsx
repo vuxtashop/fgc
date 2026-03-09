@@ -90,8 +90,6 @@ function TripsComponent() {
                 'Data de Início': format(new Date(t.startDate), 'dd/MM/yyyy'),
                 'Data de Fim': format(new Date(t.endDate), 'dd/MM/yyyy'),
                 Reservas: t.clients.length,
-                'Capacidade Máxima': t.maxReservations,
-                '% Ocupação': ((t.clients.length / t.maxReservations) * 100).toFixed(1) + '%',
                 'Valor (Inteira)': t.estimatedValue,
                 'Valor (Meia)': t.halfPriceValue || 0,
                 'Receita Estimada (Total Clientes)': totalRevenue,

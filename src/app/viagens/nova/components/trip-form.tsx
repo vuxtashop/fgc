@@ -42,14 +42,8 @@ const formSchema = z.object({
   halfPriceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   hotelValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   insuranceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
-  maxReservations: z.coerce.number().int().min(1, { message: "Mínimo de 1 reserva." }),
   description: z.string().optional(),
 });
-
-type TripFormData = Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status' | 'startDate' | 'endDate'> & {
-    dateRange: { from: Date; to: Date };
-};
-
 
 interface TripFormProps {
     onSave: (data: Omit<Trip, 'id' | 'clients' | 'partners' | 'otherCosts' | 'paperworkComplete' | 'paymentsComplete' | 'schedulingConflicts' | 'status'>) => Promise<void>;
@@ -68,7 +62,6 @@ export function TripForm({ onSave }: TripFormProps) {
       halfPriceValue: 0,
       hotelValue: 0,
       insuranceValue: 0,
-      maxReservations: 20,
       description: "",
     },
   });
@@ -209,19 +202,6 @@ export function TripForm({ onSave }: TripFormProps) {
                         <FormLabel>Valor do Hotel (Opcional)</FormLabel>
                         <FormControl>
                         <Input type="number" placeholder="800.00" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="maxReservations"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Máximo de Reservas</FormLabel>
-                        <FormControl>
-                        <Input type="number" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>

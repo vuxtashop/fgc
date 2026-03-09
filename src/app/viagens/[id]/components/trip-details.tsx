@@ -260,7 +260,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                 <p><strong>Valor (Meia):</strong> R$ {(trip.halfPriceValue || 0).toFixed(2)}</p>
                 <p><strong>Valor Hotel (Padrão):</strong> R$ {(trip.hotelValue || 0).toFixed(2)}</p>
                 <p><strong>Seguro Viagem:</strong> R$ {(trip.insuranceValue || 0).toFixed(2)}</p>
-                <p><strong>Reservas:</strong> {trip.clients.length} / {trip.maxReservations}</p>
+                <p><strong>Total de Reservas:</strong> {trip.clients.length}</p>
             </CardContent>
         </Card>
          <DialogContent>

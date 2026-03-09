@@ -41,7 +41,6 @@ const formSchema = z.object({
   halfPriceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   hotelValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }).optional(),
   insuranceValue: z.coerce.number().min(0, { message: "Valor deve ser positivo." }),
-  maxReservations: z.coerce.number().int().min(1, { message: "Mínimo de 1 reserva." }),
 });
 
 interface EditTripFormProps {
@@ -66,7 +65,6 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
         halfPriceValue: trip.halfPriceValue ?? 0,
         hotelValue: trip.hotelValue ?? 0,
         insuranceValue: trip.insuranceValue ?? 0,
-        maxReservations: trip.maxReservations,
     },
   });
 
@@ -81,7 +79,6 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
         halfPriceValue: values.halfPriceValue,
         hotelValue: values.hotelValue,
         insuranceValue: values.insuranceValue,
-        maxReservations: values.maxReservations,
     };
     try {
         await onSave(updatedTripData);
@@ -204,19 +201,6 @@ export function EditTripForm({ trip, onSave }: EditTripFormProps) {
                         <FormLabel>Valor do Hotel (Opcional)</FormLabel>
                         <FormControl>
                         <Input type="number" placeholder="800.00" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="maxReservations"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Máximo de Reservas</FormLabel>
-                        <FormControl>
-                        <Input type="number" {...field} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
