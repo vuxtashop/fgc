@@ -27,6 +27,17 @@ import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 interface TripDetailsProps {
   trip: Trip
@@ -275,14 +286,34 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                         <span className="font-semibold text-green-700">R$ {p.amount.toFixed(2)}</span>
                         <div className="flex items-center gap-2">
                             <span className="text-muted-foreground">{format(parseISO(p.date), "dd/MM/yy")}</span>
-                            <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-4 w-4 text-muted-foreground hover:text-destructive p-0"
-                                onClick={() => handleRemoveCostPaymentDirect(itemType, itemId, p.id)}
-                            >
-                                <Trash2 className="h-3 w-3" />
-                            </Button>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="h-4 w-4 text-muted-foreground hover:text-destructive p-0"
+                                    >
+                                        <Trash2 className="h-3 w-3" />
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Remover Pagamento?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            Tem certeza que deseja excluir o registro de pagamento de R$ {p.amount.toFixed(2)} do dia {format(parseISO(p.date), "dd/MM/yyyy")}?
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                        <AlertDialogAction 
+                                            onClick={() => handleRemoveCostPaymentDirect(itemType, itemId, p.id)}
+                                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                        >
+                                            Remover
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                         </div>
                     </div>
                 ))}
@@ -399,7 +430,24 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                         </PopoverContent>
                                     </Popover>
                                     <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...partner, itemType: 'partner'})}><CreditCard className="mr-2 h-4 w-4" /> Registrar Pag.</Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleRemovePartner(partner.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                    
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Remover Parceiro?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    Tem certeza que deseja remover o parceiro <strong>{partner.name}</strong> desta viagem? Isso não apagará o parceiro da sua lista geral, apenas desta expedição.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleRemovePartner(partner.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Remover</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </div>
                             </div>
                             <PaymentHistory payments={partner.payments} itemType="partner" itemId={partner.id} />
@@ -443,7 +491,24 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                     </div>
                                     <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
                                     <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})}><CreditCard className="mr-2 h-4 w-4" /> Registrar Pag.</Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveCost(cost.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                    
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Remover Custo?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    Deseja realmente remover o custo "<strong>{cost.description}</strong>" desta viagem?
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleRemoveCost(cost.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Remover</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </div>
                             </div>
                             <PaymentHistory payments={cost.payments} itemType="otherCost" itemId={cost.id} />
@@ -518,9 +583,30 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                         <p className="font-semibold">R$ {payment.amount.toFixed(2)}</p>
                                         <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
                                     </div>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleRemoveCostPayment(payment.id)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-7 w-7">
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Excluir Pagamento?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    Tem certeza que deseja remover este pagamento de R$ {payment.amount.toFixed(2)} do histórico?
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                <AlertDialogAction 
+                                                    onClick={() => handleRemoveCostPayment(payment.id)}
+                                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                                >
+                                                    Remover
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </div>
                             ))
                         ) : (

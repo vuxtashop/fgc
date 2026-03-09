@@ -845,13 +845,13 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
-                        <FileDown className="mr-2 h-4 w-4" />
-                        Exportar PDF
-                    </Button>
                     <Button onClick={() => setIsAddClientDialogOpen(true)}>
                         <UserPlus className="mr-2 h-4 w-4"/>
                         Adicionar Passageiro
+                    </Button>
+                    <Button onClick={handleExportReservationsPDF} variant="outline" size="sm">
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Exportar PDF
                     </Button>
                 </div>
             </div>
@@ -1035,7 +1035,28 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                     <p className="font-semibold">R$ {payment.amount.toFixed(2)} {payment.type === 'insurance' && <Badge variant="outline" className="ml-2 text-[10px] py-0 border-green-600 text-green-600">Seguro</Badge>}</p>
                                     <p className="text-xs text-muted-foreground">{format(parseISO(payment.date), "dd/MM/yyyy")}</p>
                                 </div>
-                                <Button variant="ghost" size="icon" onClick={() => handleRemovePayment(payment.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Excluir Registro de Pagamento?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Esta ação irá remover permanentemente o registro de pagamento de R$ {payment.amount.toFixed(2)} do histórico.
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                            <AlertDialogAction 
+                                                onClick={() => handleRemovePayment(payment.id)}
+                                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                            >
+                                                Excluir
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
                             </div>
                         ))}
                     </div>
