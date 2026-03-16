@@ -122,13 +122,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
   }
 
-  const getAmountPaidByType = (client: TripClient, type: 'trip' | 'insurance') => {
-    if (type === 'trip') {
-       return client.payments?.filter(p => !p.type || p.type === 'trip').reduce((acc, p) => acc + p.amount, 0) || 0;
-    }
-    return client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
-  }
-
   const handleToggleSelection = (clientId: string) => {
     setSelectedIds(prev => 
       prev.includes(clientId) 
@@ -177,41 +170,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     toast({ title: "Status atualizado em massa" });
   };
 
-  const handleBulkUpdateBus = (newBusId: string) => {
-    if (newBusId !== 'unassigned') {
-        const bus = trip.buses?.find(b => b.id === newBusId);
-        if (bus) {
-            const currentConfirmed = getBusOccupancy(newBusId);
-            const movingToThisBusConfirmed = selectedIds.filter(id => {
-                const client = trip.clients.find(c => c.id === id);
-                const isConfirmed = !client?.reservationStatus || client?.reservationStatus === 'Confirmado';
-                return isConfirmed && client?.busId !== newBusId;
-            }).length;
-
-            if (currentConfirmed + movingToThisBusConfirmed > bus.capacity) {
-                toast({ 
-                    title: "Ônibus Lotado", 
-                    description: `O veículo ${bus.name} não comporta todos os passageiros selecionados.`,
-                    variant: "destructive" 
-                });
-                return;
-            }
-        }
-    }
-
-    const updatedClients = trip.clients.map(c => 
-      selectedIds.includes(c.id) ? { ...c, busId: newBusId === 'unassigned' ? undefined : newBusId, seatNumber: undefined } : c
-    );
-    onClientListUpdate(updatedClients);
-    setSelectedIds([]);
-    toast({ title: "Ônibus alterado em massa" });
-  };
-
   const handleGenerateReceipt = (client: TripClient) => {
     const doc = new jsPDF();
     const amountPaid = getAmountPaid(client);
     const totalValue = getClientTotalValue(client, trip);
-    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const remainingBalance = totalValue - amountPaid;
 
     doc.setFontSize(22);
@@ -238,31 +200,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
   }
 
-  const handleGenerateGroupReceipt = (group: TripClient[]) => {
-    const doc = new jsPDF();
-    doc.setFontSize(22);
-    doc.text("Recibo de Pagamento (Grupo)", 105, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.text(`Viagem: ${trip.title}`, 20, 40);
-    doc.text(`Data: ${format(new Date(), "dd/MM/yyyy")}`, 20, 50);
-    
-    const tableData = group.map(client => [
-      client.name,
-      formatCurrency(getClientTotalValue(client, trip)),
-      formatCurrency(getAmountPaid(client)),
-      formatCurrency(getClientTotalValue(client, trip) - getAmountPaid(client))
-    ]);
-
-    (doc as any).autoTable({
-      startY: 60,
-      head: [['Nome', 'Total', 'Pago', 'Saldo']],
-      body: tableData,
-      theme: 'striped'
-    });
-
-    doc.save(`recibo-grupo-${group[0].name.replace(/\s/g, '_')}.pdf`);
-  };
-
   const handleOpenPaymentDialog = (client: TripClient, type: 'trip' | 'insurance' = 'trip') => {
     setSelectedClient(client)
     setPaymentTypeToAdd(type)
@@ -270,13 +207,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     setNewPaymentAmount('');
     setNewPaymentDate(new Date());
   }
-
-  const handleOpenGroupPaymentDialog = (group: TripClient[]) => {
-    setSelectedGroup(group);
-    setIsGroupPaymentDialogOpen(true);
-    setNewPaymentAmount('');
-    setNewPaymentDate(new Date());
-  };
 
   const handleOpenStatusDialog = (client: TripClient) => {
     setSelectedClient(client)
@@ -304,35 +234,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     onClientListUpdate(updatedClients);
     toast({ title: "Pagamento Adicionado" });
     setNewPaymentAmount('');
-  };
-
-  const handleAddGroupPayment = () => {
-    if (!selectedGroup || !newPaymentAmount || !newPaymentDate) return;
-    const totalAmount = parseFloat(newPaymentAmount);
-    if (isNaN(totalAmount) || totalAmount <= 0) return;
-
-    const amountPerPerson = totalAmount / selectedGroup.length;
-    const groupIds = selectedGroup.map(c => c.id);
-
-    const updatedClients = trip.clients.map(c => {
-      if (groupIds.includes(c.id)) {
-        const newPayment: Payment = { 
-          id: `pay_${Date.now()}`, 
-          amount: amountPerPerson, 
-          date: newPaymentDate!.toISOString()
-        };
-        const updatedPayments = [...(c.payments || []), newPayment];
-        const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
-        const totalValue = getClientTotalValue(c, trip);
-        const newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
-        return { ...c, payments: updatedPayments, paymentStatus: newStatus };
-      }
-      return c;
-    });
-
-    onClientListUpdate(updatedClients);
-    setIsGroupPaymentDialogOpen(false);
-    toast({ title: "Pagamento de Grupo Adicionado" });
   };
 
   const handleRemovePayment = (paymentId: string) => {
@@ -393,11 +294,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     onClientListUpdate(trip.clients.filter(c => c.id !== clientId));
   }
 
-  const handleUpdateDiscount = (clientId: string, newDiscount: string) => {
-    const discountValue = parseFloat(newDiscount);
-    onClientListUpdate(trip.clients.map(c => c.id === clientId ? { ...c, discount: isNaN(discountValue) ? 0 : discountValue } : c));
-  };
-
   const getStatusVariant = (status: PaymentStatus | undefined) => {
     switch (status) {
       case 'Pago': return 'default';
@@ -444,7 +340,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       if (!visited.has(client.id)) {
         const group: TripClient[] = [client];
         visited.add(client.id);
-        // Lógica de vinculação simplificada para visualização
         filteredPageClients.forEach(other => {
             if (!visited.has(other.id) && client.linkedClients?.some(l => l.clientId === other.id)) {
                 group.push(other);
@@ -478,43 +373,69 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <div className="w-[48px] flex items-center justify-center shrink-0">
                 <Checkbox checked={isSelected} onCheckedChange={() => handleToggleSelection(client.id)} />
             </div>
-            <div className="flex-1">
-                <AccordionTrigger className="hover:no-underline text-left py-3 px-0">
-                    <div className="grid grid-cols-12 gap-4 items-center w-full pr-4">
-                        <div className="col-span-4 flex items-center gap-2 min-w-0">
-                            <span className="font-medium text-sm truncate">{client.name}</span>
-                            {client.hasDisability && (
-                                <TooltipProvider><Tooltip><TooltipTrigger asChild><Accessibility className="h-4 w-4 text-blue-500 shrink-0" /></TooltipTrigger><TooltipContent><p>{client.disabilityDetails || 'PCD'}</p></TooltipContent></Tooltip></TooltipProvider>
-                            )}
+            
+            {/* Design Corrigido para evitar botões aninhados e manter alinhamento */}
+            <div className="flex-1 grid grid-cols-12 gap-4 items-center">
+                {/* O Acordeão envolve apenas as colunas de dados (10 spans de 12) */}
+                <div className="col-span-10">
+                    <AccordionTrigger className="hover:no-underline text-left py-3 px-0 pr-4">
+                        <div className="grid grid-cols-10 gap-4 items-center w-full">
+                            <div className="col-span-4 flex items-center gap-2 min-w-0">
+                                <span className="font-medium text-sm truncate">{client.name}</span>
+                                {client.hasDisability && (
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Accessibility className="h-4 w-4 text-blue-500 shrink-0" />
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p>{client.disabilityDetails || 'PCD'}</p>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                )}
+                            </div>
+                            <div className="col-span-2 flex items-center overflow-hidden">
+                                <Badge variant="outline" className="bg-blue-50/50 truncate max-w-full text-[10px]">
+                                    <BusIcon className="h-3 w-3 mr-1 shrink-0"/>{getBusName(client.busId)}
+                                </Badge>
+                            </div>
+                            <div className="col-span-2 flex justify-start">
+                                <Badge variant={getReservationVariant(client.reservationStatus)} className="text-[10px] md:text-xs">
+                                    {client.reservationStatus || 'Confirmado'}
+                                </Badge>
+                            </div>
+                            <div className="col-span-2 flex justify-start">
+                                <Badge variant={getStatusVariant(client.paymentStatus)} className="text-[10px] md:text-xs">
+                                    {client.paymentStatus || 'Pendente'}
+                                </Badge>
+                            </div>
                         </div>
-                        <div className="col-span-2 flex items-center overflow-hidden">
-                            <Badge variant="outline" className="bg-blue-50/50 truncate max-w-full text-[10px]"><BusIcon className="h-3 w-3 mr-1 shrink-0"/>{getBusName(client.busId)}</Badge>
-                        </div>
-                        <div className="col-span-2 flex justify-start">
-                            <Badge variant={getReservationVariant(client.reservationStatus)} className="text-[10px] md:text-xs">{client.reservationStatus || 'Confirmado'}</Badge>
-                        </div>
-                        <div className="col-span-2 flex justify-start">
-                            <Badge variant={getStatusVariant(client.paymentStatus)} className="text-[10px] md:text-xs">{client.paymentStatus || 'Pendente'}</Badge>
-                        </div>
-                        <div className="col-span-2 flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                            <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="text-destructive h-8 w-8"><Trash2 className="h-4 w-4"/></Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Remover Passageiro?</AlertDialogTitle>
-                                        <AlertDialogDescription>Remover {client.name} desta viagem?</AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleRemoveClientFromTrip(client.id)} className="bg-destructive">Remover</AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                        </div>
-                    </div>
-                </AccordionTrigger>
+                    </AccordionTrigger>
+                </div>
+
+                {/* Coluna de Ações (2 spans de 12) - Fica FORA do botão do Acordeão */}
+                <div className="col-span-2 flex justify-end gap-2 pr-4">
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-destructive h-8 w-8">
+                                <Trash2 className="h-4 w-4"/>
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Remover Passageiro?</AlertDialogTitle>
+                                <AlertDialogDescription>Remover {client.name} desta viagem?</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleRemoveClientFromTrip(client.id)} className="bg-destructive">
+                                    Remover
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
             </div>
         </div>
         <AccordionContent className="p-4 bg-muted/10 border-b">
@@ -563,9 +484,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       <Collapsible className="mb-6 border rounded-lg overflow-hidden bg-card" defaultOpen={true}>
         <div className="flex items-center px-4 py-3 bg-muted/20 border-b">
             <Checkbox checked={sectionClients.every(c => selectedIds.includes(c.id))} onCheckedChange={() => handleSelectAll(sectionClients)} />
-            <CollapsibleTrigger className="flex-1 flex items-center justify-between ml-4">
+            <CollapsibleTrigger className="flex-1 flex items-center justify-between ml-4 group">
                 <h3 className="text-sm font-bold uppercase">{title} <Badge variant="outline">{sectionClients.length}</Badge></h3>
-                <div className="flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-md border border-primary/20">
+                <div className="flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-md border border-primary/20 group-hover:bg-primary/20 transition-colors">
                     <span>Clique para ver</span>
                     <ChevronRight className="h-4 w-4" />
                 </div>
@@ -600,8 +521,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             </div>
             <div className="flex items-center gap-4">
                 <div className="flex border rounded-md p-1 bg-muted/50">
-                    <Button variant={viewMode === 'list' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('list')}>Lista</Button>
-                    <Button variant={viewMode === 'group' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('group')}>Grupos</Button>
+                    <Button variant={viewMode === 'list' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('list')} className={viewMode === 'list' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}>Em Lista</Button>
+                    <Button variant={viewMode === 'group' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('group')} className={viewMode === 'group' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}>Grupos</Button>
                 </div>
                 <Button onClick={() => setIsAddClientDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4"/> Adicionar</Button>
                 <Button onClick={handleExportReservationsPDF} variant="outline" size="sm"><FileDown className="mr-2 h-4 w-4" /> PDF</Button>
@@ -648,6 +569,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       </CardContent>
     </Card>
 
+    {/* Dialogs */}
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent>
             <DialogHeader><DialogTitle>Pagamentos: {selectedClient?.name}</DialogTitle></DialogHeader>
@@ -665,17 +587,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <Input type="number" value={newPaymentAmount} onChange={e => setNewPaymentAmount(e.target.value)} />
                     <Button onClick={handleAddPayment}>Adicionar Pagamento</Button>
                 </div>
-            </div>
-        </DialogContent>
-    </Dialog>
-
-    <Dialog open={isGroupPaymentDialogOpen} onOpenChange={setIsGroupPaymentDialogOpen}>
-        <DialogContent>
-            <DialogHeader><DialogTitle>Pagamento de Grupo</DialogTitle></DialogHeader>
-            <div className="space-y-4 py-4">
-                <Label>Valor Total</Label>
-                <Input type="number" value={newPaymentAmount} onChange={e => setNewPaymentAmount(e.target.value)} />
-                <Button onClick={handleAddGroupPayment} className="w-full">Registrar</Button>
             </div>
         </DialogContent>
     </Dialog>
