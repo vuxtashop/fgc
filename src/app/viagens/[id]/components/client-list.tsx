@@ -58,6 +58,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Switch } from "@/components/ui/switch"
 
 interface ClientListProps {
   trip: Trip;
@@ -268,6 +269,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     );
     onClientListUpdate(updatedClients);
     toast({ title: "Veículo Atribuído" });
+  };
+
+  const handleUpdateInsurance = (clientId: string, insurance: boolean) => {
+    const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, hasInsurance: insurance } : c);
+    onClientListUpdate(updatedClients);
+    toast({ 
+        title: insurance ? "Seguro Adicionado" : "Seguro Removido",
+        description: `O valor do seguro foi ${insurance ? 'incluído' : 'removido'} do total do passageiro.`
+    });
   };
 
   const handleConfirmAddClient = () => {
@@ -497,36 +507,73 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             </div>
         </div>
         <AccordionContent className="p-4 bg-muted/10 border-b">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
-                    <h4 className="font-semibold text-sm uppercase">Financeiro</h4>
-                    <p className="text-sm">Total: {formatCurrency(getClientTotalValue(client, trip))}</p>
-                    <p className="text-sm">Pago: {formatCurrency(getAmountPaid(client))}</p>
-                </div>
-                <div className="flex flex-col gap-4">
-                    <div className="grid grid-cols-2 gap-4">
-                        <Select value={client.reservationStatus || 'Confirmado'} onValueChange={(val: ReservationStatus) => handleUpdateReservationStatus(client.id, val)}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Confirmado">Confirmado</SelectItem>
-                                <SelectItem value="Lista de espera">Lista de espera</SelectItem>
-                                <SelectItem value="Cancelado">Cancelado</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <Select value={client.busId || 'unassigned'} onValueChange={(val) => handleUpdateBusAssignment(client.id, val)}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="unassigned">Sem ônibus</SelectItem>
-                                {trip.buses?.map(bus => (
-                                    <SelectItem key={bus.id} value={bus.id}>{bus.name}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                    <h4 className="font-semibold text-xs uppercase text-muted-foreground mb-2">Resumo Financeiro</h4>
+                    <div className="p-3 bg-background rounded-md border space-y-1">
+                        <p className="text-sm flex justify-between"><span>Valor Total:</span> <span className="font-bold">{formatCurrency(getClientTotalValue(client, trip))}</span></p>
+                        <p className="text-sm flex justify-between"><span>Valor Pago:</span> <span className="font-bold text-green-600">{formatCurrency(getAmountPaid(client))}</span></p>
+                        <Separator className="my-1" />
+                        <p className="text-sm flex justify-between"><span>Saldo:</span> <span className="font-bold text-destructive">{formatCurrency(getClientTotalValue(client, trip) - getAmountPaid(client))}</span></p>
                     </div>
-                    <div className="flex gap-2 justify-end">
-                        <Button variant="outline" size="sm" onClick={() => handleOpenStatusDialog(client)}>Status</Button>
-                        <Button variant="outline" size="sm" onClick={() => handleOpenPaymentDialog(client)}>Pagamentos</Button>
-                        <Button variant="outline" size="sm" onClick={() => handleGenerateReceipt(client)}>Recibo</Button>
+                </div>
+
+                <div className="space-y-2">
+                    <h4 className="font-semibold text-xs uppercase text-muted-foreground mb-2">Serviços e Indicadores</h4>
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between p-2 rounded-md border bg-background">
+                            <div className="flex items-center gap-2">
+                                <ShieldCheck className={cn("h-4 w-4", client.hasInsurance ? "text-green-600" : "text-muted-foreground")} />
+                                <span className="text-sm font-medium">Seguro Viagem</span>
+                            </div>
+                            <Switch 
+                                checked={client.hasInsurance} 
+                                onCheckedChange={(val) => handleUpdateInsurance(client.id, val)}
+                            />
+                        </div>
+                        {client.hasDisability && (
+                            <div className="flex items-center gap-2 p-2 rounded-md border bg-blue-50/50 border-blue-100">
+                                <Accessibility className="h-4 w-4 text-blue-600" />
+                                <div className="text-xs">
+                                    <p className="font-bold text-blue-700">PCD / Necessidade Especial</p>
+                                    <p className="text-blue-600 line-clamp-1">{client.disabilityDetails || "Não especificado"}</p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                <div className="flex flex-col gap-4">
+                    <h4 className="font-semibold text-xs uppercase text-muted-foreground">Configurações</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                            <Label className="text-[10px] uppercase text-muted-foreground">Reserva</Label>
+                            <Select value={client.reservationStatus || 'Confirmado'} onValueChange={(val: ReservationStatus) => handleUpdateReservationStatus(client.id, val)}>
+                                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Confirmado">Confirmado</SelectItem>
+                                    <SelectItem value="Lista de espera">Lista de espera</SelectItem>
+                                    <SelectItem value="Cancelado">Cancelado</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-1">
+                            <Label className="text-[10px] uppercase text-muted-foreground">Veículo</Label>
+                            <Select value={client.busId || 'unassigned'} onValueChange={(val) => handleUpdateBusAssignment(client.id, val)}>
+                                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="unassigned">Sem ônibus</SelectItem>
+                                    {trip.buses?.map(bus => (
+                                        <SelectItem key={bus.id} value={bus.id}>{bus.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <div className="flex gap-2 justify-end pt-2">
+                        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleOpenStatusDialog(client)}>Status Pag.</Button>
+                        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleOpenPaymentDialog(client)}>Lançar Pag.</Button>
+                        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleGenerateReceipt(client)}>Recibo</Button>
                     </div>
                 </div>
             </div>
