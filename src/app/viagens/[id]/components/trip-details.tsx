@@ -14,8 +14,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock } from "lucide-react"
-import { useState, useCallback } from "react"
+import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered } from "lucide-react"
+import { useState, useCallback, useMemo } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { EditTripForm } from "./edit-trip-form"
@@ -27,6 +27,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -326,6 +327,38 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
 
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
   const estimatedProfit = estimatedRevenue - totalCost;
+
+  const transactions = useMemo(() => {
+    const entries = trip.clients.flatMap(c => (c.payments || []).map(p => ({
+        date: p.date,
+        description: `Recebimento: ${c.name} ${p.type === 'insurance' ? '(Seguro)' : ''}`,
+        type: 'Entrada' as const,
+        amount: p.amount
+    })));
+
+    const partnerExps = (trip.partners || []).flatMap(p => (p.payments || []).map(pay => ({
+        date: pay.date,
+        description: `Pagamento: ${p.name} (${p.type})`,
+        type: 'Saída' as const,
+        amount: pay.amount
+    })));
+
+    const otherExps = (trip.otherCosts || []).flatMap(c => (c.payments || []).map(pay => ({
+        date: pay.date,
+        description: `Pagamento: ${c.description}`,
+        type: 'Saída' as const,
+        amount: pay.amount
+    })));
+
+    const hotelExps = (trip.hotelPayments || []).map(pay => ({
+        date: pay.date,
+        description: `Pagamento: Hotel (Consolidado)`,
+        type: 'Saída' as const,
+        amount: pay.amount
+    }));
+
+    return [...entries, ...partnerExps, ...otherExps, ...hotelExps].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [trip]);
 
   const PaymentHistory = ({ payments, scheduledPayments, itemType, itemId }: { payments?: Payment[], scheduledPayments?: Payment[], itemType: 'partner' | 'otherCost' | 'hotel', itemId?: string }) => {
     const hasHistory = payments && payments.length > 0;
@@ -699,12 +732,67 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     </Card>
   );
 
+  const renderStatement = () => (
+    <Card>
+        <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+                <ListOrdered className="h-5 w-5 text-primary" />
+                Extrato de Movimentações
+            </CardTitle>
+            <CardDescription>Histórico detalhado de todas as entradas e saídas financeiras desta expedição.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            {transactions.length > 0 ? (
+                <div className="rounded-md border overflow-hidden">
+                    <Table>
+                        <TableHeader>
+                            <TableRow className="bg-muted/50">
+                                <TableHead className="w-[120px]">Data</TableHead>
+                                <TableHead>Descrição</TableHead>
+                                <TableHead className="w-[100px] text-center">Tipo</TableHead>
+                                <TableHead className="text-right">Valor</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {transactions.map((t, idx) => (
+                                <TableRow key={idx} className="hover:bg-muted/20">
+                                    <TableCell className="text-xs">{format(parseISO(t.date), "dd/MM/yyyy")}</TableCell>
+                                    <TableCell className="text-sm font-medium">{t.description}</TableCell>
+                                    <TableCell className="text-center">
+                                        {t.type === 'Entrada' ? (
+                                            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[10px] py-0">Entrada</Badge>
+                                        ) : (
+                                            <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-[10px] py-0">Saída</Badge>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className={`text-right font-bold text-sm ${t.type === 'Entrada' ? 'text-green-600' : 'text-red-600'}`}>
+                                        {t.type === 'Entrada' ? '+' : '-'} {formatCurrency(t.amount)}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+            ) : (
+                <div className="text-center py-12 border-2 border-dashed rounded-lg text-muted-foreground italic text-sm">
+                    Nenhuma movimentação financeira registrada até o momento.
+                </div>
+            )}
+        </CardContent>
+    </Card>
+  );
+
   return (
     <>
     <div className="space-y-6">
         { (mode === 'all' || mode === 'info') && renderInfo() }
         { (mode === 'all' || mode === 'costs') && renderCosts() }
-        { (mode === 'all' || mode === 'financial') && renderFinancial() }
+        { (mode === 'all' || mode === 'financial') && (
+            <>
+                {renderFinancial()}
+                {renderStatement()}
+            </>
+        ) }
     </div>
 
     {/* Cost Payment Dialog (DIRECT PAYMENT) */}
