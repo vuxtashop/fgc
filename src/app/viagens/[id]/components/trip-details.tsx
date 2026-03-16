@@ -310,6 +310,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0) + totalHotelPaid;
 
   const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
+    // Calculamos apenas o valor da viagem (passagem), ignorando o seguro no faturamento da agência
     const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
     const discountValue = client.discount || 0;
     return sum + (baseValue - discountValue);
@@ -325,16 +326,20 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
       return sum + paidForInsurance;
   }, 0);
 
+  // Recebido real da expedição (excluindo os pagamentos marcados como seguro)
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
   const estimatedProfit = estimatedRevenue - totalCost;
 
   const transactions = useMemo(() => {
-    const entries = trip.clients.flatMap(c => (c.payments || []).map(p => ({
-        date: p.date,
-        description: `Recebimento: ${c.name} ${p.type === 'insurance' ? '(Seguro)' : ''}`,
-        type: 'Entrada' as const,
-        amount: p.amount
-    })));
+    // Filtramos para mostrar apenas entradas da viagem, ignorando seguros no extrato consolidado
+    const entries = trip.clients.flatMap(c => (c.payments || [])
+        .filter(p => p.type !== 'insurance')
+        .map(p => ({
+            date: p.date,
+            description: `Recebimento: ${c.name}`,
+            type: 'Entrada' as const,
+            amount: p.amount
+        })));
 
     const partnerExps = (trip.partners || []).flatMap(p => (p.payments || []).map(pay => ({
         date: pay.date,
@@ -721,11 +726,8 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
             <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg flex items-start gap-3">
                 <Info className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-800 space-y-1">
-                    <p><strong>Diferença entre Atual e Estimado:</strong></p>
-                    <ul className="list-disc ml-4 space-y-1">
-                        <li>O <strong>Saldo Atual em Caixa</strong> reflete apenas o dinheiro real que já entrou (clientes) e já saiu (fornecedores) até este momento.</li>
-                        <li>A <strong>Projeção Final</strong> considera todos os contratos fechados, mesmo os que ainda possuem parcelas a vencer.</li>
-                    </ul>
+                    <p><strong>Nota sobre o Seguro Viagem:</strong></p>
+                    <p>Os valores de seguro contratados pelos passageiros **não** são computados neste resumo estratégico, servindo apenas para controle individual de acerto de contas com cada cliente.</p>
                 </div>
             </div>
         </CardContent>
@@ -739,7 +741,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                 <ListOrdered className="h-5 w-5 text-primary" />
                 Extrato de Movimentações
             </CardTitle>
-            <CardDescription>Histórico detalhado de todas as entradas e saídas financeiras desta expedição.</CardDescription>
+            <CardDescription>Histórico detalhado de entradas e saídas da expedição (excluindo seguros).</CardDescription>
         </CardHeader>
         <CardContent>
             {transactions.length > 0 ? (
@@ -775,7 +777,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                 </div>
             ) : (
                 <div className="text-center py-12 border-2 border-dashed rounded-lg text-muted-foreground italic text-sm">
-                    Nenhuma movimentação financeira registrada até o momento.
+                    Nenhuma movimentação financeira operacional registrada até o momento.
                 </div>
             )}
         </CardContent>
