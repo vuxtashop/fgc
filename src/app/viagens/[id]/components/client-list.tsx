@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check, Bus as BusIcon } from "lucide-react"
+import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check, Bus as BusIcon, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -65,6 +65,8 @@ interface ClientListProps {
   onClientListUpdate: (updatedClients: TripClient[]) => void;
 }
 
+type SortKey = 'name' | 'bus' | 'reservation' | 'payment';
+
 export function ClientList({ trip, allClients, onClientListUpdate }: ClientListProps) {
   const { toast } = useToast()
   const [searchTerm, setSearchTerm] = useState('');
@@ -93,13 +95,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [busFilter, setBusFilter] = useState<string | 'all'>('all');
   const [viewMode, setViewMode] = useState<'list' | 'group'>('list');
   
+  // Sort state
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey, direction: 'asc' | 'desc' } | null>({ key: 'name', direction: 'asc' });
+
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
   const [paymentTypeToAdd, setPaymentTypeToAdd] = useState<'trip' | 'insurance'>('trip');
-
-  // Group actions state
-  const [isGroupPaymentDialogOpen, setIsGroupPaymentDialogOpen] = useState(false);
-  const [selectedGroup, setSelectedGroup] = useState<TripClient[] | null>(null);
 
   // Reset fields when opening the dialog or selecting a new client to link
   useEffect(() => {
@@ -318,8 +319,22 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     return trip.buses?.find(b => b.id === busId)?.name || 'Desconhecido';
   };
 
+  const handleSort = (key: SortKey) => {
+    setSortConfig(current => {
+        if (current?.key === key) {
+            return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
+        }
+        return { key, direction: 'asc' };
+    });
+  };
+
+  const renderSortIcon = (key: SortKey) => {
+    if (sortConfig?.key !== key) return <ArrowUpDown className="h-3 w-3 opacity-30" />;
+    return sortConfig.direction === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+  };
+
   const filteredPageClients = useMemo(() => {
-    return trip.clients
+    let items = trip.clients
       .filter(client => {
         const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const nameMatch = norm(client.name).includes(norm(searchTerm));
@@ -331,7 +346,39 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         }
         return nameMatch && statusMatch && reservationMatch && busMatch;
       });
-  }, [trip.clients, searchTerm, statusFilter, reservationFilter, busFilter]);
+
+    if (sortConfig) {
+        items.sort((a, b) => {
+            let valA: string = '';
+            let valB: string = '';
+
+            switch (sortConfig.key) {
+                case 'name':
+                    valA = a.name.toLowerCase();
+                    valB = b.name.toLowerCase();
+                    break;
+                case 'bus':
+                    valA = getBusName(a.busId).toLowerCase();
+                    valB = getBusName(b.busId).toLowerCase();
+                    break;
+                case 'reservation':
+                    valA = (a.reservationStatus || 'Confirmado').toLowerCase();
+                    valB = (b.reservationStatus || 'Confirmado').toLowerCase();
+                    break;
+                case 'payment':
+                    valA = (a.paymentStatus || 'Pendente').toLowerCase();
+                    valB = (b.paymentStatus || 'Pendente').toLowerCase();
+                    break;
+            }
+
+            if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+    }
+
+    return items;
+  }, [trip.clients, searchTerm, statusFilter, reservationFilter, busFilter, sortConfig]);
 
   const clientGroups = useMemo(() => {
     const groups: TripClient[][] = [];
@@ -374,9 +421,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <Checkbox checked={isSelected} onCheckedChange={() => handleToggleSelection(client.id)} />
             </div>
             
-            {/* Design Corrigido para evitar botões aninhados e manter alinhamento */}
             <div className="flex-1 grid grid-cols-12 gap-4 items-center">
-                {/* O Acordeão envolve apenas as colunas de dados (10 spans de 12) */}
                 <div className="col-span-10">
                     <AccordionTrigger className="hover:no-underline text-left py-3 px-0 pr-4">
                         <div className="grid grid-cols-10 gap-4 items-center w-full">
@@ -414,7 +459,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     </AccordionTrigger>
                 </div>
 
-                {/* Coluna de Ações (2 spans de 12) - Fica FORA do botão do Acordeão */}
                 <div className="col-span-2 flex justify-end gap-2 pr-4">
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -496,10 +540,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <div className="hidden md:flex items-center px-4 border-b bg-muted/5 h-10 text-[10px] uppercase font-bold text-muted-foreground">
                 <div className="w-[48px]"></div>
                 <div className="grid grid-cols-12 gap-4 flex-1 pr-4">
-                    <div className="col-span-4">Passageiro</div>
-                    <div className="col-span-2">Veículo</div>
-                    <div className="col-span-2">Reserva</div>
-                    <div className="col-span-2">Pagamento</div>
+                    <button className="col-span-4 flex items-center gap-1 hover:text-primary transition-colors text-left" onClick={() => handleSort('name')}>
+                        Passageiro {renderSortIcon('name')}
+                    </button>
+                    <button className="col-span-2 flex items-center gap-1 hover:text-primary transition-colors text-left" onClick={() => handleSort('bus')}>
+                        Veículo {renderSortIcon('bus')}
+                    </button>
+                    <button className="col-span-2 flex items-center gap-1 hover:text-primary transition-colors text-left" onClick={() => handleSort('reservation')}>
+                        Reserva {renderSortIcon('reservation')}
+                    </button>
+                    <button className="col-span-2 flex items-center gap-1 hover:text-primary transition-colors text-left" onClick={() => handleSort('payment')}>
+                        Pagamento {renderSortIcon('payment')}
+                    </button>
                     <div className="col-span-2 text-right">Ações</div>
                 </div>
             </div>
