@@ -109,7 +109,7 @@ export function TripPageContent({ initialTrip, allClients }: TripPageContentProp
 
         <TabsContent value="details" className="space-y-6">
            <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="info" />
-           <TripAdvisor trip={trip} />
+           <TripAdvisor trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
 
         <TabsContent value="reservas">

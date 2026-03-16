@@ -100,6 +100,7 @@ export interface Trip {
   schedulingConflicts: boolean;
   status: TripStatus;
   buses?: Bus[]; // List of buses for this trip
+  aiAdvice?: string; // Persistent AI advice text
 }
 
 export type PartnerCategory = 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Guias' | 'Seguros' | 'Outro';

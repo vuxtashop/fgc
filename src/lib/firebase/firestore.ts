@@ -310,6 +310,7 @@ const docToTrip = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tri
         schedulingConflicts: data.schedulingConflicts || false,
         status: data.status || 'Em andamento',
         buses: data.buses || [], // Incluído para garantir que a lista de ônibus seja lida
+        aiAdvice: data.aiAdvice || '', // Novo campo para consultoria persistente
     }
 }
 

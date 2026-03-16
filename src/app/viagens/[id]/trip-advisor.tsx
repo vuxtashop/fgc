@@ -1,6 +1,7 @@
+
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Loader2, Sparkles, TrendingUp, Users, Wallet } from "lucide-react"
 import { differenceInYears, parse } from "date-fns"
 
@@ -25,18 +26,27 @@ import { Separator } from "@/components/ui/separator"
 import { getClientTotalValue } from "@/lib/utils"
 
 interface TripAdvisorProps {
-  trip: Trip
+  trip: Trip;
+  onTripUpdate: (updatedTrip: Partial<Omit<Trip, 'id'>>) => Promise<void>;
 }
 
-export function TripAdvisor({ trip }: TripAdvisorProps) {
+export function TripAdvisor({ trip, onTripUpdate }: TripAdvisorProps) {
   const { toast } = useToast()
   
   const [isLoading, setIsLoading] = useState(false)
-  const [advice, setAdvice] = useState<AdviseTripOutput | null>(null)
+  const [advice, setAdvice] = useState<string | null>(trip.aiAdvice || null)
+
+  // Sincronizar estado local se a prop da viagem mudar externamente
+  useEffect(() => {
+    if (trip.aiAdvice) {
+        setAdvice(trip.aiAdvice);
+    }
+  }, [trip.aiAdvice]);
 
   const handleAdviseTrip = async () => {
     setIsLoading(true)
-    setAdvice(null)
+    // Opcionalmente limpamos o conselho antigo para mostrar que está gerando um novo
+    // setAdvice(null) 
 
     // Calculando idades dos clientes
     const today = new Date();
@@ -73,7 +83,13 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
 
     try {
       const result = await adviseTrip(input)
-      setAdvice(result)
+      setAdvice(result.advice)
+      // Salvar a consultoria no Firestore vinculada à viagem
+      await onTripUpdate({ aiAdvice: result.advice });
+      toast({
+          title: "Consultoria Atualizada",
+          description: "A nova análise foi salva com sucesso na expedição."
+      });
     } catch (error) {
       console.error("Error getting trip advice:", error)
       toast({
@@ -115,7 +131,7 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
                 </div>
                 <div className="p-3 border rounded-lg bg-background flex items-center">
                     <p className="text-[10px] text-muted-foreground italic leading-tight">
-                        A IA analisará automaticamente as idades, destino e faturamento.
+                        A IA analisa automaticamente idades, destino e faturamento.
                     </p>
                 </div>
             </div>
@@ -129,7 +145,7 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
           ) : (
             <Sparkles className="mr-2 h-5 w-5" />
           )}
-          {isLoading ? 'Consultando Especialista...' : 'Gerar Consultoria Estratégica'}
+          {isLoading ? 'Consultando Especialista...' : advice ? 'Atualizar Consultoria Estratégica' : 'Gerar Consultoria Estratégica'}
         </Button>
 
         {isLoading && (
@@ -142,17 +158,17 @@ export function TripAdvisor({ trip }: TripAdvisorProps) {
           </div>
         )}
 
-        {advice && (
+        {advice && !isLoading && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
               <Alert className="border-primary/30 bg-primary/5">
                 <Sparkles className="h-5 w-5 text-primary" />
                 <AlertTitle className="text-lg font-bold text-primary mb-4">Parecer do Especialista em Turismo</AlertTitle>
                 <AlertDescription className="whitespace-pre-wrap leading-relaxed text-slate-800 text-sm md:text-base">
-                    {advice.advice}
+                    {advice}
                 </AlertDescription>
               </Alert>
               <div className="mt-4 text-center">
-                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">FGC Viagens - Inteligência Operacional</p>
+                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">FGC Viagens - Inteligência Operacional (Consultoria Salva)</p>
               </div>
           </div>
         )}
