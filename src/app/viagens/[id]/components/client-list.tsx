@@ -1,3 +1,4 @@
+
 "use client"
 
 import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus, Bus } from "@/lib/types"
@@ -100,7 +101,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
-  const [paymentTypeToAdd, setPaymentTypeToAdd] = useState<'trip' | 'insurance'>('trip');
 
   // Reset fields when opening the dialog or selecting a new client to link
   useEffect(() => {
@@ -120,7 +120,8 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   };
 
   const getAmountPaid = (client: TripClient) => {
-    return client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    // We only sum trip payments now
+    return client.payments?.filter(p => p.type !== 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
   }
 
   const handleToggleSelection = (clientId: string) => {
@@ -201,15 +202,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
   }
 
-  const handleOpenPaymentDialog = (client: TripClient, type: 'trip' | 'insurance' = 'trip') => {
+  const handleOpenPaymentDialog = (client: TripClient) => {
     setSelectedClient(client)
-    setPaymentTypeToAdd(type)
     setIsPaymentDialogOpen(true)
-    if (type === 'insurance') {
-        setNewPaymentAmount((trip.insuranceValue || 0).toString());
-    } else {
-        setNewPaymentAmount('');
-    }
+    setNewPaymentAmount('');
     setNewPaymentDate(new Date());
   }
 
@@ -228,23 +224,23 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         id: `pay_${Date.now()}`, 
         amount, 
         date: newPaymentDate.toISOString(),
-        type: paymentTypeToAdd
+        type: 'trip'
     };
     const updatedPayments = [...(selectedClient.payments || []), newPayment];
-    const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0);
+    const totalPaid = updatedPayments.filter(p => p.type !== 'insurance').reduce((acc, p) => acc + p.amount, 0);
     const totalValue = getClientTotalValue(selectedClient, trip);
     const newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
 
     const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? { ...c, payments: updatedPayments, paymentStatus: newStatus } : c);
     onClientListUpdate(updatedClients);
-    toast({ title: paymentTypeToAdd === 'insurance' ? "Pagamento de Seguro Adicionado" : "Pagamento Adicionado" });
+    toast({ title: "Pagamento Adicionado" });
     setNewPaymentAmount('');
   };
 
   const handleRemovePayment = (paymentId: string) => {
     if (!selectedClient) return;
     const updatedPayments = selectedClient.payments?.filter(p => p.id !== paymentId) || [];
-    const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
+    const totalPaid = updatedPayments.filter(p => p.type !== 'insurance').reduce((sum, p) => sum + p.amount, 0);
     const totalValue = getClientTotalValue(selectedClient, trip);
     const newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
 
@@ -275,11 +271,20 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   };
 
   const handleUpdateInsurance = (clientId: string, insurance: boolean) => {
-    const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, hasInsurance: insurance } : c);
+    const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, hasInsurance: insurance, insurancePaid: insurance ? c.insurancePaid : false } : c);
     onClientListUpdate(updatedClients);
     toast({ 
         title: insurance ? "Seguro Adicionado" : "Seguro Removido",
-        description: `O valor do seguro foi ${insurance ? 'incluído' : 'removido'} do total do passageiro.`
+        description: `O controle de seguro foi ${insurance ? 'ativado' : 'removido'} para este passageiro.`
+    });
+  };
+
+  const handleUpdateInsurancePaid = (clientId: string, paid: boolean) => {
+    const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, insurancePaid: paid } : c);
+    onClientListUpdate(updatedClients);
+    toast({ 
+        title: paid ? "Seguro Marcado como Pago" : "Pagamento de Seguro Removido",
+        description: `O status do seguro de ${trip.clients.find(c => c.id === clientId)?.name} foi atualizado.`
     });
   };
 
@@ -292,6 +297,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         ...clientToConfigure, 
         isHalfPrice, 
         hasInsurance,
+        insurancePaid: false,
         discount: isNaN(discountValue) ? 0 : discountValue,
         hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
         busId: selectedBusId === 'unassigned' ? undefined : selectedBusId,
@@ -427,8 +433,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const renderClientItem = (client: TripClient) => {
     const isSelected = selectedIds.includes(client.id);
-    const insurancePaid = client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
-    const isInsurancePaid = insurancePaid >= (trip.insuranceValue || 0);
+    const isInsurancePaid = !!client.insurancePaid;
 
     return (
       <AccordionItem value={client.id} key={client.id} className="border-none">
@@ -460,10 +465,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
+                                                    <ShieldCheck className={cn("h-3.5 w-3.5", isInsurancePaid ? "text-green-600" : "text-amber-500")} />
                                                 </TooltipTrigger>
                                                 <TooltipContent>
-                                                    <p>Seguro Viagem Contratado</p>
+                                                    <p>Seguro Viagem {isInsurancePaid ? "Pago" : "Pendente"}</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         </TooltipProvider>
@@ -537,7 +542,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <div className="space-y-3">
                         <div className="flex items-center justify-between p-2 rounded-md border bg-background">
                             <div className="flex items-center gap-2">
-                                <ShieldCheck className={cn("h-4 w-4", client.hasInsurance ? "text-green-600" : "text-muted-foreground")} />
+                                <ShieldCheck className={cn("h-4 w-4", client.hasInsurance ? (isInsurancePaid ? "text-green-600" : "text-amber-500") : "text-muted-foreground")} />
                                 <span className="text-sm font-medium">Seguro Viagem</span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -545,10 +550,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                     <Button 
                                         variant="outline" 
                                         size="sm" 
-                                        className="h-7 text-[10px] px-2 bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
-                                        onClick={() => handleOpenPaymentDialog(client, 'insurance')}
+                                        className={cn(
+                                            "h-7 text-[10px] px-2 transition-colors",
+                                            isInsurancePaid 
+                                                ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100" 
+                                                : "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+                                        )}
+                                        onClick={() => handleUpdateInsurancePaid(client.id, !isInsurancePaid)}
                                     >
-                                        Pagar Seguro
+                                        {isInsurancePaid ? "Estornar Seguro" : "Pagar Seguro"}
                                     </Button>
                                 )}
                                 <Switch 
@@ -714,18 +724,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     {/* Dialogs */}
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent>
-            <DialogHeader><DialogTitle>{paymentTypeToAdd === 'insurance' ? 'Pagamento de Seguro' : 'Pagamentos'}: {selectedClient?.name}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Pagamentos: {selectedClient?.name}</DialogTitle></DialogHeader>
             <div className="space-y-4 py-4">
                 <div className="max-h-40 overflow-y-auto space-y-2">
-                    {selectedClient?.payments?.map(p => (
+                    {selectedClient?.payments?.filter(p => p.type !== 'insurance').map(p => (
                         <div key={p.id} className="flex justify-between items-center p-2 bg-muted/50 rounded">
-                            <span>{formatCurrency(p.amount)} - {format(parseISO(p.date), "dd/MM/yyyy")} {p.type === 'insurance' && <Badge variant="outline" className="ml-2 text-[8px]">Seguro</Badge>}</span>
+                            <span>{formatCurrency(p.amount)} - {format(parseISO(p.date), "dd/MM/yyyy")}</span>
                             <Button variant="ghost" size="icon" onClick={() => handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                     ))}
                 </div>
                 <div className="grid gap-2">
-                    <Label>Valor {paymentTypeToAdd === 'insurance' && '(Seguro)'}</Label>
+                    <Label>Valor do Pagamento</Label>
                     <Input type="number" value={newPaymentAmount} onChange={e => setNewPaymentAmount(e.target.value)} />
                     <Button onClick={handleAddPayment}>Adicionar Pagamento</Button>
                 </div>
