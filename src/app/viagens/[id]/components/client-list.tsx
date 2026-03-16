@@ -1,4 +1,3 @@
-
 "use client"
 
 import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus, Bus } from "@/lib/types"
@@ -428,6 +427,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
 
   const renderClientItem = (client: TripClient) => {
     const isSelected = selectedIds.includes(client.id);
+    const insurancePaid = client.payments?.filter(p => p.type === 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
+    const isInsurancePaid = insurancePaid >= (trip.insuranceValue || 0);
+
     return (
       <AccordionItem value={client.id} key={client.id} className="border-none">
         <div className="flex items-center px-4 border-b hover:bg-muted/20 transition-colors">
@@ -517,6 +519,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <div className="p-3 bg-background rounded-md border space-y-1">
                         <p className="text-sm flex justify-between"><span>Valor Total:</span> <span className="font-bold">{formatCurrency(getClientTotalValue(client, trip))}</span></p>
                         <p className="text-sm flex justify-between"><span>Valor Pago:</span> <span className="font-bold text-green-600">{formatCurrency(getAmountPaid(client))}</span></p>
+                        {client.hasInsurance && (
+                            <p className="text-sm flex justify-between">
+                                <span>Seguro:</span> 
+                                <span className={cn("font-bold", isInsurancePaid ? "text-green-600" : "text-amber-600")}>
+                                    {isInsurancePaid ? "Pago" : "Pendente"}
+                                </span>
+                            </p>
+                        )}
                         <Separator className="my-1" />
                         <p className="text-sm flex justify-between"><span>Saldo:</span> <span className="font-bold text-destructive">{formatCurrency(getClientTotalValue(client, trip) - getAmountPaid(client))}</span></p>
                     </div>
