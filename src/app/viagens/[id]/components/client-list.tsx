@@ -421,37 +421,51 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <Checkbox checked={isSelected} onCheckedChange={() => handleToggleSelection(client.id)} />
             </div>
             
-            <div className="flex-1 grid grid-cols-12 gap-4 items-center">
+            <div className="flex-1 grid grid-cols-12 gap-4 items-center pr-4">
                 <div className="col-span-10">
-                    <AccordionTrigger className="hover:no-underline text-left py-3 px-0 pr-4">
-                        <div className="grid grid-cols-10 gap-4 items-center w-full">
+                    <AccordionTrigger className="hover:no-underline py-3 px-0">
+                        <div className="grid grid-cols-10 gap-4 items-center w-full text-left">
                             <div className="col-span-4 flex items-center gap-2 min-w-0">
                                 <span className="font-medium text-sm truncate">{client.name}</span>
-                                {client.hasDisability && (
-                                    <TooltipProvider>
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <Accessibility className="h-4 w-4 text-blue-500 shrink-0" />
-                                            </TooltipTrigger>
-                                            <TooltipContent>
-                                                <p>{client.disabilityDetails || 'PCD'}</p>
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    </TooltipProvider>
-                                )}
+                                <div className="flex items-center gap-1 shrink-0">
+                                    {client.hasDisability && (
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Accessibility className="h-3.5 w-3.5 text-blue-500" />
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>{client.disabilityDetails || 'PCD'}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    )}
+                                    {client.hasInsurance && (
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Seguro Viagem Contratado</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    )}
+                                </div>
                             </div>
-                            <div className="col-span-2 flex items-center overflow-hidden">
+                            <div className="col-span-2">
                                 <Badge variant="outline" className="bg-blue-50/50 truncate max-w-full text-[10px]">
                                     <BusIcon className="h-3 w-3 mr-1 shrink-0"/>{getBusName(client.busId)}
                                 </Badge>
                             </div>
-                            <div className="col-span-2 flex justify-start">
-                                <Badge variant={getReservationVariant(client.reservationStatus)} className="text-[10px] md:text-xs">
+                            <div className="col-span-2">
+                                <Badge variant={getReservationVariant(client.reservationStatus)} className="text-[10px]">
                                     {client.reservationStatus || 'Confirmado'}
                                 </Badge>
                             </div>
-                            <div className="col-span-2 flex justify-start">
-                                <Badge variant={getStatusVariant(client.paymentStatus)} className="text-[10px] md:text-xs">
+                            <div className="col-span-2">
+                                <Badge variant={getStatusVariant(client.paymentStatus)} className="text-[10px]">
                                     {client.paymentStatus || 'Pendente'}
                                 </Badge>
                             </div>
@@ -459,7 +473,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     </AccordionTrigger>
                 </div>
 
-                <div className="col-span-2 flex justify-end gap-2 pr-4">
+                <div className="col-span-2 flex justify-end">
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
                             <Button variant="ghost" size="icon" className="text-destructive h-8 w-8">
@@ -473,7 +487,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleRemoveClientFromTrip(client.id)} className="bg-destructive">
+                                <AlertDialogAction onClick={() => handleRemoveClientFromTrip(client.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
                                     Remover
                                 </AlertDialogAction>
                             </AlertDialogFooter>
@@ -529,7 +543,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         <div className="flex items-center px-4 py-3 bg-muted/20 border-b">
             <Checkbox checked={sectionClients.every(c => selectedIds.includes(c.id))} onCheckedChange={() => handleSelectAll(sectionClients)} />
             <CollapsibleTrigger className="flex-1 flex items-center justify-between ml-4 group">
-                <h3 className="text-sm font-bold uppercase">{title} <Badge variant="outline">{sectionClients.length}</Badge></h3>
+                <h3 className="text-sm font-bold uppercase">{title} <Badge variant="outline" className="ml-2">{sectionClients.length}</Badge></h3>
                 <div className="flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-md border border-primary/20 group-hover:bg-primary/20 transition-colors">
                     <span>Clique para ver</span>
                     <ChevronRight className="h-4 w-4" />
@@ -538,7 +552,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         </div>
         <CollapsibleContent>
             <div className="hidden md:flex items-center px-4 border-b bg-muted/5 h-10 text-[10px] uppercase font-bold text-muted-foreground">
-                <div className="w-[48px]"></div>
+                <div className="w-[48px] shrink-0" />
                 <div className="grid grid-cols-12 gap-4 flex-1 pr-4">
                     <button className="col-span-4 flex items-center gap-1 hover:text-primary transition-colors text-left" onClick={() => handleSort('name')}>
                         Passageiro {renderSortIcon('name')}
@@ -572,9 +586,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <CardDescription>Total: {trip.clients.length}</CardDescription>
             </div>
             <div className="flex items-center gap-4">
-                <div className="flex border rounded-md p-1 bg-muted/50">
-                    <Button variant={viewMode === 'list' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('list')} className={viewMode === 'list' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}>Em Lista</Button>
-                    <Button variant={viewMode === 'group' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('group')} className={viewMode === 'group' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}>Grupos</Button>
+                <div className="flex flex-col gap-1">
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground ml-1">Modo de Exibição</span>
+                    <div className="flex border rounded-md p-1 bg-muted/50">
+                        <Button variant={viewMode === 'list' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('list')} className={viewMode === 'list' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}>Em Lista</Button>
+                        <Button variant={viewMode === 'group' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('group')} className={viewMode === 'group' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}>Grupos</Button>
+                    </div>
                 </div>
                 <Button onClick={() => setIsAddClientDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4"/> Adicionar</Button>
                 <Button onClick={handleExportReservationsPDF} variant="outline" size="sm"><FileDown className="mr-2 h-4 w-4" /> PDF</Button>
