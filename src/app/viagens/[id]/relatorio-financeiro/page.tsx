@@ -58,9 +58,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
 
   // --- Financial Summary Calculations ---
   const estimatedRevenue = trip.clients.reduce((sum, client) => {
-    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-    const discountValue = client.discount || 0;
-    return sum + (baseValue - discountValue);
+    return sum + getClientTotalValue(client, trip!);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => sum + getAmountPaid(client), 0);
@@ -86,7 +84,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
   
   // --- Client Data for Table ---
   const clientFinancials = trip.clients.map(client => {
-      const totalValue = getClientTotalValue(client, trip);
+      const totalValue = getClientTotalValue(client, trip!);
       const amountPaid = getAmountPaid(client);
       const remainingBalance = totalValue - amountPaid;
       return {
@@ -96,6 +94,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
           amountPaid,
           remainingBalance,
           hasInsurance: client.hasInsurance,
+          isCourtesy: client.isCourtesy,
       };
   });
   
@@ -144,7 +143,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                     <TableHeader>
                         <TableRow>
                             <TableHead>Nome do Cliente</TableHead>
-                            <TableHead className="text-center">Seguro</TableHead>
+                            <TableHead className="text-center">Tipo</TableHead>
                             <TableHead className="text-right">Valor Total (R$)</TableHead>
                             <TableHead className="text-right">Valor Pago (R$)</TableHead>
                             <TableHead className="text-right">Saldo Devedor (R$)</TableHead>
@@ -156,14 +155,15 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                                 <TableRow key={client.id}>
                                     <TableCell>{client.name}</TableCell>
                                     <TableCell className="text-center">
-                                        {client.hasInsurance ? (
-                                            <div className="flex items-center justify-center gap-1 text-green-600">
-                                                <ShieldCheck className="h-4 w-4" />
-                                                <span>Sim</span>
-                                            </div>
-                                        ) : (
-                                            <span>Não</span>
-                                        )}
+                                        <div className="flex flex-col gap-1 items-center">
+                                            {client.isCourtesy && <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-[10px]">Cortesia</Badge>}
+                                            {client.hasInsurance && (
+                                                <div className="flex items-center justify-center gap-1 text-green-600 text-[10px]">
+                                                    <ShieldCheck className="h-3 w-3" />
+                                                    <span>Seguro</span>
+                                                </div>
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell className="text-right">{formatCurrency(client.totalValue)}</TableCell>
                                     <TableCell className="text-right text-green-600">{formatCurrency(client.amountPaid)}</TableCell>

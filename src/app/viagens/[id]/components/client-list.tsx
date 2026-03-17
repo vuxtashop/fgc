@@ -1,3 +1,4 @@
+
 "use client"
 
 import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus, Bus } from "@/lib/types"
@@ -106,6 +107,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   
   // Configuration states for the new passenger
   const [isHalfPrice, setIsHalfPrice] = useState(false);
+  const [isCourtesy, setIsCourtesy] = useState(false);
   const [hasInsurance, setHasInsurance] = useState(false);
   const [discount, setDiscount] = useState('');
   const [hotelValue, setHotelValue] = useState('');
@@ -129,6 +131,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         setSearchClientTerm('');
         setClientToConfigure(null);
         setIsHalfPrice(false);
+        setIsCourtesy(false);
         setHasInsurance(false);
         setDiscount('');
         setHotelValue((trip.hotelValue || 0).toString());
@@ -352,12 +355,13 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const clientWithDetails: TripClient = { 
         ...clientToConfigure, 
         isHalfPrice, 
+        isCourtesy,
         hasInsurance,
         insurancePaid: false,
         discount: isNaN(discountValue) ? 0 : discountValue,
         hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
         busId: selectedBusId === 'unassigned' ? undefined : selectedBusId,
-        paymentStatus: 'Pendente', 
+        paymentStatus: isCourtesy ? 'Pago' : 'Pendente', 
         reservationStatus: newReservationStatus,
         payments: []
     };
@@ -535,6 +539,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                                 </TooltipContent>
                                             </Tooltip>
                                         </TooltipProvider>
+                                    )}
+                                    {client.isCourtesy && (
+                                        <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-[8px] px-1.5 h-4 uppercase font-black">Cortesia</Badge>
                                     )}
                                 </div>
                             </div>
@@ -967,10 +974,14 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             ) : (
                 <div className="space-y-4 py-4">
                     <h4 className="font-bold">{clientToConfigure.name}</h4>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                         <div className="flex items-center gap-2">
                             <Checkbox id="half" checked={isHalfPrice} onCheckedChange={val => setIsHalfPrice(!!val)} />
                             <Label htmlFor="half">Meia-entrada?</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Checkbox id="courtesy" checked={isCourtesy} onCheckedChange={val => setIsCourtesy(!!val)} />
+                            <Label htmlFor="courtesy">Cortesia?</Label>
                         </div>
                         <div className="flex items-center gap-2">
                             <Checkbox id="insurance" checked={hasInsurance} onCheckedChange={val => setHasInsurance(!!val)} />
@@ -999,16 +1010,18 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             </Select>
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
-                            <Label>Desconto (R$)</Label>
-                            <Input type="number" value={discount} onChange={e => setDiscount(e.target.value)} />
+                    {!isCourtesy && (
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="grid gap-2">
+                                <Label>Desconto (R$)</Label>
+                                <Input type="number" value={discount} onChange={e => setDiscount(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label>Valor do Hotel (R$)</Label>
+                                <Input type="number" value={hotelValue} onChange={e => setHotelValue(e.target.value)} />
+                            </div>
                         </div>
-                        <div className="grid gap-2">
-                            <Label>Valor do Hotel (R$)</Label>
-                            <Input type="number" value={hotelValue} onChange={e => setHotelValue(e.target.value)} />
-                        </div>
-                    </div>
+                    )}
                     <div className="flex gap-2 pt-4">
                         <Button variant="ghost" onClick={() => setClientToConfigure(null)}>Voltar</Button>
                         <Button onClick={handleConfirmAddClient} className="flex-1">Confirmar Inclusão</Button>

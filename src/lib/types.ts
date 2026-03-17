@@ -71,6 +71,7 @@ export interface Bus {
 export interface TripClient extends Client {
     hasInsurance?: boolean;
     insurancePaid?: boolean;
+    isCourtesy?: boolean;
     discount?: number;
     hotelValue?: number;
     payments?: Payment[];

@@ -310,10 +310,8 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0) + totalHotelPaid;
 
   const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
-    // Calculamos apenas o valor da viagem (passagem), ignorando o seguro no faturamento da agência
-    const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-    const discountValue = client.discount || 0;
-    return sum + (baseValue - discountValue);
+    // Calculamos apenas o valor da viagem (passagem), ignorando o seguro no faturamento da agência e respeitando cortesias
+    return sum + getClientTotalValue(client, trip);
   }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
