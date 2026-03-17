@@ -10,7 +10,28 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Search, CreditCard, Edit, UserPlus, Trash2, ShieldCheck, CalendarIcon, Accessibility, Users as UsersIcon, ChevronRight, FileDown, ArrowLeft, Check, Bus as BusIcon, ArrowUpDown, ArrowUp, ArrowDown, PlusCircle } from "lucide-react"
+import { 
+  FileText, 
+  Search, 
+  CreditCard, 
+  Edit, 
+  UserPlus, 
+  Trash2, 
+  ShieldCheck, 
+  CalendarIcon, 
+  Accessibility, 
+  Users as UsersIcon, 
+  ChevronRight, 
+  FileDown, 
+  ArrowLeft, 
+  Check, 
+  Bus as BusIcon, 
+  ArrowUpDown, 
+  ArrowUp, 
+  ArrowDown, 
+  PlusCircle,
+  Info 
+} from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import {
@@ -147,7 +168,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         for (const bus of buses) {
             const currentConfirmed = getBusOccupancy(bus.id);
             const movingToConfirmed = selectedIds.filter(id => {
-                const client = trip.clients.find(c => c.id === id);
+                const client = trip.clients.find(c => id === c.id);
                 return client?.busId === bus.id && client.reservationStatus !== 'Confirmado';
             }).length;
 
@@ -457,7 +478,9 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <Accessibility className="h-3.5 w-3.5 text-blue-500" />
+                                                    <div className="flex items-center justify-center h-5 w-5 rounded-full bg-blue-100 shrink-0">
+                                                        <Accessibility className="h-3 w-3 text-blue-600" />
+                                                    </div>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
                                                     <p>{client.disabilityDetails || 'PCD'}</p>
@@ -469,7 +492,12 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <ShieldCheck className={cn("h-3.5 w-3.5", isInsurancePaid ? "text-green-600" : "text-amber-500")} />
+                                                    <div className={cn(
+                                                        "flex items-center justify-center h-5 w-5 rounded-full shrink-0",
+                                                        isInsurancePaid ? "bg-green-100" : "bg-amber-100"
+                                                    )}>
+                                                        <ShieldCheck className={cn("h-3 w-3", isInsurancePaid ? "text-green-600" : "text-amber-600")} />
+                                                    </div>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
                                                     <p>Seguro Viagem {isInsurancePaid ? "Pago" : "Pendente"}</p>
@@ -930,26 +958,5 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         </DialogContent>
     </Dialog>
     </>
-  )
-}
-
-function Info(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 16v-4" />
-      <path d="M12 8h.01" />
-    </svg>
   )
 }
