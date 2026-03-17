@@ -225,35 +225,117 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     toast({ title: "Veículo atualizado em massa" });
   };
 
-  const handleGenerateReceipt = (client: TripClient) => {
+  const handleGenerateReceipt = (clients: TripClient[]) => {
     const doc = new jsPDF();
-    const amountPaid = getAmountPaid(client);
-    const totalValue = getClientTotalValue(client, trip);
-    const remainingBalance = totalValue - amountPaid;
+    let currentY = 20;
 
+    // Header
     doc.setFontSize(22);
-    doc.text("Recibo de Pagamento", 105, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.text(`Viagem: ${trip.title}`, 20, 40);
-    doc.text(`Destino: ${trip.destination}`, 20, 50);
-    doc.text(`Data: ${format(new Date(), "dd/MM/yyyy")}`, 20, 60);
-    doc.line(20, 70, 190, 70);
+    doc.setTextColor(63, 81, 181); // Primary color #3F51B5
+    doc.text("FGC Viagens", 105, currentY, { align: 'center' });
+    currentY += 10;
+    
+    doc.setFontSize(16);
+    doc.setTextColor(0, 0, 0);
+    doc.text("Recibo de Pagamento", 105, currentY, { align: 'center' });
+    currentY += 15;
 
-    doc.setFontSize(14);
-    doc.text("Recebemos de:", 20, 80);
-    doc.setFontSize(12);
-    doc.text(client.name, 22, 87);
-    if (client.cpf) doc.text(`CPF: ${client.cpf}`, 22, 94);
+    // Thank you text
+    doc.setFontSize(11);
+    doc.text("A FGC Viagens agradece a sua confiança em nossa agência para a realização desta expedição.", 20, currentY);
+    currentY += 10;
 
-    doc.setFontSize(14);
-    doc.text("Resumo Financeiro:", 20, 110);
-    doc.setFontSize(12);
-    doc.text(`Valor Total: ${formatCurrency(totalValue)}`, 22, 117);
-    doc.text(`Valor Pago: ${formatCurrency(amountPaid)}`, 22, 124);
-    doc.text(`Saldo Devedor: ${formatCurrency(remainingBalance)}`, 22, 131);
+    // Trip Info
+    doc.setFont(undefined, 'bold');
+    doc.text(`Destino: ${trip.destination}`, 20, currentY);
+    currentY += 6;
+    doc.text(`Período: ${format(new Date(trip.startDate), "dd/MM/yyyy")} a ${format(new Date(trip.endDate), "dd/MM/yyyy")}`, 20, currentY);
+    doc.setFont(undefined, 'normal');
+    currentY += 10;
 
-    doc.save(`recibo-${client.name.replace(/\s/g, '_')}.pdf`);
-  }
+    doc.line(20, currentY, 190, currentY);
+    currentY += 10;
+
+    clients.forEach((client, index) => {
+      if (currentY > 240) {
+        doc.addPage();
+        currentY = 20;
+      }
+
+      doc.setFont(undefined, 'bold');
+      doc.text(`Passageiro: ${client.name}`, 20, currentY);
+      currentY += 6;
+      if (client.cpf) {
+        doc.text(`CPF: ${client.cpf}`, 20, currentY);
+        currentY += 6;
+      }
+      doc.setFont(undefined, 'normal');
+      currentY += 4;
+
+      // Payment History Table
+      const payments = client.payments?.filter(p => p.type !== 'insurance') || [];
+      if (payments.length > 0) {
+        doc.text("Histórico de Pagamentos:", 20, currentY);
+        currentY += 4;
+        (doc as any).autoTable({
+          startY: currentY,
+          head: [['Data', 'Valor']],
+          body: payments.map(p => [format(parseISO(p.date), "dd/MM/yyyy"), formatCurrency(p.amount)]),
+          theme: 'striped',
+          headStyles: { fillColor: [63, 81, 181] },
+          margin: { left: 20, right: 20 },
+        });
+        currentY = (doc as any).lastAutoTable.finalY + 10;
+      } else {
+        doc.text("Nenhum pagamento registrado.", 20, currentY);
+        currentY += 10;
+      }
+
+      // Financial Summary for this client
+      const totalValue = getClientTotalValue(client, trip);
+      const amountPaid = getAmountPaid(client);
+      const balance = totalValue - amountPaid;
+
+      (doc as any).autoTable({
+        startY: currentY,
+        body: [
+          ['Valor Total da Passagem', formatCurrency(totalValue)],
+          ['Total Pago', formatCurrency(amountPaid)],
+          ['Saldo Devedor', formatCurrency(balance)]
+        ],
+        theme: 'plain',
+        styles: { fontStyle: 'bold' },
+        margin: { left: 20, right: 20 },
+      });
+      currentY = (doc as any).lastAutoTable.finalY + 15;
+      
+      if (index < clients.length - 1) {
+        doc.line(20, currentY, 190, currentY);
+        currentY += 10;
+      }
+    });
+
+    // Final Footer
+    if (currentY > 230) {
+      doc.addPage();
+      currentY = 20;
+    } else {
+      currentY += 10;
+    }
+
+    doc.text(`Gerado em: ${format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`, 20, currentY);
+    currentY += 30;
+
+    doc.text("__________________________________________", 105, currentY, { align: 'center' });
+    currentY += 6;
+    doc.setFont(undefined, 'bold');
+    doc.text("Carlos Augusto de Souza Júnior", 105, currentY, { align: 'center' });
+    currentY += 5;
+    doc.setFont(undefined, 'normal');
+    doc.text("Proprietário - FGC Viagens", 105, currentY, { align: 'center' });
+
+    doc.save(`recibo-${clients.length > 1 ? 'grupo' : clients[0].name.replace(/\s/g, '_')}.pdf`);
+  };
 
   const handleOpenPaymentDialog = (client: TripClient) => {
     setSelectedClient(client)
@@ -679,7 +761,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <div className="flex gap-2 justify-end pt-2">
                         <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleOpenStatusDialog(client)}>Status Pag.</Button>
                         <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleOpenPaymentDialog(client)}>Lançar Pag.</Button>
-                        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleGenerateReceipt(client)}>Recibo</Button>
+                        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleGenerateReceipt([client])}>Recibo</Button>
                     </div>
                 </div>
             </div>
@@ -800,7 +882,21 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <Collapsible key={idx} className="border rounded-lg overflow-hidden">
                         <CollapsibleTrigger className="w-full bg-muted/30 p-4 flex items-center justify-between">
                             <span className="font-semibold">{group[0].name} e mais {group.length - 1}</span>
-                            <ChevronRight className="h-4 w-4" />
+                            <div className="flex items-center gap-2">
+                                <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="h-8 text-xs bg-background"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleGenerateReceipt(group);
+                                    }}
+                                >
+                                    <FileText className="mr-2 h-3.5 w-3.5" />
+                                    Recibo do Grupo
+                                </Button>
+                                <ChevronRight className="h-4 w-4" />
+                            </div>
                         </CollapsibleTrigger>
                         <CollapsibleContent>
                             <Accordion type="single" collapsible className="w-full">{group.map(client => renderClientItem(client))}</Accordion>
