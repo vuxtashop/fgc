@@ -410,6 +410,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     toast({ title: "Veículo Atribuído" });
   };
 
+  const handleUpdateHotelValue = (clientId: string, value: string) => {
+    const val = parseFloat(value);
+    const updatedClients = trip.clients.map(c => 
+        c.id === clientId ? { ...c, hotelValue: isNaN(val) ? 0 : val } : c
+    );
+    onClientListUpdate(updatedClients);
+    toast({ title: "Valor do Hotel Atualizado", description: "O novo valor será refletido no cálculo da aba Custos." });
+  };
+
   const handleUpdateInsurance = (clientId: string, insurance: boolean) => {
     const updatedClients = trip.clients.map(c => c.id === clientId ? { ...c, hasInsurance: insurance, insurancePaid: insurance ? c.insurancePaid : false } : c);
     onClientListUpdate(updatedClients);
@@ -774,6 +783,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                     ))}
                                 </SelectContent>
                             </Select>
+                        </div>
+                        <div className="space-y-1 col-span-2">
+                            <Label className="text-[10px] uppercase text-muted-foreground">Valor Hotel (Custo Agency)</Label>
+                            <Input 
+                                type="number" 
+                                className="h-8 text-xs" 
+                                defaultValue={client.hotelValue !== undefined ? client.hotelValue : (trip.hotelValue || 0)}
+                                onBlur={(e) => handleUpdateHotelValue(client.id, e.target.value)}
+                            />
                         </div>
                     </div>
                     <div className="flex gap-2 justify-end pt-2">
