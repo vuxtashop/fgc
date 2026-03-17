@@ -51,6 +51,7 @@ export interface TripPartner {
   scheduledPayments?: Payment[];
   paymentStatus?: PaymentStatus;
   paymentDueDate?: string; // Legacy support
+  busId?: string; // ID do ônibus vinculado a este parceiro
 }
 
 export interface OtherCost {

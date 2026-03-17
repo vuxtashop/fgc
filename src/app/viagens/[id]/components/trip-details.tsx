@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered } from "lucide-react"
+import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus } from "lucide-react"
 import { useState, useCallback, useMemo } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -64,8 +64,9 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   const [newPaymentAmount, setNewPaymentAmount] = useState('');
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
   const [editBaseCostValue, setEditBaseCostValue] = useState('');
+  const [editBusId, setEditBusId] = useState<string>('none');
 
-  const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '' });
+  const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '', busId: 'none' });
   const [newCost, setNewCost] = useState({ description: '', cost: '' });
 
   const getAmountPaid = (item: TripPartner | OtherCost | { payments?: Payment[] }) => {
@@ -91,13 +92,14 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
         name: newPartner.name,
         type: newPartner.type,
         cost: parseFloat(newPartner.cost),
+        busId: newPartner.busId !== 'none' ? newPartner.busId : undefined,
         payments: [],
         scheduledPayments: [],
         paymentStatus: 'Pendente',
     };
     const updatedPartners = [...(trip.partners || []), partnerToAdd];
     onTripUpdate({ partners: updatedPartners });
-    setNewPartner({ name: '', type: 'Outro', cost: '' });
+    setNewPartner({ name: '', type: 'Outro', cost: '', busId: 'none' });
     toast({ title: "Sucesso", description: "Parceiro adicionado." });
   }
   
@@ -106,14 +108,14 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     onTripUpdate({ partners: updatedPartners });
   }
 
-  const handleUpdatePartnerCost = useCallback((partnerId: string, newCost: string) => {
+  const handleUpdatePartnerCost = useCallback((partnerId: string, newCost: string, busId?: string) => {
     const costValue = parseFloat(newCost);
     if (isNaN(costValue) || costValue < 0) {
       toast({ title: "Valor inválido", variant: "destructive" });
       return;
     }
     const updatedPartners = (trip.partners || []).map(p =>
-      p.id === partnerId ? { ...p, cost: costValue } : p
+      p.id === partnerId ? { ...p, cost: costValue, busId: busId === 'none' ? undefined : busId } : p
     );
     onTripUpdate({ partners: updatedPartners });
   }, [trip.partners, onTripUpdate, toast]);
@@ -176,6 +178,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   const handleOpenEditBaseCostDialog = (item: CostItem) => {
     setSelectedCostItem(item);
     setEditBaseCostValue(item.cost.toString());
+    setEditBusId(item.itemType === 'partner' ? (item.busId || 'none') : 'none');
     setIsEditBaseCostDialogOpen(true);
   };
   
@@ -233,7 +236,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     if (!selectedCostItem || !editBaseCostValue) return;
     
     if (selectedCostItem.itemType === 'partner') {
-        handleUpdatePartnerCost(selectedCostItem.id, editBaseCostValue);
+        handleUpdatePartnerCost(selectedCostItem.id, editBaseCostValue, editBusId);
     } else if (selectedCostItem.itemType === 'otherCost') {
         handleUpdateOtherCost(selectedCostItem.id, editBaseCostValue);
     }
@@ -552,7 +555,14 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                         <div key={partner.id} className="space-y-2">
                             <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
                                 <div className="flex-1 min-w-[180px]">
-                                    <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
+                                    <div className="flex items-center flex-wrap gap-2">
+                                        <p className="font-medium">{partner.name} <span className="text-sm text-muted-foreground">({partner.type})</span></p>
+                                        {partner.busId && (
+                                            <Badge variant="outline" className="text-[10px] bg-primary/5 border-primary/20 text-primary">
+                                                <Bus className="h-3 w-3 mr-1" /> {trip.buses?.find(b => b.id === partner.busId)?.name || 'Veículo removido'}
+                                            </Badge>
+                                        )}
+                                    </div>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-sm text-muted-foreground">Custo Total: <strong>{formatCurrency(partner.cost)}</strong></span>
                                         <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={() => handleOpenEditBaseCostDialog({...partner, itemType: 'partner'})}>
@@ -594,7 +604,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                 </div>
                 {/* ADD PARTNER FORM */}
                 <div className="flex flex-col md:flex-row items-end gap-2 p-3 rounded-md border border-dashed">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2 flex-1 w-full">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 flex-1 w-full">
                         <Input placeholder="Nome do Parceiro" value={newPartner.name} onChange={e => setNewPartner({...newPartner, name: e.target.value})} />
                         <Select value={newPartner.type} onValueChange={(v: TripPartner['type']) => setNewPartner({...newPartner, type: v})}>
                             <SelectTrigger><SelectValue placeholder="Tipo" /></SelectTrigger>
@@ -604,6 +614,15 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                 <SelectItem value="Alimentação">Alimentação</SelectItem>
                                 <SelectItem value="Passeio">Passeio</SelectItem>
                                 <SelectItem value="Outro">Outro</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={newPartner.busId} onValueChange={(v) => setNewPartner({...newPartner, busId: v})}>
+                            <SelectTrigger><SelectValue placeholder="Vincular Ônibus" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">Sem vínculo</SelectItem>
+                                {trip.buses?.map(bus => (
+                                    <SelectItem key={bus.id} value={bus.id}>{bus.name}</SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
                         <Input type="number" placeholder="Custo (R$)" value={newPartner.cost} onChange={e => setNewPartner({...newPartner, cost: e.target.value})} />
@@ -868,9 +887,9 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     <Dialog open={isEditBaseCostDialogOpen} onOpenChange={setIsEditBaseCostDialogOpen}>
         <DialogContent className="sm:max-w-[400px]">
             <DialogHeader>
-                <DialogTitle>Editar Custo Total</DialogTitle>
+                <DialogTitle>Editar Detalhes do Custo</DialogTitle>
                 <DialogDescription>
-                    Altere o valor total acordado com o parceiro ou fornecedor.
+                    Altere o valor ou o veículo vinculado a este parceiro.
                 </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
@@ -883,8 +902,22 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                         placeholder="0,00"
                     />
                 </div>
+                {selectedCostItem?.itemType === 'partner' && (
+                    <div className="space-y-2">
+                        <Label>Ônibus Vinculado</Label>
+                        <Select value={editBusId} onValueChange={setEditBusId}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">Sem vínculo</SelectItem>
+                                {trip.buses?.map(bus => (
+                                    <SelectItem key={bus.id} value={bus.id}>{bus.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
                 <Button onClick={handleSaveEditedBaseCost} className="w-full">
-                    Salvar Novo Valor
+                    Salvar Alterações
                 </Button>
             </div>
         </DialogContent>
