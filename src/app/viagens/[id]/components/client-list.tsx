@@ -62,7 +62,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useState, useMemo, useEffect, useCallback } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -191,6 +191,35 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     onClientListUpdate(updatedClients);
     setSelectedIds([]);
     toast({ title: "Status atualizado em massa" });
+  };
+
+  const handleBulkUpdateBus = (busId: string) => {
+    if (busId !== 'unassigned') {
+        const targetBus = trip.buses?.find(b => b.id === busId);
+        if (targetBus) {
+            const currentOccupancy = getBusOccupancy(busId);
+            const moveCount = selectedIds.filter(id => {
+                const client = trip.clients.find(c => c.id === id);
+                return client?.reservationStatus === 'Confirmado' && client.busId !== busId;
+            }).length;
+
+            if (currentOccupancy + moveCount > targetBus.capacity) {
+                toast({ 
+                    title: "Capacidade Excedida", 
+                    description: `O veículo ${targetBus.name} não suporta todos os passageiros selecionados.`,
+                    variant: "destructive" 
+                });
+                return;
+            }
+        }
+    }
+
+    const updatedClients = trip.clients.map(c => 
+      selectedIds.includes(c.id) ? { ...c, busId: busId === 'unassigned' ? undefined : busId, seatNumber: undefined } : c
+    );
+    onClientListUpdate(updatedClients);
+    setSelectedIds([]);
+    toast({ title: "Veículo atualizado em massa" });
   };
 
   const handleGenerateReceipt = (client: TripClient) => {
@@ -727,7 +756,21 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                 <span className="font-bold text-sm">{selectedIds.length} selecionados</span>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild><Button variant="secondary" size="sm">Status</Button></DropdownMenuTrigger>
-                    <DropdownMenuContent><DropdownMenuItem onClick={() => handleBulkUpdateStatus('Confirmado')}>Confirmado</DropdownMenuItem><DropdownMenuItem onClick={() => handleBulkUpdateStatus('Cancelado')}>Cancelado</DropdownMenuItem></DropdownMenuContent>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Confirmado')}>Confirmado</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleBulkUpdateStatus('Cancelado')}>Cancelado</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button variant="secondary" size="sm">Veículo</Button></DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => handleBulkUpdateBus('unassigned')}>Sem ônibus</DropdownMenuItem>
+                        {trip.buses?.map(bus => (
+                            <DropdownMenuItem key={bus.id} onClick={() => handleBulkUpdateBus(bus.id)}>
+                                {bus.name}
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
                 </DropdownMenu>
                 <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>Limpar</Button>
             </div>
