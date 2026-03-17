@@ -299,7 +299,10 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     toast({ title: "Pagamento Finalizado!" });
   };
 
-  const totalHotelCost = (trip.clients || []).reduce((sum, c) => sum + (c.hotelValue || 0), 0);
+  const totalHotelCost = (trip.clients || [])
+    .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || !c.reservationStatus))
+    .reduce((sum, c) => sum + (c.hotelValue || 0), 0);
+    
   const totalHotelPaid = getAmountPaid({ payments: trip.hotelPayments });
   const hotelPaymentStatus: PaymentStatus = totalHotelPaid >= totalHotelCost && totalHotelCost > 0 ? 'Pago' : 'Pendente';
 
@@ -512,14 +515,14 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                 <Info className="h-4 w-4 text-muted-foreground cursor-help" />
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p className="max-w-xs">O custo total do hotel é a soma dos valores individuais definidos para cada passageiro na aba de Reservas.</p>
+                                <p className="max-w-xs">O custo total do hotel é a soma dos valores individuais definidos para cada passageiro na aba de Reservas (apenas passageiros confirmados).</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 p-3 rounded-md border bg-muted/20">
                     <div className="flex-1 min-w-[200px]">
-                        <p className="font-medium">Hotel (Soma das Reservas)</p>
+                        <p className="font-medium">Hotel (Soma das Reservas Confirmadas)</p>
                         <p className="text-sm text-muted-foreground">Total: {formatCurrency(totalHotelCost)} | Pago: <span className="text-green-600 font-bold">{formatCurrency(totalHotelPaid)}</span></p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
