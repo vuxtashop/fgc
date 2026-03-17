@@ -1,4 +1,3 @@
-
 "use client"
 
 import type { Trip, PaymentStatus, Client, TripClient, Payment, ReservationStatus, Bus } from "@/lib/types"
@@ -880,24 +879,24 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             <div className="space-y-4">
                 {clientGroups.map((group, idx) => (
                     <Collapsible key={idx} className="border rounded-lg overflow-hidden">
-                        <CollapsibleTrigger className="w-full bg-muted/30 p-4 flex items-center justify-between">
-                            <span className="font-semibold">{group[0].name} e mais {group.length - 1}</span>
-                            <div className="flex items-center gap-2">
-                                <Button 
-                                    variant="outline" 
-                                    size="sm" 
-                                    className="h-8 text-xs bg-background"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleGenerateReceipt(group);
-                                    }}
-                                >
-                                    <FileText className="mr-2 h-3.5 w-3.5" />
-                                    Recibo do Grupo
-                                </Button>
-                                <ChevronRight className="h-4 w-4" />
-                            </div>
-                        </CollapsibleTrigger>
+                        <div className="w-full bg-muted/30 p-4 flex items-center justify-between">
+                            <CollapsibleTrigger className="flex-1 flex items-center justify-between text-left group">
+                                <span className="font-semibold">{group[0].name} e mais {group.length - 1}</span>
+                                <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90 mr-4" />
+                            </CollapsibleTrigger>
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-8 text-xs bg-background shrink-0"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleGenerateReceipt(group);
+                                }}
+                            >
+                                <FileText className="mr-2 h-3.5 w-3.5" />
+                                Recibo do Grupo
+                            </Button>
+                        </div>
                         <CollapsibleContent>
                             <Accordion type="single" collapsible className="w-full">{group.map(client => renderClientItem(client))}</Accordion>
                         </CollapsibleContent>
