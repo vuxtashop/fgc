@@ -78,10 +78,13 @@ function TripsComponent() {
             const totalRevenue = t.clients.reduce((acc, c) => acc + getClientTotalValue(c, t), 0);
             const totalPaidByClients = t.clients.reduce((acc, c) => acc + (c.payments?.reduce((pAcc, p) => pAcc + p.amount, 0) || 0), 0);
             
-            // Hotel cost only for confirmed and non-courtesy
+            // Hotel cost only for confirmed/reserved and non-courtesy
             const totalHotelCost = t.clients
-                .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || !c.reservationStatus))
-                .reduce((acc, c) => acc + (c.hotelValue || 0), 0);
+                .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || c.reservationStatus === 'Reservado' || !c.reservationStatus))
+                .reduce((acc, c) => {
+                    const val = c.hotelValue !== undefined ? Number(c.hotelValue) : Number(t.hotelValue || 0);
+                    return acc + val;
+                }, 0);
                 
             const partnerCosts = t.partners.reduce((acc, p) => acc + p.cost, 0);
             const otherCosts = t.otherCosts.reduce((acc, c) => acc + c.cost, 0);

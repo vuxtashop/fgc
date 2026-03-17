@@ -71,8 +71,11 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
   
   const totalHotelCost = (trip.clients || [])
-    .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || !c.reservationStatus))
-    .reduce((sum, c) => sum + (c.hotelValue || 0), 0);
+    .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || c.reservationStatus === 'Reservado' || !c.reservationStatus))
+    .reduce((sum, c) => {
+        const val = c.hotelValue !== undefined ? Number(c.hotelValue) : Number(trip.hotelValue || 0);
+        return sum + val;
+    }, 0);
     
   const totalHotelPaid = trip.hotelPayments?.reduce((sum, p) => sum + p.amount, 0) || 0;
 
@@ -209,7 +212,7 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
                     <span className="font-medium text-blue-600">{formatCurrency(totalReceivedFromTrip)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Custo Total Operacional (Soma das Reservas Confirmadas + Parceiros)</span>
+                    <span className="text-muted-foreground">Custo Total Operacional (Soma das Reservas Confirmadas/Reservadas + Parceiros)</span>
                     <span className="font-medium text-red-600">- {formatCurrency(totalCost)}</span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
