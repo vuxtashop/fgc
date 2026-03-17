@@ -110,6 +110,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   const [discount, setDiscount] = useState('');
   const [hotelValue, setHotelValue] = useState('');
   const [selectedBusId, setSelectedBusId] = useState<string>('unassigned');
+  const [newReservationStatus, setNewReservationStatus] = useState<ReservationStatus>('Confirmado');
   
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | 'all'>('all');
   const [reservationFilter, setReservationFilter] = useState<ReservationStatus | 'all'>('all');
@@ -132,6 +133,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         setDiscount('');
         setHotelValue((trip.hotelValue || 0).toString());
         setSelectedBusId(trip.buses && trip.buses.length > 0 ? trip.buses[0].id : 'unassigned');
+        setNewReservationStatus('Confirmado');
     }
   }, [isAddClientDialogOpen, trip.hotelValue, trip.buses]);
 
@@ -327,7 +329,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
         busId: selectedBusId === 'unassigned' ? undefined : selectedBusId,
         paymentStatus: 'Pendente', 
-        reservationStatus: 'Confirmado',
+        reservationStatus: newReservationStatus,
         payments: []
     };
     
@@ -932,13 +934,28 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             <Label htmlFor="insurance">Contratar Seguro?</Label>
                         </div>
                     </div>
-                    <Select value={selectedBusId} onValueChange={setSelectedBusId}>
-                        <SelectTrigger><SelectValue placeholder="Veículo" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="unassigned">Sem ônibus</SelectItem>
-                            {trip.buses?.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label>Status da Reserva</Label>
+                            <Select value={newReservationStatus} onValueChange={(val: ReservationStatus) => setNewReservationStatus(val)}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Confirmado">Confirmado</SelectItem>
+                                    <SelectItem value="Lista de espera">Lista de espera</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Veículo</Label>
+                            <Select value={selectedBusId} onValueChange={setSelectedBusId}>
+                                <SelectTrigger><SelectValue placeholder="Veículo" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="unassigned">Sem ônibus</SelectItem>
+                                    {trip.buses?.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
                             <Label>Desconto (R$)</Label>
