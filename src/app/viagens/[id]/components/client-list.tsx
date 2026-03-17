@@ -645,7 +645,26 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     </AccordionTrigger>
                 </div>
 
-                <div className="col-span-2 flex justify-end">
+                <div className="col-span-2 flex justify-end gap-1">
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-8 w-8 text-primary" 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenPaymentDialog(client);
+                                    }}
+                                >
+                                    <CreditCard className="h-4 w-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Lançar Pagamento</p></TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
                             <Button variant="ghost" size="icon" className="text-destructive h-8 w-8">
@@ -878,29 +897,30 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         ) : (
             <div className="space-y-4">
                 {clientGroups.map((group, idx) => (
-                    <Collapsible key={idx} className="border rounded-lg overflow-hidden">
+                    <div key={idx} className="border rounded-lg overflow-hidden bg-card">
                         <div className="w-full bg-muted/30 p-4 flex items-center justify-between">
-                            <CollapsibleTrigger className="flex-1 flex items-center justify-between text-left group">
-                                <span className="font-semibold">{group[0].name} e mais {group.length - 1}</span>
-                                <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90 mr-4" />
-                            </CollapsibleTrigger>
+                            <Collapsible className="flex-1">
+                                <CollapsibleTrigger className="w-full flex items-center justify-between text-left group">
+                                    <div className="flex items-center">
+                                        <span className="font-semibold">{group[0].name} e mais {group.length - 1}</span>
+                                        <ChevronRight className="ml-2 h-4 w-4 transition-transform group-data-[state=open]:rotate-90" />
+                                    </div>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent>
+                                    <Accordion type="single" collapsible className="w-full mt-4">{group.map(client => renderClientItem(client))}</Accordion>
+                                </CollapsibleContent>
+                            </Collapsible>
                             <Button 
                                 variant="outline" 
                                 size="sm" 
-                                className="h-8 text-xs bg-background shrink-0"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleGenerateReceipt(group);
-                                }}
+                                className="h-8 text-xs bg-background shrink-0 ml-4"
+                                onClick={() => handleGenerateReceipt(group)}
                             >
                                 <FileText className="mr-2 h-3.5 w-3.5" />
                                 Recibo do Grupo
                             </Button>
                         </div>
-                        <CollapsibleContent>
-                            <Accordion type="single" collapsible className="w-full">{group.map(client => renderClientItem(client))}</Accordion>
-                        </CollapsibleContent>
-                    </Collapsible>
+                    </div>
                 ))}
             </div>
         )}
@@ -1069,10 +1089,10 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             ) : (
                 <div className="space-y-4 py-4">
                     <h4 className="font-bold">{clientToConfigure.name}</h4>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="flex items-center gap-2">
                             <Checkbox id="half" checked={isHalfPrice} onCheckedChange={val => setIsHalfPrice(!!val)} />
-                            <Label htmlFor="half">Meia-entrada?</Label>
+                            <Label htmlFor="half">Meia?</Label>
                         </div>
                         <div className="flex items-center gap-2">
                             <Checkbox id="courtesy" checked={isCourtesy} onCheckedChange={val => setIsCourtesy(!!val)} />
@@ -1080,7 +1100,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                         </div>
                         <div className="flex items-center gap-2">
                             <Checkbox id="insurance" checked={hasInsurance} onCheckedChange={val => setHasInsurance(!!val)} />
-                            <Label htmlFor="insurance">Contratar Seguro?</Label>
+                            <Label htmlFor="insurance">Seguro?</Label>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
