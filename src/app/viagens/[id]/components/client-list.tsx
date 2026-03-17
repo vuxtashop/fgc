@@ -120,7 +120,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
   };
 
   const getAmountPaid = (client: TripClient) => {
-    // We only sum trip payments now
     return client.payments?.filter(p => p.type !== 'insurance').reduce((acc, p) => acc + p.amount, 0) || 0;
   }
 
@@ -721,7 +720,6 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       </CardContent>
     </Card>
 
-    {/* Dialogs */}
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent>
             <DialogHeader><DialogTitle>Pagamentos: {selectedClient?.name}</DialogTitle></DialogHeader>
@@ -772,9 +770,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
             ) : (
                 <div className="space-y-4 py-4">
                     <h4 className="font-bold">{clientToConfigure.name}</h4>
-                    <div className="flex items-center gap-2">
-                        <Checkbox id="half" checked={isHalfPrice} onCheckedChange={val => setIsHalfPrice(!!val)} />
-                        <Label htmlFor="half">Meia-entrada?</Label>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="flex items-center gap-2">
+                            <Checkbox id="half" checked={isHalfPrice} onCheckedChange={val => setIsHalfPrice(!!val)} />
+                            <Label htmlFor="half">Meia-entrada?</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Checkbox id="insurance" checked={hasInsurance} onCheckedChange={val => setHasInsurance(!!val)} />
+                            <Label htmlFor="insurance">Contratar Seguro?</Label>
+                        </div>
                     </div>
                     <Select value={selectedBusId} onValueChange={setSelectedBusId}>
                         <SelectTrigger><SelectValue placeholder="Veículo" /></SelectTrigger>
@@ -783,11 +787,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                             {trip.buses?.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    <div className="grid gap-2">
-                        <Label>Desconto (R$)</Label>
-                        <Input type="number" value={discount} onChange={e => setDiscount(e.target.value)} />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label>Desconto (R$)</Label>
+                            <Input type="number" value={discount} onChange={e => setDiscount(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Valor do Hotel (R$)</Label>
+                            <Input type="number" value={hotelValue} onChange={e => setHotelValue(e.target.value)} />
+                        </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 pt-4">
                         <Button variant="ghost" onClick={() => setClientToConfigure(null)}>Voltar</Button>
                         <Button onClick={handleConfirmAddClient} className="flex-1">Confirmar Inclusão</Button>
                     </div>
