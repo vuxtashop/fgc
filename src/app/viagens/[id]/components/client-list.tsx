@@ -230,8 +230,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const totalValue = getClientTotalValue(selectedClient, trip);
     const newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
 
-    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? { ...c, payments: updatedPayments, paymentStatus: newStatus } : c);
+    const updatedClient = { ...selectedClient, payments: updatedPayments, paymentStatus: newStatus };
+    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? updatedClient : c);
+    
     onClientListUpdate(updatedClients);
+    setSelectedClient(updatedClient);
     toast({ title: "Pagamento Adicionado" });
     setNewPaymentAmount('');
   };
@@ -243,8 +246,11 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     const totalValue = getClientTotalValue(selectedClient, trip);
     const newStatus: PaymentStatus = totalPaid >= totalValue ? 'Pago' : 'Pendente';
 
-    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? { ...c, payments: updatedPayments, paymentStatus: newStatus } : c);
+    const updatedClient = { ...selectedClient, payments: updatedPayments, paymentStatus: newStatus };
+    const updatedClients = trip.clients.map(c => c.id === selectedClient.id ? updatedClient : c);
+    
     onClientListUpdate(updatedClients);
+    setSelectedClient(updatedClient);
     toast({ title: "Pagamento Removido", variant: "destructive" });
   };
     
@@ -659,6 +665,13 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     );
   }
 
+  // Preview logic for payments
+  const currentTotalToPay = selectedClient ? getClientTotalValue(selectedClient, trip) : 0;
+  const currentTotalPaid = selectedClient ? getAmountPaid(selectedClient) : 0;
+  const currentRemainingBalance = currentTotalToPay - currentTotalPaid;
+  const typedAmount = parseFloat(newPaymentAmount) || 0;
+  const projectedRemaining = currentRemainingBalance - typedAmount;
+
   return (
     <>
     <Card>
@@ -721,23 +734,135 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     </Card>
 
     <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-        <DialogContent>
-            <DialogHeader><DialogTitle>Pagamentos: {selectedClient?.name}</DialogTitle></DialogHeader>
-            <div className="space-y-4 py-4">
-                <div className="max-h-40 overflow-y-auto space-y-2">
-                    {selectedClient?.payments?.filter(p => p.type !== 'insurance').map(p => (
-                        <div key={p.id} className="flex justify-between items-center p-2 bg-muted/50 rounded">
-                            <span>{formatCurrency(p.amount)} - {format(parseISO(p.date), "dd/MM/yyyy")}</span>
-                            <Button variant="ghost" size="icon" onClick={() => handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>
+        <DialogContent className="sm:max-w-[650px]">
+            <DialogHeader>
+                <DialogTitle>Lançamento de Pagamentos</DialogTitle>
+                <DialogDescription>
+                    Gerencie os recebimentos de <strong className="text-primary">{selectedClient?.name}</strong>.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                {/* Left Column: History and Stats */}
+                <div className="space-y-6">
+                    <div>
+                        <h4 className="text-xs font-bold uppercase text-muted-foreground mb-3 flex items-center gap-2">
+                            <CreditCard className="h-3 w-3" /> Resumo do Saldo
+                        </h4>
+                        <div className="rounded-md border overflow-hidden">
+                            <Table>
+                                <TableBody>
+                                    <TableRow className="bg-muted/30">
+                                        <TableCell className="text-xs font-medium py-2">Valor Total</TableCell>
+                                        <TableCell className="text-right text-xs py-2 font-bold">{formatCurrency(currentTotalToPay)}</TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell className="text-xs font-medium py-2">Já Pago</TableCell>
+                                        <TableCell className="text-right text-xs py-2 font-bold text-green-600">{formatCurrency(currentTotalPaid)}</TableCell>
+                                    </TableRow>
+                                    <TableRow className="bg-destructive/5">
+                                        <TableCell className="text-xs font-bold py-2">Saldo Atual</TableCell>
+                                        <TableCell className="text-right text-xs py-2 font-bold text-destructive">{formatCurrency(currentRemainingBalance)}</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
                         </div>
-                    ))}
+                    </div>
+
+                    <div>
+                        <h4 className="text-xs font-bold uppercase text-muted-foreground mb-3">Histórico de Lançamentos</h4>
+                        <div className="max-h-[250px] overflow-y-auto border rounded-md">
+                            <Table>
+                                <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                                    <TableRow>
+                                        <TableHead className="text-[10px] h-8">Valor</TableHead>
+                                        <TableHead className="text-[10px] h-8">Data</TableHead>
+                                        <TableHead className="text-[10px] h-8 text-right"></TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {selectedClient?.payments?.filter(p => p.type !== 'insurance').length ? (
+                                        selectedClient.payments.filter(p => p.type !== 'insurance').map(p => (
+                                            <TableRow key={p.id} className="hover:bg-muted/20">
+                                                <TableCell className="text-xs py-2 font-medium">{formatCurrency(p.amount)}</TableCell>
+                                                <TableCell className="text-xs py-2 text-muted-foreground">{format(parseISO(p.date), "dd/MM/yyyy")}</TableCell>
+                                                <TableCell className="text-right py-2">
+                                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemovePayment(p.id)}>
+                                                        <Trash2 className="h-3 w-3" />
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={3} className="text-center text-[10px] py-8 text-muted-foreground italic">
+                                                Nenhum pagamento lançado ainda.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </div>
                 </div>
-                <div className="grid gap-2">
-                    <Label>Valor do Pagamento</Label>
-                    <Input type="number" value={newPaymentAmount} onChange={e => setNewPaymentAmount(e.target.value)} />
-                    <Button onClick={handleAddPayment}>Adicionar Pagamento</Button>
+
+                {/* Right Column: New Payment Form */}
+                <div className="space-y-6">
+                    <div className="bg-primary/5 p-4 rounded-lg border border-primary/10 space-y-4">
+                        <h4 className="text-xs font-bold uppercase text-primary mb-2 flex items-center gap-2">
+                            <PlusCircle className="h-3 w-3" /> Novo Pagamento
+                        </h4>
+                        
+                        <div className="space-y-2">
+                            <Label className="text-xs">Valor (R$)</Label>
+                            <Input 
+                                type="number" 
+                                placeholder="0,00" 
+                                value={newPaymentAmount} 
+                                onChange={e => setNewPaymentAmount(e.target.value)} 
+                                className="font-bold border-primary/20"
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label className="text-xs">Data do Recebimento</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className="w-full justify-start text-left text-xs h-9 font-normal">
+                                        <CalendarIcon className="mr-2 h-3 w-3" />
+                                        {newPaymentDate ? format(newPaymentDate, "dd 'de' MMMM", { locale: ptBR }) : <span>Escolha</span>}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                    <Calendar mode="single" selected={newPaymentDate} onSelect={setNewPaymentDate} initialFocus locale={ptBR} />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+
+                        {typedAmount > 0 && (
+                            <div className="pt-2 border-t border-primary/10">
+                                <div className="flex justify-between items-center text-[10px] font-bold uppercase text-primary">
+                                    <span>Saldo após lançamento</span>
+                                    <span className={projectedRemaining > 0 ? "text-primary" : "text-green-600"}>
+                                        {formatCurrency(projectedRemaining)}
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+
+                        <Button onClick={handleAddPayment} className="w-full shadow-md" disabled={!newPaymentAmount || parseFloat(newPaymentAmount) <= 0}>
+                            Confirmar Lançamento
+                        </Button>
+                    </div>
+
+                    <div className="text-[10px] text-muted-foreground flex items-start gap-2 bg-muted/20 p-3 rounded italic">
+                        <Info className="h-3 w-3 shrink-0 mt-0.5" />
+                        <p>O status do passageiro mudará automaticamente para "Pago" quando o total recebido atingir o valor da viagem.</p>
+                    </div>
                 </div>
             </div>
+            <DialogFooter className="border-t pt-4">
+                <Button variant="ghost" onClick={() => setIsPaymentDialogOpen(false)}>Fechar Janela</Button>
+            </DialogFooter>
         </DialogContent>
     </Dialog>
 
@@ -806,5 +931,26 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         </DialogContent>
     </Dialog>
     </>
+  )
+}
+
+function Info(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </svg>
   )
 }
