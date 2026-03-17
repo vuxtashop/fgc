@@ -437,6 +437,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
     });
   };
 
+  const handleUpdateCourtesy = (clientId: string, courtesy: boolean) => {
+    const updatedClients = trip.clients.map(c => 
+        c.id === clientId ? { ...c, isCourtesy: courtesy, paymentStatus: courtesy ? 'Pago' : c.paymentStatus } : c
+    );
+    onClientListUpdate(updatedClients);
+    toast({ 
+        title: courtesy ? "Cortesia Ativada" : "Cortesia Removida",
+        description: `O status de cortesia de ${trip.clients.find(c => c.id === clientId)?.name} foi atualizado.`
+    });
+  };
+
   const handleConfirmAddClient = () => {
     if (!clientToConfigure) return;
     const discountValue = parseFloat(discount);
@@ -449,7 +460,7 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
         hasInsurance,
         insurancePaid: false,
         discount: isNaN(discountValue) ? 0 : discountValue,
-        hotelValue: isNaN(hotelVal) ? 0 : hotelVal,
+        hotelValue: isNaN(hotelVal) || isCourtesy ? 0 : hotelVal,
         busId: selectedBusId === 'unassigned' ? undefined : selectedBusId,
         paymentStatus: isCourtesy ? 'Pago' : 'Pendente', 
         reservationStatus: newReservationStatus,
@@ -721,6 +732,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <div className="space-y-3">
                         <div className="flex items-center justify-between p-2 rounded-md border bg-background">
                             <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium">Cortesia (Sem custo)</span>
+                            </div>
+                            <Switch 
+                                checked={client.isCourtesy} 
+                                onCheckedChange={(val) => handleUpdateCourtesy(client.id, val)}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-2 rounded-md border bg-background">
+                            <div className="flex items-center gap-2">
                                 <ShieldCheck className={cn("h-4 w-4", client.hasInsurance ? (isInsurancePaid ? "text-green-600" : "text-amber-500") : "text-muted-foreground")} />
                                 <span className="text-sm font-medium">Seguro Viagem</span>
                             </div>
@@ -784,15 +804,17 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="space-y-1 col-span-2">
-                            <Label className="text-[10px] uppercase text-muted-foreground">Valor Hotel (Custo Agency)</Label>
-                            <Input 
-                                type="number" 
-                                className="h-8 text-xs" 
-                                defaultValue={client.hotelValue !== undefined ? client.hotelValue : (trip.hotelValue || 0)}
-                                onBlur={(e) => handleUpdateHotelValue(client.id, e.target.value)}
-                            />
-                        </div>
+                        {!client.isCourtesy && (
+                            <div className="space-y-1 col-span-2">
+                                <Label className="text-[10px] uppercase text-muted-foreground">Valor Hotel (Custo Agency)</Label>
+                                <Input 
+                                    type="number" 
+                                    className="h-8 text-xs" 
+                                    defaultValue={client.hotelValue !== undefined ? client.hotelValue : (trip.hotelValue || 0)}
+                                    onBlur={(e) => handleUpdateHotelValue(client.id, e.target.value)}
+                                />
+                            </div>
+                        )}
                     </div>
                     <div className="flex gap-2 justify-end pt-2">
                         <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleOpenStatusDialog(client)}>Status Pag.</Button>
@@ -813,13 +835,15 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
       <Collapsible className="mb-6 border rounded-lg overflow-hidden bg-card" defaultOpen={true}>
         <div className="flex items-center px-4 py-3 bg-muted/20 border-b">
             <Checkbox checked={sectionClients.every(c => selectedIds.includes(c.id))} onCheckedChange={() => handleSelectAll(sectionClients)} />
-            <CollapsibleTrigger className="flex-1 flex items-center justify-between ml-4 group">
-                <h3 className="text-sm font-bold uppercase">{title} <Badge variant="outline" className="ml-2">{sectionClients.length}</Badge></h3>
-                <div className="flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-md border border-primary/20 group-hover:bg-primary/20 transition-colors">
-                    <span>Clique para ver</span>
-                    <ChevronRight className="h-4 w-4" />
-                </div>
-            </CollapsibleTrigger>
+            <div className="flex-1 ml-4 group">
+                <CollapsibleTrigger className="w-full flex items-center justify-between">
+                    <h3 className="text-sm font-bold uppercase">{title} <Badge variant="outline" className="ml-2">{sectionClients.length}</Badge></h3>
+                    <div className="flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-md border border-primary/20 group-hover:bg-primary/20 transition-colors">
+                        <span>Clique para ver</span>
+                        <ChevronRight className="h-4 w-4" />
+                    </div>
+                </CollapsibleTrigger>
+            </div>
         </div>
         <CollapsibleContent>
             <div className="hidden md:flex items-center px-4 border-b bg-muted/5 h-10 text-[10px] uppercase font-bold text-muted-foreground">
@@ -918,25 +942,25 @@ export function ClientList({ trip, allClients, onClientListUpdate }: ClientListP
                     <div key={idx} className="border rounded-lg overflow-hidden bg-card">
                         <div className="w-full bg-muted/30 p-4 flex items-center justify-between">
                             <Collapsible className="flex-1">
-                                <CollapsibleTrigger className="w-full flex items-center justify-between text-left group">
-                                    <div className="flex items-center">
+                                <div className="flex items-center justify-between">
+                                    <CollapsibleTrigger className="flex items-center text-left group">
                                         <span className="font-semibold">{group[0].name} e mais {group.length - 1}</span>
                                         <ChevronRight className="ml-2 h-4 w-4 transition-transform group-data-[state=open]:rotate-90" />
-                                    </div>
-                                </CollapsibleTrigger>
+                                    </CollapsibleTrigger>
+                                    <Button 
+                                        variant="outline" 
+                                        size="sm" 
+                                        className="h-8 text-xs bg-background shrink-0 ml-4"
+                                        onClick={() => handleGenerateReceipt(group)}
+                                    >
+                                        <FileText className="mr-2 h-3.5 w-3.5" />
+                                        Recibo do Grupo
+                                    </Button>
+                                </div>
                                 <CollapsibleContent>
                                     <Accordion type="single" collapsible className="w-full mt-4">{group.map(client => renderClientItem(client))}</Accordion>
                                 </CollapsibleContent>
                             </Collapsible>
-                            <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-8 text-xs bg-background shrink-0 ml-4"
-                                onClick={() => handleGenerateReceipt(group)}
-                            >
-                                <FileText className="mr-2 h-3.5 w-3.5" />
-                                Recibo do Grupo
-                            </Button>
                         </div>
                     </div>
                 ))}
