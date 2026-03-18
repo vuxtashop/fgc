@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus, Users } from "lucide-react"
+import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus, Users, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react"
 import { useState, useCallback, useMemo } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -51,6 +51,7 @@ type CostItem =
     | (OtherCost & { itemType: 'otherCost' }) 
     | ({ itemType: 'hotel' } & { cost: number; payments?: Payment[]; scheduledPayments?: Payment[]; paymentStatus?: PaymentStatus; name: string });
 
+type TransactionSortKey = 'date' | 'description' | 'type' | 'amount';
 
 export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsProps) {
   const { toast } = useToast()
@@ -69,6 +70,9 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
 
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '', busId: 'none' });
   const [newCost, setNewCost] = useState({ description: '', cost: '', type: 'Fixo' as 'Fixo' | 'Variável' });
+
+  // Estado de ordenação do extrato
+  const [statementSort, setStatementSort] = useState<{ key: TransactionSortKey, direction: 'asc' | 'desc' }>({ key: 'date', direction: 'desc' });
 
   const getAmountPaid = (item: TripPartner | OtherCost | { payments?: Payment[] }) => {
     return item.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
@@ -404,8 +408,42 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
         amount: pay.amount
     }));
 
-    return [...entries, ...partnerExps, ...otherExps, ...hotelExps].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [trip]);
+    const result = [...entries, ...partnerExps, ...otherExps, ...hotelExps];
+
+    // Ordenação do extrato
+    result.sort((a, b) => {
+        let valA: any = a[statementSort.key];
+        let valB: any = b[statementSort.key];
+
+        if (statementSort.key === 'date') {
+            valA = new Date(a.date).getTime();
+            valB = new Date(b.date).getTime();
+        }
+
+        if (statementSort.key === 'amount') {
+            valA = a.amount;
+            valB = b.amount;
+        }
+
+        if (valA < valB) return statementSort.direction === 'asc' ? -1 : 1;
+        if (valA > valB) return statementSort.direction === 'asc' ? 1 : -1;
+        return 0;
+    });
+
+    return result;
+  }, [trip, statementSort]);
+
+  const handleStatementSort = (key: TransactionSortKey) => {
+    setStatementSort(prev => ({
+        key,
+        direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+    }));
+  };
+
+  const renderStatementSortIcon = (key: TransactionSortKey) => {
+    if (statementSort.key !== key) return <ArrowUpDown className="h-3 w-3 opacity-30" />;
+    return statementSort.direction === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+  };
 
   const PaymentHistory = ({ payments, scheduledPayments, itemType, itemId }: { payments?: Payment[], scheduledPayments?: Payment[], itemType: 'partner' | 'otherCost' | 'hotel', itemId?: string }) => {
     const hasHistory = payments && payments.length > 0;
@@ -837,10 +875,38 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                     <Table>
                         <TableHeader>
                             <TableRow className="bg-muted/50">
-                                <TableHead className="w-[120px]">Data</TableHead>
-                                <TableHead>Descrição</TableHead>
-                                <TableHead className="w-[100px] text-center">Tipo</TableHead>
-                                <TableHead className="text-right">Valor</TableHead>
+                                <TableHead className="w-[140px]">
+                                    <button 
+                                        className="flex items-center gap-1 hover:text-primary transition-colors font-bold uppercase text-[10px]"
+                                        onClick={() => handleStatementSort('date')}
+                                    >
+                                        Data {renderStatementSortIcon('date')}
+                                    </button>
+                                </TableHead>
+                                <TableHead>
+                                    <button 
+                                        className="flex items-center gap-1 hover:text-primary transition-colors font-bold uppercase text-[10px]"
+                                        onClick={() => handleStatementSort('description')}
+                                    >
+                                        Descrição {renderStatementSortIcon('description')}
+                                    </button>
+                                </TableHead>
+                                <TableHead className="w-[120px] text-center">
+                                    <button 
+                                        className="flex items-center gap-1 hover:text-primary transition-colors font-bold uppercase text-[10px] mx-auto"
+                                        onClick={() => handleStatementSort('type')}
+                                    >
+                                        Tipo {renderStatementSortIcon('type')}
+                                    </button>
+                                </TableHead>
+                                <TableHead className="text-right w-[140px]">
+                                    <button 
+                                        className="flex items-center gap-1 hover:text-primary transition-colors font-bold uppercase text-[10px] ml-auto"
+                                        onClick={() => handleStatementSort('amount')}
+                                    >
+                                        Valor {renderStatementSortIcon('amount')}
+                                    </button>
+                                </TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
