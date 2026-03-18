@@ -58,6 +58,8 @@ export interface OtherCost {
   id: string;
   description: string;
   cost: number;
+  isVariable?: boolean;
+  unitValue?: number;
   payments?: Payment[];
   scheduledPayments?: Payment[];
   paymentStatus?: PaymentStatus;

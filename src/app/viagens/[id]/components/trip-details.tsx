@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus } from "lucide-react"
+import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus, Users } from "lucide-react"
 import { useState, useCallback, useMemo } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -65,9 +65,10 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   const [newPaymentDate, setNewPaymentDate] = useState<Date | undefined>(new Date());
   const [editBaseCostValue, setEditBaseCostValue] = useState('');
   const [editBusId, setEditBusId] = useState<string>('none');
+  const [editIsVariable, setEditIsVariable] = useState(false);
 
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '', busId: 'none' });
-  const [newCost, setNewCost] = useState({ description: '', cost: '' });
+  const [newCost, setNewCost] = useState({ description: '', cost: '', type: 'Fixo' as 'Fixo' | 'Variável' });
 
   const getAmountPaid = (item: TripPartner | OtherCost | { payments?: Payment[] }) => {
     return item.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
@@ -81,6 +82,13 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
       default: return 'outline';
     }
   };
+
+  // Passageiros confirmados/reservados (excluindo cortesia) para cálculo de custos variáveis
+  const confirmedCount = useMemo(() => {
+    return (trip.clients || [])
+        .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || c.reservationStatus === 'Reservado' || !c.reservationStatus))
+        .length;
+  }, [trip.clients]);
 
   const handleAddPartner = () => {
     if (!newPartner.name || !newPartner.cost) {
@@ -122,20 +130,25 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
 
   const handleAddCost = () => {
     if (!newCost.description || !newCost.cost) {
-        toast({ title: "Erro", description: "Preencha a descrição e o custo.", variant: "destructive" });
+        toast({ title: "Erro", description: "Preencha a descrição e o valor.", variant: "destructive" });
         return;
     }
+    const isVar = newCost.type === 'Variável';
+    const val = parseFloat(newCost.cost);
+    
     const costToAdd: OtherCost = {
         id: `c-${Date.now()}_${Math.random()}`,
         description: newCost.description,
-        cost: parseFloat(newCost.cost),
+        isVariable: isVar,
+        unitValue: isVar ? val : undefined,
+        cost: isVar ? (val * confirmedCount) : val,
         payments: [],
         scheduledPayments: [],
         paymentStatus: 'Pendente',
     };
     const updatedOtherCosts = [...(trip.otherCosts || []), costToAdd];
     onTripUpdate({ otherCosts: updatedOtherCosts });
-    setNewCost({ description: '', cost: '' });
+    setNewCost({ description: '', cost: '', type: 'Fixo' });
     toast({ title: "Sucesso", description: "Custo adicional adicionado." });
   }
   
@@ -144,17 +157,22 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     onTripUpdate({ otherCosts: updatedOtherCosts });
   }
 
-  const handleUpdateOtherCost = useCallback((costId: string, newCost: string) => {
-    const costValue = parseFloat(newCost);
-    if (isNaN(costValue) || costValue < 0) {
+  const handleUpdateOtherCost = useCallback((costId: string, newValue: string, isVar: boolean) => {
+    const val = parseFloat(newValue);
+    if (isNaN(val) || val < 0) {
       toast({ title: "Valor inválido", variant: "destructive" });
       return;
     }
     const updatedOtherCosts = (trip.otherCosts || []).map(c =>
-      c.id === costId ? { ...c, cost: costValue } : c
+      c.id === costId ? { 
+          ...c, 
+          isVariable: isVar, 
+          unitValue: isVar ? val : undefined,
+          cost: isVar ? (val * confirmedCount) : val 
+      } : c
     );
     onTripUpdate({ otherCosts: updatedOtherCosts });
-  }, [trip.otherCosts, onTripUpdate, toast]);
+  }, [trip.otherCosts, onTripUpdate, toast, confirmedCount]);
   
   const handleSaveTripChanges = async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
     await onTripUpdate(updatedTripData);
@@ -177,7 +195,13 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
 
   const handleOpenEditBaseCostDialog = (item: CostItem) => {
     setSelectedCostItem(item);
-    setEditBaseCostValue(item.cost.toString());
+    if (item.itemType === 'otherCost') {
+        setEditBaseCostValue(item.isVariable ? (item.unitValue || 0).toString() : item.cost.toString());
+        setEditIsVariable(!!item.isVariable);
+    } else {
+        setEditBaseCostValue(item.cost.toString());
+        setEditIsVariable(false);
+    }
     setEditBusId(item.itemType === 'partner' ? (item.busId || 'none') : 'none');
     setIsEditBaseCostDialogOpen(true);
   };
@@ -194,7 +218,13 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     const existingPayments = selectedCostItem.payments || [];
     const updatedPayments = [...existingPayments, newPayment];
     const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
-    const newStatus: PaymentStatus = totalPaid >= selectedCostItem.cost ? 'Pago' : 'Pendente';
+    
+    // Para custos variáveis, calculamos o custo alvo dinamicamente para decidir o status
+    const targetCost = selectedCostItem.itemType === 'otherCost' && selectedCostItem.isVariable 
+        ? (selectedCostItem.unitValue || 0) * confirmedCount 
+        : selectedCostItem.cost;
+
+    const newStatus: PaymentStatus = totalPaid >= targetCost ? 'Pago' : 'Pendente';
 
     if (selectedCostItem.itemType === 'partner') {
       const updatedPartners = trip.partners.map(p => p.id === selectedCostItem.id ? { ...p, payments: updatedPayments, paymentStatus: newStatus } : p);
@@ -238,7 +268,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     if (selectedCostItem.itemType === 'partner') {
         handleUpdatePartnerCost(selectedCostItem.id, editBaseCostValue, editBusId);
     } else if (selectedCostItem.itemType === 'otherCost') {
-        handleUpdateOtherCost(selectedCostItem.id, editBaseCostValue);
+        handleUpdateOtherCost(selectedCostItem.id, editBaseCostValue, editIsVariable);
     }
     setIsEditBaseCostDialogOpen(false);
   };
@@ -256,7 +286,8 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
         if (!cost) return;
         const updatedPayments = cost.payments?.filter(p => p.id !== paymentId) || [];
         const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
-        const newStatus: PaymentStatus = totalPaid >= cost.cost ? 'Pago' : 'Pendente';
+        const target = cost.isVariable ? (cost.unitValue || 0) * confirmedCount : cost.cost;
+        const newStatus: PaymentStatus = totalPaid >= target ? 'Pago' : 'Pendente';
         onTripUpdate({ otherCosts: trip.otherCosts.map(c => c.id === itemId ? { ...c, payments: updatedPayments, paymentStatus: newStatus } : c) });
     } else if (itemType === 'hotel') {
         onTripUpdate({ hotelPayments: (trip.hotelPayments || []).filter(p => p.id !== paymentId) });
@@ -292,7 +323,8 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
         const updatedSchedules = (cost.scheduledPayments || []).filter(s => s.id !== schedule.id);
         const updatedPayments = [...(cost.payments || []), newPayment];
         const totalPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
-        const newStatus: PaymentStatus = totalPaid >= cost.cost ? 'Pago' : 'Pendente';
+        const target = cost.isVariable ? (cost.unitValue || 0) * confirmedCount : cost.cost;
+        const newStatus: PaymentStatus = totalPaid >= target ? 'Pago' : 'Pendente';
         onTripUpdate({ otherCosts: trip.otherCosts.map(c => c.id === itemId ? { ...c, scheduledPayments: updatedSchedules, payments: updatedPayments, paymentStatus: newStatus } : c) });
     } else if (itemType === 'hotel') {
         const updatedSchedules = (trip.hotelScheduledPayments || []).filter(s => s.id !== schedule.id);
@@ -302,25 +334,29 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     toast({ title: "Pagamento Finalizado!" });
   };
 
-  const totalHotelCost = (trip.clients || [])
+  const totalHotelCost = confirmedCount > 0 ? (trip.clients || [])
     .filter(c => !c.isCourtesy && (c.reservationStatus === 'Confirmado' || c.reservationStatus === 'Reservado' || !c.reservationStatus))
     .reduce((sum, c) => {
-        // Se o cliente não tiver um valor de hotel individual, usa o valor padrão da viagem
         const val = c.hotelValue !== undefined ? Number(c.hotelValue) : Number(trip.hotelValue || 0);
         return sum + val;
-    }, 0);
+    }, 0) : 0;
     
   const totalHotelPaid = getAmountPaid({ payments: trip.hotelPayments });
   const hotelPaymentStatus: PaymentStatus = totalHotelPaid >= totalHotelCost && totalHotelCost > 0 ? 'Pago' : 'Pendente';
 
   const totalPartnerCost = (trip.partners || []).reduce((sum, p) => sum + p.cost, 0);
-  const totalOtherCost = (trip.otherCosts || []).reduce((sum, c) => sum + c.cost, 0);
-  const totalCost = totalHotelCost + totalPartnerCost + totalOtherCost;
+  
+  // Cálculo de Outros Custos considerando itens fixos e variáveis
+  const totalOtherCostValue = (trip.otherCosts || []).reduce((sum, c) => {
+      const currentVal = c.isVariable ? (c.unitValue || 0) * confirmedCount : c.cost;
+      return sum + currentVal;
+  }, 0);
+
+  const totalCost = totalHotelCost + totalPartnerCost + totalOtherCostValue;
   
   const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0) + totalHotelPaid;
 
   const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
-    // Calculamos apenas o valor da viagem (passagem), ignorando o seguro no faturamento da agência e respeitando cortesias
     return sum + getClientTotalValue(client, trip);
   }, 0);
 
@@ -334,12 +370,10 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
       return sum + paidForInsurance;
   }, 0);
 
-  // Recebido real da expedição (excluindo os pagamentos marcados como seguro)
   const totalReceivedFromTrip = totalReceived - totalReceivedFromInsurance;
   const estimatedProfit = estimatedRevenue - totalCost;
 
   const transactions = useMemo(() => {
-    // Filtramos para mostrar apenas entradas da viagem, ignorando seguros no extrato consolidado
     const entries = trip.clients.flatMap(c => (c.payments || [])
         .filter(p => p.type !== 'insurance')
         .map(p => ({
@@ -509,7 +543,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     <Card>
         <CardHeader>
             <CardTitle>Gestão de Custos e Parceiros</CardTitle>
-            <CardDescription>Gerencie hotéis, parceiros e custos fixos da viagem.</CardDescription>
+            <CardDescription>Gerencie hotéis, parceiros e custos fixos ou variáveis da viagem.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-8">
             {/* HOTEL SECTION */}
@@ -637,57 +671,87 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
             <div className="space-y-4">
                 <h3 className="font-semibold text-lg">Outros Custos</h3>
                 <div className="grid gap-3">
-                    {(trip.otherCosts || []).map(cost => (
-                        <div key={cost.id} className="space-y-2">
-                            <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
-                                <div className="flex-1 min-w-[200px]">
-                                    <p className="font-medium">{cost.description}</p>
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <span className="text-sm text-muted-foreground">Custo Total: <strong>{formatCurrency(cost.cost)}</strong></span>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={() => handleOpenEditBaseCostDialog({...cost, itemType: 'otherCost'})}>
-                                            <Edit className="h-3 w-3" />
-                                        </Button>
+                    {(trip.otherCosts || []).map(cost => {
+                        const itemTotalCost = cost.isVariable ? (cost.unitValue || 0) * confirmedCount : cost.cost;
+                        const itemAmountPaid = getAmountPaid(cost);
+                        const itemStatus = itemAmountPaid >= itemTotalCost && itemTotalCost > 0 ? 'Pago' : 'Pendente';
+
+                        return (
+                            <div key={cost.id} className="space-y-2">
+                                <div className="flex flex-wrap items-center gap-4 p-3 rounded-md border">
+                                    <div className="flex-1 min-w-[200px]">
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-medium">{cost.description}</p>
+                                            {cost.isVariable && <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">Variável por Pax</Badge>}
+                                        </div>
+                                        <div className="flex items-center gap-2 mt-1">
+                                            <span className="text-sm text-muted-foreground">
+                                                Custo: <strong>{formatCurrency(itemTotalCost)}</strong> 
+                                                {cost.isVariable && <span className="text-[10px] ml-1">({formatCurrency(cost.unitValue || 0)} x {confirmedCount} pax)</span>}
+                                            </span>
+                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={() => handleOpenEditBaseCostDialog({...cost, itemType: 'otherCost'})}>
+                                                <Edit className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600 font-bold">{formatCurrency(itemAmountPaid)}</span></p>
                                     </div>
-                                    <p className="text-sm text-muted-foreground">Pago: <span className="text-green-600 font-bold">{formatCurrency(getAmountPaid(cost))}</span></p>
+                                    <div className="flex items-center gap-3 flex-wrap">
+                                        <Badge variant={getStatusVariant(itemStatus)}>{itemStatus}</Badge>
+                                        
+                                        <Button variant="outline" size="sm" onClick={() => handleOpenScheduleDialog({...cost, itemType: 'otherCost'})} className="bg-background">
+                                            <Clock className="mr-2 h-4 w-4" /> Agendar
+                                        </Button>
+                                        <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})} className="bg-background">
+                                            <CreditCard className="mr-2 h-4 w-4" /> Pagar
+                                        </Button>
+                                        
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Remover Custo?</AlertDialogTitle>
+                                                    <AlertDialogDescription>Deseja realmente remover o custo "<strong>{cost.description}</strong>"?</AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleRemoveCost(cost.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Remover</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-3 flex-wrap">
-                                    <Badge variant={getStatusVariant(cost.paymentStatus)}>{cost.paymentStatus}</Badge>
-                                    
-                                    <Button variant="outline" size="sm" onClick={() => handleOpenScheduleDialog({...cost, itemType: 'otherCost'})} className="bg-background">
-                                        <Clock className="mr-2 h-4 w-4" /> Agendar
-                                    </Button>
-                                    <Button variant="outline" size="sm" onClick={() => handleOpenCostPaymentDialog({...cost, itemType: 'otherCost'})} className="bg-background">
-                                        <CreditCard className="mr-2 h-4 w-4" /> Pagar
-                                    </Button>
-                                    
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Remover Custo?</AlertDialogTitle>
-                                                <AlertDialogDescription>Deseja realmente remover o custo "<strong>{cost.description}</strong>"?</AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleRemoveCost(cost.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Remover</AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                </div>
+                                <PaymentHistory payments={cost.payments} scheduledPayments={cost.scheduledPayments} itemType="otherCost" itemId={cost.id} />
                             </div>
-                            <PaymentHistory payments={cost.payments} scheduledPayments={cost.scheduledPayments} itemType="otherCost" itemId={cost.id} />
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
                 {/* ADD OTHER COST FORM */}
                 <div className="flex flex-col md:flex-row items-end gap-2 p-3 rounded-md border border-dashed">
-                    <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-2 flex-1 w-full">
-                        <Input placeholder="Descrição do Custo" value={newCost.description} onChange={e => setNewCost({...newCost, description: e.target.value})} />
-                        <Input type="number" placeholder="Custo (R$)" value={newCost.cost} onChange={e => setNewCost({...newCost, cost: e.target.value})} />
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 flex-1 w-full">
+                        <div className="grid gap-1.5">
+                            <Label className="text-[10px] uppercase text-muted-foreground ml-1">Descrição</Label>
+                            <Input placeholder="Ex: Taxa Ambiental" value={newCost.description} onChange={e => setNewCost({...newCost, description: e.target.value})} />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label className="text-[10px] uppercase text-muted-foreground ml-1">Tipo de Custo</Label>
+                            <Select value={newCost.type} onValueChange={(v: 'Fixo' | 'Variável') => setNewCost({...newCost, type: v})}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Fixo">Custo Fixo</SelectItem>
+                                    <SelectItem value="Variável">Variável (por Pax)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label className="text-[10px] uppercase text-muted-foreground ml-1">{newCost.type === 'Variável' ? 'Valor por Passageiro' : 'Valor Total'}</Label>
+                            <Input type="number" placeholder="0,00" value={newCost.cost} onChange={e => setNewCost({...newCost, cost: e.target.value})} />
+                        </div>
+                        <div className="h-full flex items-end">
+                            <Button onClick={handleAddCost} className="w-full"><PlusCircle className="mr-2 h-4 w-4" /> Adicionar</Button>
+                        </div>
                     </div>
-                    <Button onClick={handleAddCost}><PlusCircle className="mr-2 h-4 w-4" /> Adicionar</Button>
                 </div>
             </div>
         </CardContent>
@@ -889,12 +953,24 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
             <DialogHeader>
                 <DialogTitle>Editar Detalhes do Custo</DialogTitle>
                 <DialogDescription>
-                    Altere o valor ou o veículo vinculado a este parceiro.
+                    Altere o valor, tipo ou o veículo vinculado a este custo.
                 </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
+                {selectedCostItem?.itemType === 'otherCost' && (
+                    <div className="space-y-2">
+                        <Label>Tipo de Custo</Label>
+                        <Select value={editIsVariable ? 'Variável' : 'Fixo'} onValueChange={(v) => setEditIsVariable(v === 'Variável')}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Fixo">Custo Fixo</SelectItem>
+                                <SelectItem value="Variável">Variável (por Pax)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
                 <div className="space-y-2">
-                    <Label>Novo Valor Total (R$)</Label>
+                    <Label>{editIsVariable ? 'Novo Valor por Passageiro (R$)' : 'Novo Valor Total (R$)'}</Label>
                     <Input 
                         type="number" 
                         value={editBaseCostValue} 
