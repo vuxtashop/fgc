@@ -57,9 +57,11 @@ export default function RelatorioFinanceiroPage({ params }: { params: { id: stri
   };
 
   // --- Financial Summary Calculations ---
-  const estimatedRevenue = trip.clients.reduce((sum, client) => {
-    return sum + getClientTotalValue(client, trip!);
-  }, 0);
+  const estimatedRevenue = trip.clients
+    .filter(c => c.reservationStatus === 'Confirmado' || !c.reservationStatus)
+    .reduce((sum, client) => {
+      return sum + getClientTotalValue(client, trip!);
+    }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => sum + getAmountPaid(client), 0);
 

@@ -75,7 +75,10 @@ function TripsComponent() {
         // Export ALL trips in the database with their internal financial and reservation data
         const worksheet = XLSX.utils.json_to_sheet(trips.map(t => {
             // Financial calculations for each trip
-            const totalRevenue = t.clients.reduce((acc, c) => acc + getClientTotalValue(c, t), 0);
+            const totalRevenue = t.clients
+                .filter(c => c.reservationStatus === 'Confirmado' || !c.reservationStatus)
+                .reduce((acc, c) => acc + getClientTotalValue(c, t), 0);
+            
             const totalPaidByClients = t.clients.reduce((acc, c) => acc + (c.payments?.reduce((pAcc, p) => pAcc + p.amount, 0) || 0), 0);
             
             // Hotel cost only for confirmed/reserved and non-courtesy

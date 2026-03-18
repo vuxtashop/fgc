@@ -61,7 +61,10 @@ export function TripAdvisor({ trip, onTripUpdate }: TripAdvisorProps) {
     });
 
     // Calculando estatísticas financeiras
-    const totalRevenue = trip.clients.reduce((sum, c) => sum + getClientTotalValue(c, trip), 0);
+    const totalRevenue = trip.clients
+        .filter(c => c.reservationStatus === 'Confirmado' || !c.reservationStatus)
+        .reduce((sum, c) => sum + getClientTotalValue(c, trip), 0);
+        
     const totalReceived = trip.clients.reduce((sum, c) => {
         return sum + (c.payments?.reduce((pSum, p) => pSum + p.amount, 0) || 0);
     }, 0);

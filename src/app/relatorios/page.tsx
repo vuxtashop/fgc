@@ -64,7 +64,9 @@ export default function RelatoriosPage() {
     // Cálculo de Lucro por Viagem
     const profitData = useMemo(() => {
         return filteredTrips.map(t => {
-            const revenue = t.clients.reduce((acc, c) => acc + getClientTotalValue(c, t), 0);
+            const revenue = t.clients
+                .filter(c => c.reservationStatus === 'Confirmado' || !c.reservationStatus)
+                .reduce((acc, c) => acc + getClientTotalValue(c, t), 0);
             
             const confirmedCount = t.clients.filter(c => 
                 !c.isCourtesy && 

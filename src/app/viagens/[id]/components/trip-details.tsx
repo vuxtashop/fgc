@@ -365,9 +365,11 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   
   const totalPaidToSuppliers = [...(trip.partners || []), ...(trip.otherCosts || [])].reduce((sum, item) => sum + getAmountPaid(item), 0) + totalHotelPaid;
 
-  const estimatedRevenue = trip.clients.reduce((sum, client: TripClient) => {
-    return sum + getClientTotalValue(client, trip);
-  }, 0);
+  const estimatedRevenue = trip.clients
+    .filter(c => c.reservationStatus === 'Confirmado' || !c.reservationStatus)
+    .reduce((sum, client: TripClient) => {
+      return sum + getClientTotalValue(client, trip);
+    }, 0);
 
   const totalReceived = trip.clients.reduce((sum, client) => {
     const clientTotalPaid = client.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
@@ -813,7 +815,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             </Select>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label className="text-[10px] uppercase text-muted-foreground ml-1">{newCost.type === 'Variável' ? 'Valor por Passageiro' : 'Valor Total'}</Label>
+                            <Label className="text-[10px] uppercase text-muted-foreground ml-1">{newCost.type === 'Variável' ? 'Valor por Cliente' : 'Valor Total'}</Label>
                             <Input type="number" placeholder="0,00" value={newCost.cost} onChange={e => setNewCost({...newCost, cost: e.target.value})} />
                         </div>
                         <div className="h-full flex items-end">
@@ -1123,7 +1125,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                     </div>
                 )}
                 <div className="space-y-2">
-                    <Label>{editIsVariable ? 'Novo Valor por Passageiro (R$)' : 'Novo Valor Total (R$)'}</Label>
+                    <Label>{editIsVariable ? 'Novo Valor por Cliente (R$)' : 'Novo Valor Total (R$)'}</Label>
                     <Input 
                         type="number" 
                         value={editBaseCostValue} 
