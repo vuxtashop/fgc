@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -9,6 +10,7 @@ import {
   PanelLeft,
   Plane,
   Users,
+  Lightbulb,
 } from "lucide-react";
 
 import {
@@ -31,6 +33,7 @@ const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/viagens", label: "Viagens", icon: Plane },
+  { href: "/planejamento", label: "Planejamento", icon: Lightbulb },
   { href: "/agenda", label: "Agenda", icon: Calendar },
   { href: "/parceiros", label: "Parceiros", icon: Handshake },
   { href: "/relatorios", label: "Relatórios", icon: BarChart },

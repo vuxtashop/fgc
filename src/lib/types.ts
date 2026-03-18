@@ -125,3 +125,23 @@ export interface ManualEvent {
     title: string;
     date: string;
 }
+
+export type PlanningStatus = 'active' | 'rejected' | 'converted';
+
+export interface PlanningIdea {
+  id: string;
+  destination: string;
+  title: string;
+  ageGroup?: string;
+  season?: string;
+  estimatedCost?: number;
+  userPrompt?: string;
+  itinerary: string;
+  gifts: string;
+  tours: string;
+  restaurants: string;
+  climate: string;
+  history: string;
+  status: PlanningStatus;
+  createdAt: string;
+}

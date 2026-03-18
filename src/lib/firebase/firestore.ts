@@ -2,8 +2,8 @@
 "use server"
 
 import { db } from './config';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, query, where, limit } from 'firebase/firestore';
-import type { Partner, PartnerCategory, Client, Trip, ManualEvent, TripClient, LinkedClient } from '@/lib/types';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, DocumentData, QueryDocumentSnapshot, writeBatch, getDoc, query, where, limit, orderBy } from 'firebase/firestore';
+import type { Partner, PartnerCategory, Client, Trip, ManualEvent, TripClient, LinkedClient, PlanningIdea, PlanningStatus } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
 // --- HELPER FOR BI-DIRECTIONAL LINKS ---
@@ -378,4 +378,46 @@ export async function addManualEvent(eventData: Omit<ManualEvent, 'id'>): Promis
         console.error("Error adding manual event: ", error);
         throw new Error("Failed to add manual event.");
     }
+}
+
+// --- PLANNING FUNCTIONS ---
+
+const docToPlanningIdea = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): PlanningIdea => {
+  const data = doc.data();
+  return {
+    id: doc.id,
+    destination: data.destination || '',
+    title: data.title || '',
+    ageGroup: data.ageGroup,
+    season: data.season,
+    estimatedCost: data.estimatedCost,
+    userPrompt: data.userPrompt,
+    itinerary: data.itinerary || '',
+    gifts: data.gifts || '',
+    tours: data.tours || '',
+    restaurants: data.restaurants || '',
+    climate: data.climate || '',
+    history: data.history || '',
+    status: data.status || 'active',
+    createdAt: data.createdAt || new Date().toISOString(),
+  };
+};
+
+export async function getPlanningIdeas(): Promise<PlanningIdea[]> {
+  const col = collection(db, 'planning');
+  const q = query(col, where('status', '==', 'active'), orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(docToPlanningIdea);
+}
+
+export async function addPlanningIdea(idea: Omit<PlanningIdea, 'id'>) {
+  const docRef = await addDoc(collection(db, 'planning'), idea);
+  revalidatePath('/planejamento');
+  return docRef.id;
+}
+
+export async function updatePlanningStatus(id: string, status: PlanningStatus) {
+  const ref = doc(db, 'planning', id);
+  await updateDoc(ref, { status });
+  revalidatePath('/planejamento');
 }
