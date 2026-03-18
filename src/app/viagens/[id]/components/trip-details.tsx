@@ -682,12 +682,12 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                     <div className="flex-1 min-w-[200px]">
                                         <div className="flex items-center gap-2">
                                             <p className="font-medium">{cost.description}</p>
-                                            {cost.isVariable && <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">Variável por Pax</Badge>}
+                                            {cost.isVariable && <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">Variável por Cliente</Badge>}
                                         </div>
                                         <div className="flex items-center gap-2 mt-1">
                                             <span className="text-sm text-muted-foreground">
                                                 Custo: <strong>{formatCurrency(itemTotalCost)}</strong> 
-                                                {cost.isVariable && <span className="text-[10px] ml-1">({formatCurrency(cost.unitValue || 0)} x {confirmedCount} pax)</span>}
+                                                {cost.isVariable && <span className="text-[10px] ml-1">({formatCurrency(cost.unitValue || 0)} x {confirmedCount} clientes)</span>}
                                             </span>
                                             <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={() => handleOpenEditBaseCostDialog({...cost, itemType: 'otherCost'})}>
                                                 <Edit className="h-3 w-3" />
@@ -740,7 +740,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Fixo">Custo Fixo</SelectItem>
-                                    <SelectItem value="Variável">Variável (por Pax)</SelectItem>
+                                    <SelectItem value="Variável">Variável (por Cliente)</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -964,7 +964,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="Fixo">Custo Fixo</SelectItem>
-                                <SelectItem value="Variável">Variável (por Pax)</SelectItem>
+                                <SelectItem value="Variável">Variável (por Cliente)</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
