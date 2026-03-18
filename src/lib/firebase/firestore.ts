@@ -404,10 +404,19 @@ const docToPlanningIdea = (doc: QueryDocumentSnapshot<DocumentData> | DocumentDa
 };
 
 export async function getPlanningIdeas(): Promise<PlanningIdea[]> {
-  const col = collection(db, 'planning');
-  const q = query(col, where('status', '==', 'active'), orderBy('createdAt', 'desc'));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(docToPlanningIdea);
+  try {
+    const col = collection(db, 'planning');
+    // Removido orderBy do query para evitar necessidade de índices manuais no Firestore
+    const q = query(col, where('status', '==', 'active'));
+    const snapshot = await getDocs(q);
+    const ideas = snapshot.docs.map(docToPlanningIdea);
+    
+    // Ordenar na memória para garantir compatibilidade total sem índices manuais
+    return ideas.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  } catch (error) {
+    console.error("Error fetching planning ideas:", error);
+    return [];
+  }
 }
 
 export async function addPlanningIdea(idea: Omit<PlanningIdea, 'id'>) {

@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Sparkles, Send, Trash2, CheckCircle, Info, ChevronRight, MapPin, CalendarDays, DollarSign, History, CloudSun, Utensils, Gift, Plane } from "lucide-react";
+import { Loader2, Sparkles, Trash2, CheckCircle, Info, ChevronRight, MapPin, CalendarDays, History, CloudSun, Utensils, Gift, Plane } from "lucide-react";
 import { planExcursions, type PlanExcursionsInput } from "@/ai/flows/trip-planner";
 import { addPlanningIdea, getPlanningIdeas, updatePlanningStatus } from "@/lib/firebase/firestore";
 import type { PlanningIdea } from "@/lib/types";
@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
 
 export default function PlanejamentoPage() {
@@ -35,32 +35,44 @@ export default function PlanejamentoPage() {
         userPrompt: ""
     });
 
-    const fetchIdeas = async () => {
+    const fetchIdeas = useCallback(async () => {
         setIsLoadingIdeas(true);
         try {
             const data = await getPlanningIdeas();
             setIdeas(data);
         } catch (error) {
-            console.error(error);
+            console.error("Erro ao carregar ideias:", error);
+            toast({ title: "Erro", description: "Não foi possível carregar o histórico de ideias.", variant: "destructive" });
         } finally {
             setIsLoadingIdeas(false);
         }
-    };
+    }, [toast]);
 
     useEffect(() => {
         fetchIdeas();
-    }, []);
+    }, [fetchIdeas]);
 
     const handleGenerate = async () => {
+        if (isGenerating) return;
         setIsGenerating(true);
         try {
-            const result = await planExcursions(form);
+            // Garantir que custo seja válido ou undefined
+            const sanitizedForm = {
+                ...form,
+                estimatedCost: (form.estimatedCost && !isNaN(form.estimatedCost)) ? form.estimatedCost : undefined
+            };
+
+            const result = await planExcursions(sanitizedForm);
             
-            // Salvar cada ideia no banco de dados
+            if (!result || !result.ideas || result.ideas.length === 0) {
+                throw new Error("IA não retornou resultados.");
+            }
+
+            // Salvar cada ideia no banco de dados de forma sequencial para garantir persistência
             for (const idea of result.ideas) {
                 const newIdea: Omit<PlanningIdea, 'id'> = {
                     ...idea,
-                    ...form,
+                    ...sanitizedForm,
                     status: 'active',
                     createdAt: new Date().toISOString()
                 };
@@ -71,8 +83,8 @@ export default function PlanejamentoPage() {
             toast({ title: "Novas ideias geradas!", description: "Confira as sugestões da IA abaixo." });
             setForm({ ageGroup: "", season: "", estimatedCost: undefined, userPrompt: "" });
         } catch (error) {
-            console.error(error);
-            toast({ title: "Erro na geração", description: "Não foi possível conectar ao roteirista de IA.", variant: "destructive" });
+            console.error("Erro na geração:", error);
+            toast({ title: "Erro na geração", description: "Não foi possível conectar ao roteirista de IA ou salvar os dados.", variant: "destructive" });
         } finally {
             setIsGenerating(false);
         }
@@ -85,14 +97,11 @@ export default function PlanejamentoPage() {
             if (selectedIdea?.id === id) setSelectedIdea(null);
             toast({ title: "Ideia removida", description: "Esta sugestão não será mais exibida." });
         } catch (error) {
-            toast({ title: "Erro", variant: "destructive" });
+            toast({ title: "Erro ao remover", variant: "destructive" });
         }
     };
 
     const handleCreateTrip = (idea: PlanningIdea) => {
-        // Redireciona para a página de nova viagem com alguns parâmetros (opcionalmente)
-        // Como o formulário de nova viagem é complexo, apenas redirecionamos.
-        // Em uma melhoria futura, poderíamos passar os dados via state ou URL.
         const params = new URLSearchParams();
         params.set('title', idea.title);
         params.set('destination', idea.destination);
@@ -137,7 +146,12 @@ export default function PlanejamentoPage() {
                         </div>
                         <div className="space-y-2">
                             <Label>Orçamento Alvo (Por Cliente)</Label>
-                            <Input type="number" placeholder="R$ 0,00" value={form.estimatedCost || ''} onChange={e => setForm({...form, estimatedCost: parseFloat(e.target.value)})} />
+                            <Input 
+                                type="number" 
+                                placeholder="R$ 0,00" 
+                                value={form.estimatedCost === undefined ? '' : form.estimatedCost} 
+                                onChange={e => setForm({...form, estimatedCost: e.target.value === '' ? undefined : parseFloat(e.target.value)})} 
+                            />
                         </div>
                         <div className="space-y-2">
                             <Label>O que você busca?</Label>
@@ -163,10 +177,15 @@ export default function PlanejamentoPage() {
 
                 {/* LISTA DE IDEIAS SALVAS */}
                 <div className="lg:col-span-2 space-y-4">
-                    <h3 className="text-xl font-bold flex items-center gap-2">
-                        Sugestões Estratégicas 
-                        <Badge variant="secondary" className="rounded-full">{ideas.length}</Badge>
-                    </h3>
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-xl font-bold flex items-center gap-2">
+                            Sugestões Estratégicas 
+                            <Badge variant="secondary" className="rounded-full">{ideas.length}</Badge>
+                        </h3>
+                        <Button variant="ghost" size="sm" onClick={fetchIdeas} disabled={isLoadingIdeas}>
+                            {isLoadingIdeas ? <Loader2 className="h-4 w-4 animate-spin" /> : "Atualizar Lista"}
+                        </Button>
+                    </div>
                     
                     {isLoadingIdeas ? (
                         <div className="flex flex-col items-center justify-center h-60 border-2 border-dashed rounded-lg bg-muted/10">
@@ -179,14 +198,14 @@ export default function PlanejamentoPage() {
                                 <Card key={idea.id} className="hover:shadow-lg transition-all border-l-4 border-l-primary group cursor-pointer" onClick={() => setSelectedIdea(idea)}>
                                     <CardHeader className="pb-2">
                                         <div className="flex justify-between items-start">
-                                            <Badge variant="outline" className="bg-primary/5 text-[10px] uppercase">{idea.destination}</Badge>
+                                            <Badge variant="outline" className="bg-primary/5 text-[10px] uppercase truncate max-w-[120px]">{idea.destination}</Badge>
                                             <span className="text-[10px] text-muted-foreground">{new Date(idea.createdAt).toLocaleDateString()}</span>
                                         </div>
-                                        <CardTitle className="text-lg group-hover:text-primary transition-colors">{idea.title}</CardTitle>
+                                        <CardTitle className="text-lg group-hover:text-primary transition-colors line-clamp-1">{idea.title}</CardTitle>
                                     </CardHeader>
                                     <CardContent className="pb-2">
                                         <p className="text-sm text-muted-foreground line-clamp-2 italic">"{idea.itinerary.substring(0, 100)}..."</p>
-                                        <div className="flex gap-2 mt-3">
+                                        <div className="flex gap-2 mt-3 flex-wrap">
                                             {idea.ageGroup && <Badge className="text-[9px]" variant="secondary">{idea.ageGroup}</Badge>}
                                             {idea.season && <Badge className="text-[9px]" variant="secondary">{idea.season}</Badge>}
                                         </div>
