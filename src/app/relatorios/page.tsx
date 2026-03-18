@@ -19,7 +19,10 @@ export default function RelatoriosPage() {
     const [trips, setTrips] = useState<Trip[]>([]);
     const [clients, setClients] = useState<Client[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
+    const [selectedYear, setSelectedYear] = useState<string>(() => {
+        const cur = new Date().getFullYear();
+        return cur >= 2026 ? cur.toString() : "2026";
+    });
 
     useEffect(() => {
         async function fetchData() {
@@ -39,13 +42,23 @@ export default function RelatoriosPage() {
 
     const availableYears = useMemo(() => {
         const years = new Set<number>();
-        trips.forEach(t => years.add(getYear(new Date(t.startDate))));
-        years.add(new Date().getFullYear());
+        trips.forEach(t => {
+            const y = getYear(new Date(t.startDate));
+            if (y >= 2026) years.add(y);
+        });
+        // Always include 2026 as a starting point for the new data era
+        years.add(2026);
+        const cur = new Date().getFullYear();
+        if (cur > 2026) years.add(cur);
+        
         return Array.from(years).sort((a, b) => b - a);
     }, [trips]);
 
     const filteredTrips = useMemo(() => {
-        return trips.filter(t => getYear(new Date(t.startDate)).toString() === selectedYear);
+        return trips.filter(t => {
+            const y = getYear(new Date(t.startDate));
+            return y >= 2026 && y.toString() === selectedYear;
+        });
     }, [trips, selectedYear]);
 
     // Cálculo de Lucro por Viagem
@@ -85,8 +98,16 @@ export default function RelatoriosPage() {
     const adherenceData = useMemo(() => {
         return filteredTrips.map(t => {
             const confirmed = t.clients.filter(c => !c.reservationStatus || c.reservationStatus === 'Confirmado' || c.reservationStatus === 'Reservado').length;
-            const capacity = t.maxReservations || (t.buses?.reduce((sum, b) => sum + b.capacity, 0)) || 44;
-            const percentage = Math.min(100, Math.round((confirmed / capacity) * 100));
+            
+            // Priority: Sum of bus capacities > maxReservations > 44
+            let capacity = 0;
+            if (t.buses && t.buses.length > 0) {
+                capacity = t.buses.reduce((sum, b) => sum + b.capacity, 0);
+            } else {
+                capacity = t.maxReservations || 44;
+            }
+            
+            const percentage = capacity > 0 ? Math.min(100, Math.round((confirmed / capacity) * 100)) : 0;
 
             return {
                 name: t.title,
@@ -142,7 +163,7 @@ export default function RelatoriosPage() {
         <>
             <PageHeader 
                 title="Relatórios Estratégicos"
-                description="Analise a performance financeira e o engajamento das suas expedições."
+                description="Performance financeira e engajamento (Dados a partir de 2026)."
             >
                 <div className="flex items-center gap-2 bg-background border rounded-md px-3 py-1 shadow-sm">
                     <span className="text-xs font-bold uppercase text-muted-foreground">Ano de Referência:</span>
@@ -178,17 +199,17 @@ export default function RelatoriosPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold text-accent">{averageAdherence}%</div>
-                        <p className="text-xs text-muted-foreground mt-1">Ocupação média dos veículos</p>
+                        <p className="text-xs text-muted-foreground mt-1">Ocupação real dos veículos</p>
                     </CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Viagens Realizadas</CardTitle>
+                        <CardTitle className="text-sm font-medium">Viagens no Ano</CardTitle>
                         <TrendingUp className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{filteredTrips.length}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Expedições iniciadas neste ano</p>
+                        <p className="text-xs text-muted-foreground mt-1">Expedições filtradas</p>
                     </CardContent>
                 </Card>
                 <Card>
@@ -244,7 +265,7 @@ export default function RelatoriosPage() {
                             <Target className="h-5 w-5 text-blue-600" />
                             Aderência das Viagens
                         </CardTitle>
-                        <CardDescription>% de ocupação (Reservas Confirmadas vs. Capacidade Total).</CardDescription>
+                        <CardDescription>% de ocupação baseada na capacidade dos ônibus configurados.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="h-[350px] w-full mt-4">
@@ -255,7 +276,10 @@ export default function RelatoriosPage() {
                                         <XAxis dataKey="name" angle={-45} textAnchor="end" interval={0} height={80} tick={{ fontSize: 10 }} />
                                         <YAxis tickFormatter={(v) => `${v}%`} />
                                         <Tooltip 
-                                            formatter={(value: any) => [`${value}% de ocupação`, 'Aderência']}
+                                            formatter={(value: any, name: any, props: any) => {
+                                                const { passageiros, capacidade } = props.payload;
+                                                return [`${value}% (${passageiros}/${capacidade} ocupados)`, 'Aderência'];
+                                            }}
                                             contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }}
                                         />
                                         <Bar dataKey="porcentagem" radius={[4, 4, 0, 0]}>
