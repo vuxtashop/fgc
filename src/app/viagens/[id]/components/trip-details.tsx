@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus, Users, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react"
+import { Edit, PlusCircle, Trash2, CreditCard, CalendarIcon, Info, Check, Clock, ListOrdered, Bus, Users, ArrowUpDown, ArrowUp, ArrowDown, Search, X } from "lucide-react"
 import { useState, useCallback, useMemo } from "react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -70,6 +70,11 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
 
   const [newPartner, setNewPartner] = useState({ name: '', type: 'Outro' as TripPartner['type'], cost: '', busId: 'none' });
   const [newCost, setNewCost] = useState({ description: '', cost: '', type: 'Fixo' as 'Fixo' | 'Variável' });
+
+  // Estado de filtros do extrato
+  const [filterName, setFilterName] = useState('');
+  const [filterType, setFilterType] = useState<string>('all');
+  const [filterDate, setFilterDate] = useState<Date | undefined>(undefined);
 
   // Estado de ordenação do extrato
   const [statementSort, setStatementSort] = useState<{ key: TransactionSortKey, direction: 'asc' | 'desc' }>({ key: 'date', direction: 'desc' });
@@ -408,7 +413,24 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
         amount: pay.amount
     }));
 
-    const result = [...entries, ...partnerExps, ...otherExps, ...hotelExps];
+    let result = [...entries, ...partnerExps, ...otherExps, ...hotelExps];
+
+    // Aplicar Filtros
+    if (filterName) {
+        const searchNorm = filterName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        result = result.filter(t => 
+            t.description.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(searchNorm)
+        );
+    }
+
+    if (filterType !== 'all') {
+        result = result.filter(t => t.type === filterType);
+    }
+
+    if (filterDate) {
+        const searchDateStr = format(filterDate, 'yyyy-MM-dd');
+        result = result.filter(t => format(parseISO(t.date), 'yyyy-MM-dd') === searchDateStr);
+    }
 
     // Ordenação do extrato
     result.sort((a, b) => {
@@ -431,7 +453,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     });
 
     return result;
-  }, [trip, statementSort]);
+  }, [trip, statementSort, filterName, filterType, filterDate]);
 
   const handleStatementSort = (key: TransactionSortKey) => {
     setStatementSort(prev => ({
@@ -444,6 +466,14 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
     if (statementSort.key !== key) return <ArrowUpDown className="h-3 w-3 opacity-30" />;
     return statementSort.direction === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
   };
+
+  const clearFilters = () => {
+    setFilterName('');
+    setFilterType('all');
+    setFilterDate(undefined);
+  };
+
+  const isFiltering = filterName || filterType !== 'all' || filterDate;
 
   const PaymentHistory = ({ payments, scheduledPayments, itemType, itemId }: { payments?: Payment[], scheduledPayments?: Payment[], itemType: 'partner' | 'otherCost' | 'hotel', itemId?: string }) => {
     const hasHistory = payments && payments.length > 0;
@@ -863,13 +893,70 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
   const renderStatement = () => (
     <Card>
         <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-                <ListOrdered className="h-5 w-5 text-primary" />
-                Extrato de Movimentações
-            </CardTitle>
-            <CardDescription>Histórico detalhado de entradas e saídas da expedição (excluindo seguros).</CardDescription>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <CardTitle className="flex items-center gap-2">
+                        <ListOrdered className="h-5 w-5 text-primary" />
+                        Extrato de Movimentações
+                    </CardTitle>
+                    <CardDescription>Histórico detalhado de entradas e saídas da expedição.</CardDescription>
+                </div>
+                {isFiltering && (
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-xs text-muted-foreground hover:text-primary">
+                        <X className="h-3 w-3 mr-1" /> Limpar Filtros
+                    </Button>
+                )}
+            </div>
         </CardHeader>
         <CardContent>
+            {/* Filtros do Extrato */}
+            <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-muted/20 p-4 rounded-lg border">
+                <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Descrição / Nome</Label>
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input 
+                            placeholder="Buscar..." 
+                            value={filterName} 
+                            onChange={e => setFilterName(e.target.value)} 
+                            className="h-9 pl-8 text-sm"
+                        />
+                    </div>
+                </div>
+                <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Tipo</Label>
+                    <Select value={filterType} onValueChange={setFilterType}>
+                        <SelectTrigger className="h-9 text-sm">
+                            <SelectValue placeholder="Todos" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos os Tipos</SelectItem>
+                            <SelectItem value="Entrada">Entradas</SelectItem>
+                            <SelectItem value="Saída">Saídas</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Data</Label>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" className={cn("h-9 w-full justify-start text-left text-sm font-normal", !filterDate && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                                {filterDate ? format(filterDate, "dd/MM/yyyy") : <span>Escolher data</span>}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar mode="single" selected={filterDate} onSelect={setFilterDate} initialFocus locale={ptBR} />
+                        </PopoverContent>
+                    </Popover>
+                </div>
+                <div className="flex items-end">
+                    <Button variant="outline" className="h-9 w-full sm:w-auto" onClick={clearFilters} disabled={!isFiltering}>
+                        <X className="h-4 w-4 mr-2" /> Reset
+                    </Button>
+                </div>
+            </div>
+
             {transactions.length > 0 ? (
                 <div className="rounded-md border overflow-hidden">
                     <Table>
@@ -931,7 +1018,7 @@ export function TripDetails({ trip, onTripUpdate, mode = 'all' }: TripDetailsPro
                 </div>
             ) : (
                 <div className="text-center py-12 border-2 border-dashed rounded-lg text-muted-foreground italic text-sm">
-                    Nenhuma movimentação financeira operacional registrada até o momento.
+                    {isFiltering ? 'Nenhum resultado encontrado para os filtros selecionados.' : 'Nenhuma movimentação financeira operacional registrada até o momento.'}
                 </div>
             )}
         </CardContent>
