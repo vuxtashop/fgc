@@ -29,7 +29,7 @@ import { Input } from '@/components/ui/input';
 import { getClients, getTrips } from '@/lib/firebase/firestore';
 import { exportClientsToExcel } from '@/lib/excel-fgc';
 import { calculateAge } from '@/lib/trip-calculations';
-import { formatCpf, normalizeText } from '@/lib/utils';
+import { formatBirthDate, formatCpf, formatPhone, normalizeText } from '@/lib/utils';
 import type { Client } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -180,7 +180,7 @@ function ClientListComponent() {
                         <TableCell className="hidden md:table-cell text-xs tabular-nums">
                           {client.birthDate ? (
                             <span>
-                              {client.birthDate}{' '}
+                              {formatBirthDate(client.birthDate)}{' '}
                               {age !== null && (
                                 <strong className="text-slate-600">({age}a)</strong>
                               )}
@@ -189,8 +189,8 @@ function ClientListComponent() {
                             '-'
                           )}
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell text-xs">
-                          {client.whatsapp || '-'}
+                        <TableCell className="hidden lg:table-cell text-xs tabular-nums">
+                          {formatPhone(client.whatsapp) || '-'}
                         </TableCell>
                         <TableCell className="hidden lg:table-cell text-center">
                           {linksCount > 0 ? (

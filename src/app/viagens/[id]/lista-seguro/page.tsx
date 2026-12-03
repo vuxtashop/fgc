@@ -24,7 +24,7 @@ import {
   getClientInsuranceCost,
   hydrateTripClients,
 } from '@/lib/trip-calculations';
-import { formatCpf, formatCurrency } from '@/lib/utils';
+import { formatBirthDate, formatCpf, formatCurrency } from '@/lib/utils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -110,7 +110,7 @@ export default function ListaSeguroPage() {
         idx + 1,
         c.name,
         formatCpf(c.cpf),
-        c.birthDate || '-',
+        formatBirthDate(c.birthDate) || '-',
         calculateAge(c.birthDate) ?? '-',
         formatCurrency(getClientInsuranceCharged(c, trip)),
         formatCurrency(getClientInsuranceCost(c)),
@@ -173,7 +173,9 @@ export default function ListaSeguroPage() {
                     <TableCell className="font-bold tabular-nums">{index + 1}</TableCell>
                     <TableCell className="font-semibold">{client.name}</TableCell>
                     <TableCell className="font-code text-xs">{formatCpf(client.cpf)}</TableCell>
-                    <TableCell className="text-xs tabular-nums">{client.birthDate || '-'}</TableCell>
+                    <TableCell className="text-xs tabular-nums">
+                      {formatBirthDate(client.birthDate) || '-'}
+                    </TableCell>
                     <TableCell className="text-center text-xs tabular-nums">
                       {calculateAge(client.birthDate) ?? '-'}
                     </TableCell>

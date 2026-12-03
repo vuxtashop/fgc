@@ -23,7 +23,7 @@ import {
   calculateAge,
   getRowSeatNumbers,
   GROUP_COLOR_STYLES,
-  isConfirmedStatus,
+  isBusSeatedStatus,
 } from '@/lib/trip-calculations';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -102,11 +102,9 @@ export function BusSeatPlanner({ trip, onTripUpdate }: BusSeatPlannerProps) {
     return buildBusSeatMap(selectedBus, trip.clients || [], { includeReserved: false });
   }, [selectedBus, trip.clients]);
 
-  // Passageiros confirmados sem ônibus atribuído
+  // Passageiros confirmados e cortesias sem ônibus atribuído
   const unassignedPassengers = useMemo(() => {
-    return (trip.clients || []).filter(
-      (c) => !c.busId && isConfirmedStatus(c.reservationStatus)
-    );
+    return (trip.clients || []).filter((c) => !c.busId && isBusSeatedStatus(c));
   }, [trip.clients]);
 
   const openAddBusDialog = () => {
@@ -339,7 +337,7 @@ export function BusSeatPlanner({ trip, onTripUpdate }: BusSeatPlannerProps) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {buses.map((bus) => {
                 const occupied = (trip.clients || []).filter(
-                  (c) => c.busId === bus.id && isConfirmedStatus(c.reservationStatus)
+                  (c) => c.busId === bus.id && isBusSeatedStatus(c)
                 ).length;
                 const pct = bus.capacity > 0 ? Math.min(100, Math.round((occupied / bus.capacity) * 100)) : 0;
                 const isSelected = selectedBus?.id === bus.id;
@@ -817,7 +815,7 @@ export function BusSeatPlanner({ trip, onTripUpdate }: BusSeatPlannerProps) {
           <ScrollArea className="max-h-72 pr-2">
             <div className="space-y-1.5">
               {(trip.clients || [])
-                .filter((c) => isConfirmedStatus(c.reservationStatus))
+                .filter((c) => isBusSeatedStatus(c))
                 .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
                 .map((c) => (
                   <button

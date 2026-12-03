@@ -12,7 +12,7 @@ import {
   getRowSeatNumbers,
   GROUP_COLOR_STYLES,
   hydrateTripClients,
-  isConfirmedStatus,
+  isBusSeatedStatus,
 } from '@/lib/trip-calculations';
 
 export default function ListaOnibusPage() {
@@ -71,7 +71,7 @@ export default function ListaOnibusPage() {
     : trip.clients;
 
   const unassignedCount = trip.clients.filter(
-    (c) => !isFallbackSingleBus && !c.busId && isConfirmedStatus(c.reservationStatus)
+    (c) => !isFallbackSingleBus && !c.busId && isBusSeatedStatus(c)
   ).length;
 
   return (
@@ -85,7 +85,7 @@ export default function ListaOnibusPage() {
           </p>
           <div className="mt-1 flex flex-wrap gap-x-4 text-xs font-semibold text-slate-700">
             <span>
-              Confirmados: {trip.clients.filter((c) => isConfirmedStatus(c.reservationStatus)).length}
+              Confirmados + Cortesias: {trip.clients.filter((c) => isBusSeatedStatus(c)).length}
             </span>
             {unassignedCount > 0 && (
               <span className="text-destructive">

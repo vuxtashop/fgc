@@ -17,7 +17,16 @@ import {
   deleteClient,
   updateClient,
 } from '@/lib/firebase/firestore';
-import { normalizeText } from '@/lib/utils';
+import {
+  formatBirthDate,
+  formatCpf,
+  formatPhone,
+  maskBirthDateInput,
+  maskCpfInput,
+  maskPhoneInput,
+  normalizeText,
+  onlyDigits,
+} from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -119,13 +128,16 @@ export function UnifiedClientForm({
     defaultValues: client
       ? {
           name: client.name,
-          cpf: client.cpf || '',
-          birthDate: client.birthDate || '',
+          cpf: formatCpf(client.cpf) || '',
+          birthDate: formatBirthDate(client.birthDate) || '',
           rg: client.rg || '',
           address: client.address || '',
-          whatsapp: client.whatsapp || '',
+          whatsapp: formatPhone(client.whatsapp) || '',
           email: client.email || '',
-          emergencyContacts: client.emergencyContacts || [],
+          emergencyContacts: (client.emergencyContacts || []).map((ec) => ({
+            ...ec,
+            phone: formatPhone(ec.phone) || '',
+          })),
           hasDisability: Boolean(client.hasDisability),
           disabilityDetails: client.disabilityDetails || '',
           linkedClients: client.linkedClients || [],
@@ -180,7 +192,7 @@ export function UnifiedClientForm({
   const onSubmit = async (values: FormValues) => {
     setIsSubmitting(true);
     try {
-      const cpfDigits = (values.cpf || '').replace(/\D/g, '');
+      const cpfDigits = onlyDigits(values.cpf);
       if (cpfDigits) {
         const exists = await checkCpfExists(cpfDigits, client?.id);
         if (exists) {
@@ -201,17 +213,17 @@ export function UnifiedClientForm({
         .map((ec, idx) => ({
           id: ec.id || `ec-${Date.now()}-${idx}`,
           name: (ec.name || '').trim(),
-          phone: (ec.phone || '').trim(),
+          phone: onlyDigits(ec.phone),
           relationship: (ec.relationship || '').trim(),
         }));
 
       const payload: Omit<Client, 'id'> = {
         name: values.name.trim(),
         cpf: cpfDigits,
-        birthDate: (values.birthDate || '').trim(),
+        birthDate: onlyDigits(values.birthDate),
         rg: (values.rg || '').trim(),
         address: (values.address || '').trim(),
-        whatsapp: (values.whatsapp || '').trim(),
+        whatsapp: onlyDigits(values.whatsapp),
         email: (values.email || '').trim(),
         emergencyContacts: normalizedEmergencyContacts,
         hasDisability: values.hasDisability,
@@ -291,7 +303,12 @@ export function UnifiedClientForm({
               <FormItem>
                 <FormLabel>CPF</FormLabel>
                 <FormControl>
-                  <Input placeholder="000.000.000-00" {...field} />
+                  <Input
+                    placeholder="000.000.000-00"
+                    inputMode="numeric"
+                    {...field}
+                    onChange={(e) => field.onChange(maskCpfInput(e.target.value))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -304,7 +321,12 @@ export function UnifiedClientForm({
               <FormItem>
                 <FormLabel>Data de Nascimento</FormLabel>
                 <FormControl>
-                  <Input placeholder="DD/MM/AAAA" {...field} />
+                  <Input
+                    placeholder="DD/MM/AAAA"
+                    inputMode="numeric"
+                    {...field}
+                    onChange={(e) => field.onChange(maskBirthDateInput(e.target.value))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -330,7 +352,12 @@ export function UnifiedClientForm({
               <FormItem>
                 <FormLabel>WhatsApp</FormLabel>
                 <FormControl>
-                  <Input placeholder="(11) 99999-9999" {...field} />
+                  <Input
+                    placeholder="(11) 99999-9999"
+                    inputMode="tel"
+                    {...field}
+                    onChange={(e) => field.onChange(maskPhoneInput(e.target.value))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -428,7 +455,12 @@ export function UnifiedClientForm({
                   <FormItem>
                     <FormLabel>Telefone</FormLabel>
                     <FormControl>
-                      <Input {...f} />
+                      <Input
+                        placeholder="(11) 99999-9999"
+                        inputMode="tel"
+                        {...f}
+                        onChange={(e) => f.onChange(maskPhoneInput(e.target.value))}
+                      />
                     </FormControl>
                   </FormItem>
                 )}

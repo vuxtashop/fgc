@@ -45,7 +45,7 @@ import {
 import type { Partner, PartnerCategory } from '@/lib/types';
 import { PartnerForm } from './components/partner-form';
 import { addPartner, deletePartner, getPartners, updatePartner } from '@/lib/firebase/firestore';
-import { createWhatsAppLink, normalizeText } from '@/lib/utils';
+import { createWhatsAppLink, formatPhone, normalizeText } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
 export default function ParceirosPage() {
@@ -224,7 +224,7 @@ export default function ParceirosPage() {
                             className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:underline"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
-                            {partner.phone}
+                            {formatPhone(partner.phone)}
                           </a>
                         ) : (
                           '-'

@@ -17,6 +17,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { getClients, getTripById } from '@/lib/firebase/firestore';
 import { hydrateTripClients, parseBirthDate } from '@/lib/trip-calculations';
+import { formatPhone } from '@/lib/utils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -93,7 +94,7 @@ export default function ListaAniversariantesPage() {
         String(b.day).padStart(2, '0'),
         b.client.name,
         `${b.turningAge} anos`,
-        b.client.whatsapp || '-',
+        formatPhone(b.client.whatsapp) || '-',
       ]),
       theme: 'striped',
       headStyles: { fillColor: [219, 39, 119] },
@@ -149,7 +150,7 @@ export default function ListaAniversariantesPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-sm font-semibold">{turningAge} anos</TableCell>
-                    <TableCell className="text-sm">{client.whatsapp || '-'}</TableCell>
+                    <TableCell className="text-sm">{formatPhone(client.whatsapp) || '-'}</TableCell>
                   </TableRow>
                 ))
               ) : (

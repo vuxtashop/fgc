@@ -95,12 +95,20 @@ export const DEFAULT_INSURANCE_TIERS: InsuranceTier[] = [
 // --- DATE & AGE HELPERS ---
 
 /**
- * Converte string de data de nascimento em Date (aceita DD/MM/YYYY ou YYYY-MM-DD).
+ * Converte string de data de nascimento em Date (aceita DDMMYYYY, DD/MM/YYYY ou YYYY-MM-DD).
  */
 export function parseBirthDate(birthDate?: string): Date | null {
   if (!birthDate) return null;
   const trimmed = birthDate.trim();
   if (!trimmed) return null;
+
+  if (/^\d{8}$/.test(trimmed)) {
+    const formatted = `${trimmed.slice(0, 2)}/${trimmed.slice(2, 4)}/${trimmed.slice(4, 8)}`;
+    const parsed = parse(formatted, 'dd/MM/yyyy', new Date());
+    if (!isNaN(parsed.getTime()) && parsed.getFullYear() > 1900 && parsed.getFullYear() <= 2100) {
+      return parsed;
+    }
+  }
 
   if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(trimmed)) {
     const parsed = parse(trimmed, 'dd/MM/yyyy', new Date());
@@ -153,6 +161,16 @@ export function isActiveOccupancyStatus(status?: ReservationStatus): boolean {
 
 export function isConfirmedStatus(status?: ReservationStatus): boolean {
   return !status || status === 'Confirmado';
+}
+
+/**
+ * Indica se o passageiro deve ocupar assento no ônibus (Confirmados e Cortesias não canceladas).
+ */
+export function isBusSeatedStatus(
+  client: Pick<TripClient, 'reservationStatus' | 'isCourtesy'>
+): boolean {
+  if (client.reservationStatus === 'Cancelado') return false;
+  return Boolean(client.isCourtesy) || isConfirmedStatus(client.reservationStatus);
 }
 
 /**
@@ -613,8 +631,11 @@ export function buildBusSeatMap(
 
   const busClients = allTripClients.filter((c) => {
     if (c.busId !== bus.id) return false;
-    if (options.includeReserved) return isActiveOccupancyStatus(c.reservationStatus);
-    return isConfirmedStatus(c.reservationStatus);
+    if (c.reservationStatus === 'Cancelado') return false;
+    if (options.includeReserved) {
+      return Boolean(c.isCourtesy) || isActiveOccupancyStatus(c.reservationStatus);
+    }
+    return isBusSeatedStatus(c);
   });
 
   const findBestSeatNear = (placedInGroup: TripClient[]): number => {

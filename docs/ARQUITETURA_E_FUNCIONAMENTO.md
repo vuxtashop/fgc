@@ -145,4 +145,21 @@ Usa busca em largura (BFS) combinando:
   - Lê qualquer aba de viagem no padrão FGC (`POÇOS DE CALDAS-2026`, `Águas de Lindóia-2026`, `BERTIOGA-2026`, etc.), extraindo datas, hotel, capacidade (dividindo automaticamente em 2 ônibus quando > 54 vagas), custo do ônibus, gastos adicionais, pagamentos ao hotel, passageiros, status (`C/R/I/G`), grupo (`Coluna F`), tarifas especiais/descontos (inferidos da coluna `I` + parcelas), seguro cobrado, custo seguradora e até 10 parcelas com datas;
   - Validação realizada contra o arquivo real `Viagens_FGC.xlsx` confirmou **paridade exata ao centavo** nos saldos das 3 viagens.
 - **Exportar Excel FGC**:
-  - Gera `.xlsx` com 3 abas (`Passageiros`, `Resumo_FGC`, `Custos_Fornecedores`) mantendo o layout familiar de parcelas lado a lado.
+  - Gera `.xlsx` com 3 abas (`Passageiros`, `Resumo_FGC`, `Custos_Fornecedores`) mantendo o layout familiar de parcelas lado a lado e formatando CPF, Data de Nascimento e Telefone.
+
+---
+
+## 6. Padronização de Dados e Usabilidade (v2.1)
+
+1. **Persistência Apenas Números vs. Exibição Formatada (`src/lib/utils.ts` e `src/lib/firebase/firestore.ts`)**:
+   - **No Firestore**: `cpf`, `birthDate` (`DDMMYYYY`), `whatsapp`, `phone` e `emergencyContacts[].phone` são sempre normalizados para **apenas dígitos** em todas as gravações (`addClient`, `updateClient`, `importClientsBatch`, `addTrip`, `updateTrip`, `addPartner`, `updatePartner`).
+   - **Na Tela, Inputs, PDFs e Excel**: sempre exibidos formatados (`000.000.000-00`, `DD/MM/AAAA`, `(XX) XXXXX-XXXX` / `(XX) XXXX-XXXX`) com máscaras progressivas em tempo real (`maskCpfInput`, `maskBirthDateInput`, `maskPhoneInput`).
+   - **Retrocompatibilidade**: `parseBirthDate()` e `formatBirthDate()` aceitam `DDMMYYYY` (8 dígitos), `DD/MM/YYYY` e `YYYY-MM-DD`, preservando 100% dos registros legados.
+2. **Cortesias Ocupam Poltrona no Ônibus (`isBusSeatedStatus`)**:
+   - Qualquer passageiro marcado como Cortesia (`G`, `isCourtesy: true`) e não cancelado entra automaticamente na alocação de poltronas (`buildBusSeatMap`), na contagem de ocupação da frota, na fila de "Sem Ônibus", na Lista de Presença e no Mapa de Ônibus para impressão.
+3. **Sugestão Individual de Acompanhantes**:
+   - Ao incluir um cliente com vínculos familiares, o banner exibe cada acompanhante separadamente com botão **`+ Incluir`** na frente de cada pessoa (além da opção **`Incluir Todos`**), permitindo incluir apenas quem realmente vai viajar.
+4. **Lançamento Contínuo de Pagamentos**:
+   - Ao registrar uma parcela (tanto no botão **`+ R$`** da Planilha quanto no modal de custos), o formulário permanece aberto, mostra o saldo/histórico atualizado na hora e preserva a data selecionada para agilizar múltiplos lançamentos.
+5. **Ordenação Dinâmica da Planilha**:
+   - Seletor direto na barra de filtros permitindo ordenar por **Ordem de cadastro**, **Alfabética (A–Z / Z–A)** ou **Idade (Mais velhos / Mais novos)**.

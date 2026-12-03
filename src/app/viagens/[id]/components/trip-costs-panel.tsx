@@ -272,7 +272,7 @@ export function TripCostsPanel({ trip, onTripUpdate }: TripCostsPanelProps) {
     }
 
     toast({ title: isSchedule ? 'Vencimento agendado!' : 'Pagamento registrado!' });
-    setDialogMode(null);
+    setPayAmount('');
   };
 
   const handleSaveEditCost = async () => {

@@ -25,7 +25,7 @@ import {
   GROUP_COLOR_KEYS,
   isChildByAge,
 } from './trip-calculations';
-import { formatCpf, normalizeText } from './utils';
+import { formatBirthDate, formatCpf, formatPhone, normalizeText } from './utils';
 
 // --- EXCEL DATE CONVERSION ---
 
@@ -609,7 +609,7 @@ export function exportTripToFgcExcel(trip: Trip): void {
       'Total Pago': paid,
       Hotel: c.isCourtesy ? 'GRÁTIS' : hotel,
       'RG / CPF': formatCpf(c.cpf) || c.rg || '',
-      DN: c.birthDate || '',
+      DN: formatBirthDate(c.birthDate) || '',
       Idade: age ?? '',
       Seguro: segCharged,
       [trip.insuranceProviderName || 'Custo Seguradora']: segCost,
@@ -756,9 +756,9 @@ export function exportClientsToExcel(clients: Client[], trips: Trip[]): void {
       Nome: c.name,
       CPF: formatCpf(c.cpf),
       RG: c.rg || '',
-      'Data de Nascimento': c.birthDate || '',
+      'Data de Nascimento': formatBirthDate(c.birthDate) || '',
       Idade: calculateAge(c.birthDate) ?? '',
-      WhatsApp: c.whatsapp || '',
+      WhatsApp: formatPhone(c.whatsapp) || '',
       Email: c.email || '',
       Endereço: c.address || '',
       'Possui PCD?': c.hasDisability ? 'Sim' : 'Não',
@@ -766,7 +766,7 @@ export function exportClientsToExcel(clients: Client[], trips: Trip[]): void {
       'Vínculos / Família': linksText,
       'Contatos de Emergência':
         c.emergencyContacts
-          ?.map((ec) => `${ec.name} (${ec.phone} - ${ec.relationship})`)
+          ?.map((ec) => `${ec.name} (${formatPhone(ec.phone)} - ${ec.relationship})`)
           .join('; ') || '',
       'Histórico de Viagens': clientTrips.map((t) => t.title).join(', '),
     };

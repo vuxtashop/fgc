@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Partner } from '@/lib/types';
+import { formatPhone, maskPhoneInput, onlyDigits } from '@/lib/utils';
 
 const formSchema = z.object({
   name: z.string().min(2, { message: 'Nome deve ter no mínimo 2 caracteres.' }),
@@ -65,7 +66,7 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
       form.reset({
         name: partner.name || '',
         category: partner.category || 'Outro',
-        phone: partner.phone || '',
+        phone: formatPhone(partner.phone) || '',
         email: partner.email || '',
         cnpj: partner.cnpj || '',
         pixKey: partner.pixKey || '',
@@ -86,7 +87,7 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
     onSave({
       name: values.name.trim(),
       category: values.category,
-      phone: values.phone.trim(),
+      phone: onlyDigits(values.phone),
       email: values.email?.trim() || '',
       cnpj: values.cnpj?.trim() || '',
       pixKey: values.pixKey?.trim() || '',
@@ -143,7 +144,12 @@ export function PartnerForm({ partner, onSave, onCancel }: PartnerFormProps) {
               <FormItem>
                 <FormLabel>Telefone / WhatsApp *</FormLabel>
                 <FormControl>
-                  <Input placeholder="(00) 90000-0000" {...field} />
+                  <Input
+                    placeholder="(00) 90000-0000"
+                    inputMode="tel"
+                    {...field}
+                    onChange={(e) => field.onChange(maskPhoneInput(e.target.value))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

@@ -5,6 +5,7 @@ import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
   Accessibility,
+  ArrowUpDown,
   Bus as BusIcon,
   CalendarIcon,
   Check,
@@ -44,10 +45,21 @@ import {
   getSuggestedInsurancePrice,
   GROUP_COLOR_KEYS,
   GROUP_COLOR_STYLES,
+  isBusSeatedStatus,
   isChildByAge,
-  isConfirmedStatus,
 } from '@/lib/trip-calculations';
-import { cn, formatCpf, formatCurrency, normalizeText } from '@/lib/utils';
+import {
+  cn,
+  formatBirthDate,
+  formatCpf,
+  formatCurrency,
+  formatPhone,
+  maskBirthDateInput,
+  maskCpfInput,
+  maskPhoneInput,
+  normalizeText,
+  onlyDigits,
+} from '@/lib/utils';
 import { generatePaymentReceiptPdf } from '@/lib/receipt-pdf';
 import { exportTripToFgcExcel } from '@/lib/excel-fgc';
 import {
@@ -122,6 +134,13 @@ type QuickFilter =
   | 'pending'
   | 'paid';
 
+type SortMode =
+  | 'registration'
+  | 'name_asc'
+  | 'name_desc'
+  | 'age_desc'
+  | 'age_asc';
+
 const RELATIONSHIP_OPTIONS = [
   'Cônjuge',
   'Pai/Mãe',
@@ -194,10 +213,11 @@ export function TripSpreadsheet({
   });
   const [isCreatingClient, setIsCreatingClient] = useState(false);
 
-  // Filtros e exibição
+  // Filtros, ordenação e exibição
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [tableSearch, setTableSearch] = useState('');
   const [busFilter, setBusFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortMode>('registration');
   const [viewMode, setViewMode] = useState<'spreadsheet' | 'groups'>('spreadsheet');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -235,13 +255,13 @@ export function TripSpreadsheet({
       .slice(0, 10);
   }, [allClients, tripClientIds, quickAddQuery]);
 
-  // Próximo ônibus com vaga disponível
+  // Próximo ônibus com vaga disponível (considera confirmados e cortesias!)
   const getDefaultBusId = (): string | undefined => {
     const buses = trip.buses || [];
     if (buses.length === 0) return undefined;
     for (const bus of buses) {
       const count = (trip.clients || []).filter(
-        (c) => c.busId === bus.id && isConfirmedStatus(c.reservationStatus)
+        (c) => c.busId === bus.id && isBusSeatedStatus(c)
       ).length;
       if (count < bus.capacity) return bus.id;
     }
@@ -310,6 +330,36 @@ export function TripSpreadsheet({
     }
   };
 
+  const handleAddSingleCompanion = async (companionClient: Client) => {
+    if (!companionPrompt) return;
+    const { addedClient, companions } = companionPrompt;
+
+    const existingAdded = trip.clients.find((c) => c.id === addedClient.id);
+    const { tag, color } = existingAdded?.groupTag
+      ? { tag: existingAdded.groupTag, color: existingAdded.groupColor || 'sky' }
+      : getNextGroupTagAndColor();
+
+    const updatedBase = trip.clients.map((c) =>
+      c.id === addedClient.id ? { ...c, groupTag: tag, groupColor: color } : c
+    );
+
+    if (!updatedBase.some((c) => c.id === companionClient.id)) {
+      const newCompanion = buildNewTripClient(companionClient, {
+        groupTag: tag,
+        groupColor: color,
+        busId: existingAdded?.busId || getDefaultBusId(),
+      });
+      await onClientsUpdated([...updatedBase, newCompanion]);
+      toast({
+        title: `${companionClient.name} incluído(a)!`,
+        description: `Agrupado(a) com ${addedClient.name} no Grupo ${tag}.`,
+      });
+    }
+
+    const remaining = companions.filter((item) => item.client.id !== companionClient.id);
+    setCompanionPrompt(remaining.length > 0 ? { addedClient, companions: remaining } : null);
+  };
+
   const handleAddCompanionsTogether = async () => {
     if (!companionPrompt) return;
     const { addedClient, companions } = companionPrompt;
@@ -349,7 +399,7 @@ export function TripSpreadsheet({
     }
     setIsCreatingClient(true);
     try {
-      const cpfDigits = newClientForm.cpf.replace(/\D/g, '');
+      const cpfDigits = onlyDigits(newClientForm.cpf);
       if (cpfDigits) {
         const exists = await checkCpfExists(cpfDigits);
         if (exists) {
@@ -366,10 +416,10 @@ export function TripSpreadsheet({
       const payload: Omit<Client, 'id'> = {
         name: newClientForm.name.trim(),
         cpf: cpfDigits,
-        birthDate: newClientForm.birthDate.trim(),
+        birthDate: onlyDigits(newClientForm.birthDate),
         rg: '',
         address: '',
-        whatsapp: newClientForm.whatsapp.trim(),
+        whatsapp: onlyDigits(newClientForm.whatsapp),
         email: '',
         emergencyContacts: [],
         hasDisability: newClientForm.hasDisability,
@@ -435,6 +485,7 @@ export function TripSpreadsheet({
           reservationStatus: 'Confirmado',
           isCourtesy: true,
           hotelValue: 0,
+          busId: c.busId || getDefaultBusId(),
         };
       }
       if (code === 'X') {
@@ -465,6 +516,7 @@ export function TripSpreadsheet({
         reservationStatus: nextStatus,
         isCourtesy: false,
         hotelValue: restoredHotel,
+        busId: c.busId || (nextStatus === 'Confirmado' ? getDefaultBusId() : undefined),
       };
     });
   };
@@ -659,12 +711,12 @@ export function TripSpreadsheet({
     };
   }, [trip]);
 
-  // Lista filtrada
+  // Lista filtrada e ordenada
   const filteredClients = useMemo(() => {
     const normSearch = normalizeText(tableSearch);
     const digitsSearch = tableSearch.replace(/\D/g, '');
 
-    return (trip.clients || []).filter((c) => {
+    const filtered = (trip.clients || []).filter((c) => {
       const code = getExcelStatusCode(c);
       if (quickFilter === 'C' && code !== 'C') return false;
       if (quickFilter === 'R' && code !== 'R') return false;
@@ -694,7 +746,37 @@ export function TripSpreadsheet({
 
       return true;
     });
-  }, [trip, quickFilter, busFilter, tableSearch]);
+
+    if (sortBy === 'registration') {
+      return filtered;
+    }
+
+    const sorted = [...filtered];
+    if (sortBy === 'name_asc') {
+      sorted.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    } else if (sortBy === 'name_desc') {
+      sorted.sort((a, b) => b.name.localeCompare(a.name, 'pt-BR'));
+    } else if (sortBy === 'age_desc') {
+      sorted.sort((a, b) => {
+        const ageA = calculateAge(a.birthDate);
+        const ageB = calculateAge(b.birthDate);
+        if (ageA === null && ageB === null) return a.name.localeCompare(b.name, 'pt-BR');
+        if (ageA === null) return 1;
+        if (ageB === null) return -1;
+        return ageB - ageA || a.name.localeCompare(b.name, 'pt-BR');
+      });
+    } else if (sortBy === 'age_asc') {
+      sorted.sort((a, b) => {
+        const ageA = calculateAge(a.birthDate);
+        const ageB = calculateAge(b.birthDate);
+        if (ageA === null && ageB === null) return a.name.localeCompare(b.name, 'pt-BR');
+        if (ageA === null) return 1;
+        if (ageB === null) return -1;
+        return ageA - ageB || a.name.localeCompare(b.name, 'pt-BR');
+      });
+    }
+    return sorted;
+  }, [trip, quickFilter, busFilter, tableSearch, sortBy]);
 
   const connectedGroups = useMemo(
     () => computeConnectedGroups(filteredClients),
@@ -823,38 +905,71 @@ export function TripSpreadsheet({
           </Button>
         </div>
 
-        {/* BANNER INTELIGENTE DE ACOMPANHANTES / FAMÍLIA */}
+        {/* BANNER INTELIGENTE DE ACOMPANHANTES / FAMÍLIA (SEPARADO POR PESSOA) */}
         {companionPrompt && (
-          <div className="flex flex-col gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between animate-in fade-in">
-            <div className="flex items-start gap-2.5">
-              <Users className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-              <div className="text-sm text-emerald-950">
+          <div className="rounded-lg border border-emerald-300 bg-emerald-50/90 p-3.5 space-y-2.5 animate-in fade-in">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm text-emerald-950">
+                <Users className="h-4 w-4 shrink-0 text-emerald-700" />
                 <p className="font-bold">
-                  {companionPrompt.addedClient.name} costuma viajar acompanhado(a):
-                </p>
-                <p className="text-xs text-emerald-800">
-                  {companionPrompt.companions
-                    .map((item) => `${item.client.name} (${item.relationship})`)
-                    .join(' • ')}
+                  {companionPrompt.addedClient.name} costuma viajar com:
                 </p>
               </div>
+              <div className="flex items-center gap-1.5">
+                {companionPrompt.companions.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 border-emerald-300 bg-white text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    onClick={handleAddCompanionsTogether}
+                  >
+                    <Plus className="mr-1 h-3 w-3" />
+                    Incluir Todos ({companionPrompt.companions.length})
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs text-emerald-900 hover:bg-emerald-100"
+                  onClick={() => setCompanionPrompt(null)}
+                >
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  Fechar
+                </Button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700"
-                onClick={handleAddCompanionsTogether}
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                Incluir Todos Juntos
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setCompanionPrompt(null)}
-              >
-                Agora não
-              </Button>
+
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {companionPrompt.companions.map((item) => {
+                const compAge = calculateAge(item.client.birthDate);
+                const compChild = isChildByAge(item.client.birthDate, trip);
+                return (
+                  <div
+                    key={item.client.id}
+                    className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-900">
+                        {item.client.name}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {item.relationship}
+                        {compAge !== null ? ` • ${compAge} anos` : ''}
+                        {compChild ? ' • Meia/Criança' : ''}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-7 shrink-0 bg-emerald-600 px-2.5 text-xs font-bold hover:bg-emerald-700"
+                      onClick={() => handleAddSingleCompanion(item.client)}
+                    >
+                      <Plus className="mr-1 h-3 w-3" />
+                      Incluir
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -925,7 +1040,7 @@ export function TripSpreadsheet({
             </div>
           </div>
 
-          {/* Busca na lista + Filtro por ônibus */}
+          {/* Busca na lista + Ordenação + Filtro por ônibus */}
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -936,11 +1051,41 @@ export function TripSpreadsheet({
                 className="h-9 bg-white pl-9 text-sm"
               />
             </div>
+
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortMode)}>
+              <SelectTrigger
+                aria-label="Ordenar lista de passageiros"
+                className="h-9 w-full sm:w-[195px] bg-white py-1 text-xs font-medium text-slate-800"
+              >
+                <div className="flex items-center gap-1.5 truncate">
+                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <SelectValue placeholder="Ordenar lista">
+                    {sortBy === 'registration'
+                      ? 'Ordem de cadastro'
+                      : sortBy === 'name_asc'
+                        ? 'Alfabética (A–Z)'
+                        : sortBy === 'name_desc'
+                          ? 'Alfabética (Z–A)'
+                          : sortBy === 'age_desc'
+                            ? 'Idade (Mais velhos)'
+                            : 'Idade (Mais novos)'}
+                  </SelectValue>
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="registration">Ordem de cadastro</SelectItem>
+                <SelectItem value="name_asc">Alfabética (A–Z)</SelectItem>
+                <SelectItem value="name_desc">Alfabética (Z–A)</SelectItem>
+                <SelectItem value="age_desc">Idade (Mais velhos)</SelectItem>
+                <SelectItem value="age_asc">Idade (Mais novos)</SelectItem>
+              </SelectContent>
+            </Select>
+
             {(trip.buses || []).length > 0 && (
               <Select value={busFilter} onValueChange={setBusFilter}>
                 <SelectTrigger
                   aria-label="Filtrar por ônibus"
-                  className="h-9 w-full sm:w-[190px] bg-white py-1 text-xs font-medium text-slate-800"
+                  className="h-9 w-full sm:w-[180px] bg-white py-1 text-xs font-medium text-slate-800"
                 >
                   <SelectValue placeholder="Filtrar Ônibus">
                     {busFilter === 'all'
@@ -1247,17 +1392,24 @@ export function TripSpreadsheet({
                 <Label>CPF</Label>
                 <Input
                   placeholder="000.000.000-00"
+                  inputMode="numeric"
                   value={newClientForm.cpf}
-                  onChange={(e) => setNewClientForm({ ...newClientForm, cpf: e.target.value })}
+                  onChange={(e) =>
+                    setNewClientForm({ ...newClientForm, cpf: maskCpfInput(e.target.value) })
+                  }
                 />
               </div>
               <div className="space-y-1.5">
                 <Label>Data de Nascimento</Label>
                 <Input
                   placeholder="DD/MM/AAAA"
+                  inputMode="numeric"
                   value={newClientForm.birthDate}
                   onChange={(e) =>
-                    setNewClientForm({ ...newClientForm, birthDate: e.target.value })
+                    setNewClientForm({
+                      ...newClientForm,
+                      birthDate: maskBirthDateInput(e.target.value),
+                    })
                   }
                 />
               </div>
@@ -1266,8 +1418,11 @@ export function TripSpreadsheet({
               <Label>WhatsApp</Label>
               <Input
                 placeholder="(11) 99999-9999"
+                inputMode="tel"
                 value={newClientForm.whatsapp}
-                onChange={(e) => setNewClientForm({ ...newClientForm, whatsapp: e.target.value })}
+                onChange={(e) =>
+                  setNewClientForm({ ...newClientForm, whatsapp: maskPhoneInput(e.target.value) })
+                }
               />
             </div>
             <div className="flex items-center justify-between rounded-lg border p-3 bg-slate-50">
@@ -1382,6 +1537,7 @@ function SpreadsheetRow({
   const [payAmount, setPayAmount] = useState('');
   const [payDate, setPayDate] = useState<Date | undefined>(new Date());
   const [payNotesDraft, setPayNotesDraft] = useState(client.paymentNotes || '');
+  const payInputRef = useRef<HTMLInputElement>(null);
 
   const [priceOpen, setPriceOpen] = useState(false);
   const [customPriceDraft, setCustomPriceDraft] = useState(
@@ -1428,7 +1584,8 @@ function SpreadsheetRow({
     if (isNaN(num) || num <= 0) return;
     await onAddInstallment(num, payDate || new Date());
     setPayAmount('');
-    setPayOpen(false);
+    // Mantém o formulário aberto, atualizado e preservando a data selecionada
+    setTimeout(() => payInputRef.current?.focus(), 0);
   };
 
   return (
@@ -1714,7 +1871,7 @@ function SpreadsheetRow({
           </div>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
             {client.cpf && <span className="font-code">{formatCpf(client.cpf)}</span>}
-            {client.birthDate && <span>DN {client.birthDate}</span>}
+            {client.birthDate && <span>DN {formatBirthDate(client.birthDate)}</span>}
             {(busName || client.seatNumber) && (
               <span className="inline-flex items-center gap-1 font-semibold text-primary">
                 <BusIcon className="h-3 w-3" />
@@ -2098,7 +2255,7 @@ function SpreadsheetRow({
             onOpenChange={(open) => {
               if (open) {
                 setPayAmount('');
-                setPayDate(new Date());
+                if (!payDate) setPayDate(new Date());
                 setPayNotesDraft(client.paymentNotes || '');
               }
               setPayOpen(open);
@@ -2122,7 +2279,7 @@ function SpreadsheetRow({
                 <p className="text-xs font-extrabold uppercase text-slate-700">
                   Lançar Pagamento
                 </p>
-                {balance > 0.01 && (
+                {balance > 0.01 ? (
                   <button
                     type="button"
                     onClick={() => setPayAmount(balance.toFixed(2))}
@@ -2130,13 +2287,30 @@ function SpreadsheetRow({
                   >
                     Quitar {formatCurrency(balance)}
                   </button>
+                ) : (
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                    QUITADO
+                  </span>
                 )}
+              </div>
+
+              <div className="flex items-center justify-between rounded-md bg-slate-50 border px-2.5 py-1.5 text-[11px] tabular-nums">
+                <span className="text-slate-600">
+                  Pago: <strong className="text-emerald-700">{formatCurrency(amountPaid)}</strong>
+                </span>
+                <span className="text-slate-600">
+                  Falta:{' '}
+                  <strong className={balance > 0.01 ? 'text-rose-700' : 'text-emerald-700'}>
+                    {formatCurrency(Math.max(0, balance))}
+                  </strong>
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <Label className="text-[11px]">Valor (R$)</Label>
                   <Input
+                    ref={payInputRef}
                     type="number"
                     step="0.01"
                     placeholder="0,00"
@@ -2160,7 +2334,7 @@ function SpreadsheetRow({
                       <Calendar
                         mode="single"
                         selected={payDate}
-                        onSelect={setPayDate}
+                        onSelect={(d) => d && setPayDate(d)}
                         locale={ptBR}
                         initialFocus
                       />
@@ -2348,14 +2522,21 @@ function PassengerDetailSheet({
   const [linkTarget, setLinkTarget] = useState('');
   const [linkRel, setLinkRel] = useState('Cônjuge');
 
+  const clientId = client?.id;
+  const clientSeatNumber = client?.seatNumber;
+  const clientPaymentNotes = client?.paymentNotes;
+
   useEffect(() => {
-    if (client) {
-      setSeatInput(client.seatNumber ? String(client.seatNumber) : '');
-      setNotesInput(client.paymentNotes || '');
-      setNewPayAmt('');
-      setLinkTarget('');
+    if (clientId) {
+      setSeatInput(clientSeatNumber ? String(clientSeatNumber) : '');
+      setNotesInput(clientPaymentNotes || '');
     }
-  }, [client]);
+  }, [clientId, clientSeatNumber, clientPaymentNotes]);
+
+  useEffect(() => {
+    setNewPayAmt('');
+    setLinkTarget('');
+  }, [clientId]);
 
   if (!client) return null;
 
@@ -2377,9 +2558,9 @@ function PassengerDetailSheet({
           </SheetTitle>
           <SheetDescription className="flex flex-wrap gap-2 text-xs">
             {client.cpf && <span>CPF: {formatCpf(client.cpf)}</span>}
-            {client.birthDate && <span>• DN: {client.birthDate}</span>}
+            {client.birthDate && <span>• DN: {formatBirthDate(client.birthDate)}</span>}
             {age !== null && <span>({age} anos)</span>}
-            {client.whatsapp && <span>• WhatsApp: {client.whatsapp}</span>}
+            {client.whatsapp && <span>• WhatsApp: {formatPhone(client.whatsapp)}</span>}
           </SheetDescription>
         </SheetHeader>
 

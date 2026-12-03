@@ -54,6 +54,41 @@ function sanitizeForFirestore<T>(value: T): T {
   return value;
 }
 
+/**
+ * Extrai apenas os dígitos numéricos de uma string para persistência padronizada no banco.
+ */
+function toDigitsOnly(value?: string): string {
+  if (!value) return '';
+  return value.replace(/\D/g, '');
+}
+
+/**
+ * Normaliza data de nascimento para 8 dígitos puros (DDMMYYYY).
+ * Converte YYYY-MM-DD para DDMMYYYY antes de extrair dígitos, preservando compatibilidade.
+ */
+function normalizeBirthDateDigits(value?: string): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return `${isoMatch[3]}${isoMatch[2]}${isoMatch[1]}`;
+  }
+  return toDigitsOnly(trimmed);
+}
+
+function normalizeTripClientsForStorage(clients: TripClient[]): TripClient[] {
+  return clients.map((c) => ({
+    ...c,
+    cpf: toDigitsOnly(c.cpf),
+    birthDate: normalizeBirthDateDigits(c.birthDate),
+    whatsapp: toDigitsOnly(c.whatsapp),
+    emergencyContacts: (c.emergencyContacts || []).map((ec) => ({
+      ...ec,
+      phone: toDigitsOnly(ec.phone),
+    })),
+  }));
+}
+
 // --- HELPER FOR BI-DIRECTIONAL LINKS ---
 
 const RELATIONSHIP_INVERSES: Record<string, string> = {
@@ -171,7 +206,11 @@ export async function getPartners(): Promise<Partner[]> {
 
 export async function addPartner(partnerData: Omit<Partner, 'id'>) {
   try {
-    const docRef = await addDoc(collection(db, 'partners'), sanitizeForFirestore(partnerData));
+    const payload = {
+      ...partnerData,
+      phone: toDigitsOnly(partnerData.phone),
+    };
+    const docRef = await addDoc(collection(db, 'partners'), sanitizeForFirestore(payload));
     revalidatePath('/parceiros');
     return docRef.id;
   } catch (error) {
@@ -183,7 +222,11 @@ export async function addPartner(partnerData: Omit<Partner, 'id'>) {
 export async function updatePartner(partnerId: string, partnerData: Partial<Omit<Partner, 'id'>>) {
   try {
     const partnerRef = doc(db, 'partners', partnerId);
-    await updateDoc(partnerRef, sanitizeForFirestore(partnerData) as UpdateData<DocumentData>);
+    const payload: Record<string, unknown> = { ...partnerData };
+    if ('phone' in partnerData) {
+      payload.phone = toDigitsOnly(partnerData.phone);
+    }
+    await updateDoc(partnerRef, sanitizeForFirestore(payload) as UpdateData<DocumentData>);
     revalidatePath('/parceiros');
   } catch (error) {
     console.error('Error updating partner: ', error);
@@ -263,11 +306,16 @@ export async function checkCpfExists(cpf: string, excludeClientId?: string): Pro
 
 export async function addClient(clientData: Omit<Client, 'id'>): Promise<string> {
   try {
-    const cpfDigits = clientData.cpf ? clientData.cpf.replace(/\D/g, '') : '';
     const dataToSave = sanitizeForFirestore({
       ...clientData,
       name: clientData.name.trim(),
-      cpf: cpfDigits,
+      cpf: toDigitsOnly(clientData.cpf),
+      birthDate: normalizeBirthDateDigits(clientData.birthDate),
+      whatsapp: toDigitsOnly(clientData.whatsapp),
+      emergencyContacts: (clientData.emergencyContacts || []).map((ec) => ({
+        ...ec,
+        phone: toDigitsOnly(ec.phone),
+      })),
     });
     const docRef = await addDoc(collection(db, 'clients'), dataToSave);
 
@@ -291,9 +339,21 @@ export async function updateClient(clientId: string, clientData: Partial<Omit<Cl
     const oldLinks: LinkedClient[] = oldSnap.exists() ? oldSnap.data().linkedClients || [] : [];
 
     const payload: Record<string, unknown> = { ...clientData };
-    // Corrige bug antigo: só sobrescreve CPF se ele foi explicitamente enviado no update parcial
+    // Corrige bug antigo: só sobrescreve campos se eles foram explicitamente enviados no update parcial
     if ('cpf' in clientData) {
-      payload.cpf = clientData.cpf ? clientData.cpf.replace(/\D/g, '') : '';
+      payload.cpf = toDigitsOnly(clientData.cpf);
+    }
+    if ('birthDate' in clientData) {
+      payload.birthDate = normalizeBirthDateDigits(clientData.birthDate);
+    }
+    if ('whatsapp' in clientData) {
+      payload.whatsapp = toDigitsOnly(clientData.whatsapp);
+    }
+    if ('emergencyContacts' in clientData && Array.isArray(clientData.emergencyContacts)) {
+      payload.emergencyContacts = clientData.emergencyContacts.map((ec) => ({
+        ...ec,
+        phone: toDigitsOnly(ec.phone),
+      }));
     }
     if (typeof clientData.name === 'string') {
       payload.name = clientData.name.trim();
@@ -417,12 +477,15 @@ export async function importClientsBatch(
     const data: Omit<Client, 'id'> = {
       name: cleanName,
       cpf: cpfDigits,
-      birthDate: item.birthDate || '',
+      birthDate: normalizeBirthDateDigits(item.birthDate),
       rg: item.rg || '',
       address: item.address || '',
-      whatsapp: item.whatsapp || '',
+      whatsapp: toDigitsOnly(item.whatsapp),
       email: item.email || '',
-      emergencyContacts: item.emergencyContacts || [],
+      emergencyContacts: (item.emergencyContacts || []).map((ec) => ({
+        ...ec,
+        phone: toDigitsOnly(ec.phone),
+      })),
       hasDisability: Boolean(item.hasDisability),
       disabilityDetails: item.disabilityDetails || '',
       paymentStatus: 'Pendente',
@@ -550,7 +613,11 @@ export async function getTripById(tripId: string): Promise<Trip | null> {
 
 export async function addTrip(tripData: Omit<Trip, 'id'>): Promise<string> {
   try {
-    const docRef = await addDoc(collection(db, 'trips'), sanitizeForFirestore(tripData));
+    const payload = {
+      ...tripData,
+      clients: normalizeTripClientsForStorage(tripData.clients || []),
+    };
+    const docRef = await addDoc(collection(db, 'trips'), sanitizeForFirestore(payload));
     revalidatePath('/viagens');
     revalidatePath('/');
     revalidatePath('/agenda');
@@ -565,7 +632,13 @@ export async function addTrip(tripData: Omit<Trip, 'id'>): Promise<string> {
 export async function updateTrip(tripId: string, tripData: Partial<Omit<Trip, 'id'>>) {
   try {
     const tripRef = doc(db, 'trips', tripId);
-    await updateDoc(tripRef, sanitizeForFirestore(tripData) as UpdateData<DocumentData>);
+    const payload = {
+      ...tripData,
+      ...(tripData.clients
+        ? { clients: normalizeTripClientsForStorage(tripData.clients) }
+        : {}),
+    };
+    await updateDoc(tripRef, sanitizeForFirestore(payload) as UpdateData<DocumentData>);
     revalidatePath('/viagens');
     revalidatePath(`/viagens/${tripId}`);
     revalidatePath('/');

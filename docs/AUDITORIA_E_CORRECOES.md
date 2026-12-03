@@ -85,3 +85,13 @@ Este arquivo registra todos os erros, inconsistências, arquivos obsoletos e tec
 - `@radix-ui/react-accordion`, `@radix-ui/react-avatar`, `@radix-ui/react-collapsible`, `@radix-ui/react-menubar`, `@radix-ui/react-radio-group`, `@radix-ui/react-slider`
 - Adicionado `eslint` + `eslint-config-next` e `.eslintrc.json` para lint real em CI/build; renomeado pacote de `"nextn"` para `"fgc-viagens"`.
 - Removido `typescript.ignoreBuildErrors: true`, `eslint.ignoreDuringBuilds: true` e `placehold.co` de `next.config.ts`.
+
+---
+
+## 3. Melhorias e Correções da Versão v2.1 (Feedback de Uso Real)
+
+1. **Cortesias no Ônibus (`isBusSeatedStatus`)**: Corrigido filtro de poltronas em `trip-calculations.ts`, `bus-seat-planner.tsx`, `lista-onibus/page.tsx` e `lista-presenca/page.tsx` para garantir que qualquer cortesia não cancelada ocupe lugar no ônibus e receba veículo padrão ao ser marcada como `G`.
+2. **Apenas Números no Banco + Formatação na Tela**: Normalização automática de `cpf`, `birthDate` (`DDMMYYYY`), `whatsapp`, `phone` e `emergencyContacts[].phone` para dígitos puros em todas as escritas do Firestore (`firestore.ts`), com máscaras progressivas nos formulários e exibição formatada em todas as telas, PDFs e planilhas Excel (`formatCpf`, `formatBirthDate`, `formatPhone`). `parseBirthDate` atualizado para ler `DDMMYYYY`, `DD/MM/YYYY` e `YYYY-MM-DD`.
+3. **Sugestões Individuais de Acompanhantes**: Banner de familiares vinculados reformulado para exibir cada pessoa com botão individual `+ Incluir` (mantendo também `Incluir Todos`).
+4. **Formulário de Pagamento Persistente**: Popover `+ R$` na Planilha e modal de pagamento de custos agora permanecem abertos após registrar uma parcela, atualizando saldo/histórico imediatamente e mantendo a data selecionada.
+5. **Reordenação da Lista de Passageiros**: Adicionado seletor de ordenação na Planilha (Ordem de cadastro, Alfabética A–Z / Z–A e Idade Mais velhos / Mais novos).

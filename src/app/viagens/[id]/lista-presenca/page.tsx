@@ -20,9 +20,9 @@ import {
   calculateAge,
   computeConnectedGroups,
   hydrateTripClients,
-  isConfirmedStatus,
+  isBusSeatedStatus,
 } from '@/lib/trip-calculations';
-import { formatCpf } from '@/lib/utils';
+import { formatBirthDate, formatCpf } from '@/lib/utils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -68,10 +68,10 @@ export default function ListaPresencaPage() {
   }
 
   const eligibleClients = trip.clients.filter((c) => {
-    if (c.reservationStatus === 'Cancelado' || c.reservationStatus === 'Lista de espera') {
-      return false;
-    }
-    if (!includeReserved && !isConfirmedStatus(c.reservationStatus)) return false;
+    if (c.reservationStatus === 'Cancelado') return false;
+    if (c.isCourtesy) return true;
+    if (c.reservationStatus === 'Lista de espera') return false;
+    if (!includeReserved && !isBusSeatedStatus(c)) return false;
     return true;
   });
 
@@ -106,7 +106,7 @@ export default function ListaPresencaPage() {
         c.groupTag || '-',
         c.name + (c.hasDisability ? ' [PCD]' : ''),
         formatCpf(c.cpf),
-        c.birthDate || '-',
+        formatBirthDate(c.birthDate) || '-',
         c.seatNumber ? String(c.seatNumber) : '-',
         c.hasInsurance ? 'Sim' : 'Não',
         '____________',
@@ -196,7 +196,9 @@ export default function ListaPresencaPage() {
                         )}
                       </TableCell>
                       <TableCell className="font-code text-xs">{formatCpf(client.cpf)}</TableCell>
-                      <TableCell className="text-xs tabular-nums">{client.birthDate || '-'}</TableCell>
+                      <TableCell className="text-xs tabular-nums">
+                        {formatBirthDate(client.birthDate) || '-'}
+                      </TableCell>
                       <TableCell className="text-xs">
                         {getBusName(client.busId)}
                         {client.seatNumber ? ` • #${client.seatNumber}` : ''}
