@@ -1,181 +1,316 @@
+'use client';
 
-"use client"
-
+import React, { useState, useCallback, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import { useState } from "react";
-import type { Trip, Client, TripClient } from "@/lib/types";
-import { getTripById, updateTrip } from "@/lib/firebase/firestore";
-import dynamic from "next/dynamic";
-import { TripAdvisor } from "../trip-advisor";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
-import { DollarSign, ListChecks, ShieldCheck, FileDown, Cake, Bus } from "lucide-react";
-import * as XLSX from 'xlsx';
-import { getClientTotalValue } from "@/lib/utils";
-import { useToast } from "@/hooks/use-toast";
-import { BusManagement } from "./bus-management";
-
-const TripDetails = dynamic(() => import('./trip-details').then(mod => mod.TripDetails));
-const ClientList = dynamic(() => import('./client-list').then(mod => mod.ClientList));
+  ArrowLeft,
+  Bus,
+  DollarSign,
+  Edit3,
+  FileSpreadsheet,
+  Handshake,
+  ListChecks,
+  Printer,
+  Trash2,
+} from 'lucide-react';
+import type { Client, Trip, TripClient } from '@/lib/types';
+import { deleteTrip, getClients, getTripById, updateTrip } from '@/lib/firebase/firestore';
+import { computeTripSummary, hydrateTripClients } from '@/lib/trip-calculations';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { TripSummarySidebar } from './trip-summary-sidebar';
+import { TripSpreadsheet } from './trip-spreadsheet';
+import { BusSeatPlanner } from './bus-seat-planner';
+import { TripCostsPanel } from './trip-costs-panel';
+import { TripFinancialPanel } from './trip-financial-panel';
+import { EditTripForm } from './edit-trip-form';
+import { TripAdvisor } from '../trip-advisor';
 
 interface TripPageContentProps {
-    initialTrip: Trip;
-    allClients: Client[];
+  initialTrip: Trip;
+  initialClients: Client[];
 }
 
-export function TripPageContent({ initialTrip, allClients }: TripPageContentProps) {
-  const [trip, setTrip] = useState<Trip>(initialTrip);
-  const { id } = initialTrip;
+export function TripPageContent({ initialTrip, initialClients }: TripPageContentProps) {
+  const router = useRouter();
   const { toast } = useToast();
 
-  const handleTripUpdate = async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
-    try {
-        await updateTrip(id, updatedTripData);
-        const refreshedTrip = await getTripById(id);
-        if (refreshedTrip) setTrip(refreshedTrip);
-    } catch (error) {
-        console.error("Failed to update trip:", error);
-    }
-  };
-  
-  const handleClientListUpdate = (updatedClients: TripClient[]) => {
-    handleTripUpdate({ clients: updatedClients });
-  }
+  const [allClients, setAllClients] = useState<Client[]>(initialClients);
+  const [trip, setTrip] = useState<Trip>(() => ({
+    ...initialTrip,
+    clients: hydrateTripClients(initialTrip.clients, initialClients),
+  }));
+  const [activeTab, setActiveTab] = useState<string>('planilha');
+  const [isEditTripOpen, setIsEditTripOpen] = useState(false);
 
-  const handleExportXLS = () => {
-    const worksheet = XLSX.utils.json_to_sheet(trip.clients.map(c => {
-        const totalValue = getClientTotalValue(c, trip);
-        const amountPaid = c.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
-        const remainingBalance = totalValue - amountPaid;
-        return {
-            Nome: c.name,
-            CPF: c.cpf,
-            RG: c.rg || '',
-            'Data de Nascimento': c.birthDate || '',
-            WhatsApp: c.whatsapp || '',
-            'Status Pagamento': c.paymentStatus,
-            'Valor Total': totalValue,
-            'Valor Pago': amountPaid,
-            'Saldo Devedor': remainingBalance,
-            'Paga Meia?': c.isHalfPrice ? 'Sim' : 'Não',
-            'Seguro?': c.hasInsurance ? 'Sim' : 'Não'
+  const summary = useMemo(() => computeTripSummary(trip), [trip]);
+
+  const handleTripUpdate = useCallback(
+    async (updatedTripData: Partial<Omit<Trip, 'id'>>) => {
+      // Atualização otimista para sensação instantânea estilo planilha
+      const previous = trip;
+      setTrip((prev) => ({ ...prev, ...updatedTripData }));
+
+      try {
+        await updateTrip(trip.id, updatedTripData);
+        const refreshed = await getTripById(trip.id);
+        if (refreshed) {
+          setTrip({
+            ...refreshed,
+            clients: hydrateTripClients(refreshed.clients, allClients),
+          });
         }
-    }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, `Lista_${trip.title}`);
-    XLSX.writeFile(workbook, `Lista_Financeira_${trip.title.replace(/\s+/g, '_')}.xlsx`);
-    toast({ title: "Exportação Concluída", description: "O arquivo XLS foi gerado." });
+      } catch (error) {
+        console.error('Failed to update trip:', error);
+        setTrip(previous);
+        toast({
+          title: 'Erro ao salvar',
+          description: 'Não foi possível gravar a alteração no Firestore. Tente novamente.',
+          variant: 'destructive',
+        });
+      }
+    },
+    [trip, allClients, toast]
+  );
+
+  const handleClientsUpdated = useCallback(
+    async (updatedClients: TripClient[]) => {
+      await handleTripUpdate({ clients: updatedClients });
+    },
+    [handleTripUpdate]
+  );
+
+  const handleGlobalClientsRefresh = useCallback(async () => {
+    try {
+      const freshClients = await getClients();
+      setAllClients(freshClients);
+      setTrip((prev) => ({
+        ...prev,
+        clients: hydrateTripClients(prev.clients, freshClients),
+      }));
+    } catch (error) {
+      console.error('Failed to refresh clients:', error);
+    }
+  }, []);
+
+  const handleDeleteTrip = async () => {
+    try {
+      await deleteTrip(trip.id);
+      toast({ title: 'Viagem excluída com sucesso.' });
+      router.push('/viagens');
+    } catch {
+      toast({
+        title: 'Erro ao excluir',
+        description: 'Não foi possível remover a viagem.',
+        variant: 'destructive',
+      });
+    }
   };
 
   return (
-      <Tabs defaultValue="details" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 md:w-[850px] mb-8 bg-muted/60 p-1.5 h-auto border shadow-sm rounded-lg">
-          <TabsTrigger 
-            value="details" 
-            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+    <div className="space-y-5 pb-16">
+      {/* CABEÇALHO UNIFICADO DA VIAGEM */}
+      <div className="flex flex-col gap-3 rounded-xl border bg-white p-4 sm:p-5 shadow-sm md:flex-row md:items-center md:justify-between">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2 text-muted-foreground">
+              <Link href="/viagens">
+                <ArrowLeft className="mr-1 h-4 w-4" />
+                Viagens
+              </Link>
+            </Button>
+            <Badge
+              variant={
+                trip.status === 'Finalizada'
+                  ? 'secondary'
+                  : trip.status === 'Cancelada'
+                    ? 'destructive'
+                    : 'default'
+              }
+            >
+              {trip.status}
+            </Badge>
+            {summary.daysUntilTrip !== null && summary.daysUntilTrip >= 0 && (
+              <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-bold">
+                {summary.daysUntilTrip === 0
+                  ? 'Embarque HOJE'
+                  : `Faltam ${summary.daysUntilTrip} dias`}
+              </Badge>
+            )}
+          </div>
+          <h1 className="font-headline text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            {trip.title}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {trip.destination}
+            {trip.hotelName ? ` • ${trip.hotelName}` : ''}
+            {trip.description ? ` — ${trip.description}` : ''}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
+              <ListChecks className="mr-1.5 h-4 w-4" />
+              Presença
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
+              <Printer className="mr-1.5 h-4 w-4" />
+              Mapa Ônibus
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setIsEditTripOpen(true)}>
+            <Edit3 className="mr-1.5 h-4 w-4" />
+            Editar Viagem
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 text-muted-foreground hover:text-destructive"
+                aria-label="Excluir viagem"
+                title="Excluir viagem"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir viagem &quot;{trip.title}&quot;?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Esta ação exclui permanentemente esta viagem e todos os seus lançamentos. Os clientes cadastrados na base geral continuam salvos.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleDeleteTrip}
+                  className="bg-destructive text-destructive-foreground"
+                >
+                  Sim, excluir viagem
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      </div>
+
+      {/* NAVEGAÇÃO PRINCIPAL DE 4 MODOS CLAROS */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl border bg-white p-1.5 shadow-sm sm:grid-cols-4">
+          <TabsTrigger
+            value="planilha"
+            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-white"
           >
-            Detalhes
+            <FileSpreadsheet className="h-4 w-4 shrink-0" />
+            <span className="truncate">Planilha</span>
+            <span className="hidden md:inline">da Viagem</span>
           </TabsTrigger>
-          <TabsTrigger 
-            value="reservas" 
-            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          <TabsTrigger
+            value="onibus"
+            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-white"
           >
-            Reservas
+            <Bus className="h-4 w-4 shrink-0" />
+            <span className="truncate">Ônibus &amp; Assentos</span>
           </TabsTrigger>
-          <TabsTrigger 
-            value="onibus" 
-            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          <TabsTrigger
+            value="custos"
+            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-white"
           >
-            Ônibus
+            <Handshake className="h-4 w-4 shrink-0" />
+            <span className="truncate">Custos &amp; Hotel</span>
           </TabsTrigger>
-          <TabsTrigger 
-            value="custos" 
-            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
+          <TabsTrigger
+            value="financeiro"
+            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-bold sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-white"
           >
-            Custos
-          </TabsTrigger>
-          <TabsTrigger 
-            value="financeiro" 
-            className="py-2.5 px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md font-semibold transition-all rounded-md"
-          >
-            Financeiro
+            <DollarSign className="h-4 w-4 shrink-0" />
+            <span className="sm:hidden truncate">Financeiro &amp; IA</span>
+            <span className="hidden sm:inline truncate">Financeiro, Listas &amp; IA</span>
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="details" className="space-y-6">
-           <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="info" />
-           <TripAdvisor trip={trip} onTripUpdate={handleTripUpdate} />
-        </TabsContent>
-
-        <TabsContent value="reservas">
-          <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/10 no-print">
-            <span className="text-[10px] font-bold uppercase text-primary/60 mb-3 block ml-1">Relatórios e Listas de Embarque</span>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild variant="outline" size="sm" className="bg-background">
-                  <Link href={`/viagens/${trip.id}/lista-presenca`} target="_blank">
-                      <ListChecks className="mr-2 h-4 w-4"/>
-                      Lista Presença
-                  </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="bg-background">
-                  <Link href={`/viagens/${trip.id}/lista-seguro`} target="_blank">
-                      <ShieldCheck className="mr-2 h-4 w-4"/>
-                      Lista Seguro
-                  </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="bg-background">
-                  <Link href={`/viagens/${trip.id}/lista-aniversariantes`} target="_blank">
-                      <Cake className="mr-2 h-4 w-4"/>
-                      Aniversariantes
-                  </Link>
-              </Button>
+        {/* ABA 1 (PADRÃO): PLANILHA VIVA FGC — RESUMO LATERAL FIXO + GRADE */}
+        <TabsContent value="planilha" className="mt-5">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)] 2xl:grid-cols-[280px_minmax(0,1fr)]">
+            <div className="xl:sticky xl:top-20">
+              <TripSummarySidebar
+                trip={trip}
+                onTripUpdate={handleTripUpdate}
+                onOpenEditTrip={() => setIsEditTripOpen(true)}
+                onJumpToTab={setActiveTab}
+              />
+            </div>
+            <div className="min-w-0">
+              <TripSpreadsheet
+                trip={trip}
+                allClients={allClients}
+                onClientsUpdated={handleClientsUpdated}
+                onGlobalClientsRefresh={handleGlobalClientsRefresh}
+              />
             </div>
           </div>
-          <ClientList trip={trip} allClients={allClients} onClientListUpdate={handleClientListUpdate} />
         </TabsContent>
 
-        <TabsContent value="onibus">
-            <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/10 no-print">
-                <span className="text-[10px] font-bold uppercase text-primary/60 mb-3 block ml-1">Visualização Logística</span>
-                <div className="flex flex-wrap gap-3">
-                    <Button asChild variant="outline" size="sm" className="bg-background">
-                        <Link href={`/viagens/${trip.id}/lista-onibus`} target="_blank">
-                            <Bus className="mr-2 h-4 w-4"/>
-                            Mapa Geral de Ônibus (Impressão)
-                        </Link>
-                    </Button>
-                </div>
-            </div>
-            <BusManagement trip={trip} onTripUpdate={handleTripUpdate} />
+        {/* ABA 2: ÔNIBUS & MAPA INTERATIVO DE ASSENTOS */}
+        <TabsContent value="onibus" className="mt-5">
+          <BusSeatPlanner trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
 
-        <TabsContent value="custos">
-          <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="costs" />
+        {/* ABA 3: CUSTOS, HOTEL E PARCEIROS */}
+        <TabsContent value="custos" className="mt-5">
+          <TripCostsPanel trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
 
-        <TabsContent value="financeiro" className="space-y-6">
-            <div className="mb-6 p-4 bg-primary/5 rounded-lg border border-primary/10">
-                <span className="text-[10px] font-bold uppercase text-primary/60 mb-3 block ml-1">Exportação de Dados Financeiros</span>
-                <div className="flex flex-wrap gap-3">
-                    <Button asChild variant="secondary" size="sm">
-                        <Link href={`/viagens/${trip.id}/relatorio-financeiro`} target="_blank">
-                            <DollarSign className="mr-2 h-4 w-4"/>
-                            Relatório Financeiro (PDF)
-                        </Link>
-                    </Button>
-                    <Button onClick={handleExportXLS} variant="outline" size="sm" className="bg-background">
-                        <FileDown className="mr-2 h-4 w-4"/>
-                        Exportar XLS Financeiro
-                    </Button>
-                </div>
-            </div>
-            <TripDetails trip={trip} onTripUpdate={handleTripUpdate} mode="financial" />
+        {/* ABA 4: FINANCEIRO, EXTRATO, LISTAS E CONSULTOR IA */}
+        <TabsContent value="financeiro" className="mt-5 space-y-6">
+          <TripFinancialPanel trip={trip} />
+          <TripAdvisor trip={trip} onTripUpdate={handleTripUpdate} />
         </TabsContent>
       </Tabs>
+
+      {/* MODAL EDITAR DADOS GERAIS DA VIAGEM */}
+      <Dialog open={isEditTripOpen} onOpenChange={setIsEditTripOpen}>
+        <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar Dados da Viagem</DialogTitle>
+            <DialogDescription>
+              Atualize destino, hotel, datas, status ou valores base desta expedição.
+            </DialogDescription>
+          </DialogHeader>
+          <EditTripForm
+            trip={trip}
+            onSave={async (updated) => {
+              await handleTripUpdate(updated);
+              setIsEditTripOpen(false);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

@@ -1,165 +1,223 @@
+'use client';
 
-"use client"
-
-import { useEffect, useState } from "react";
-import { notFound } from "next/navigation";
-import type { Trip, TripClient } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Printer, FileDown } from "lucide-react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { getTripById } from "@/lib/firebase/firestore";
+import { useEffect, useState } from 'react';
+import { notFound, useParams } from 'next/navigation';
+import type { Trip } from '@/lib/types';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, Printer, FileDown } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import { getClients, getTripById } from '@/lib/firebase/firestore';
+import {
+  calculateAge,
+  getClientInsuranceCharged,
+  getClientInsuranceCost,
+  hydrateTripClients,
+} from '@/lib/trip-calculations';
+import { formatCpf, formatCurrency } from '@/lib/utils';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
-export default function ListaSeguroPage({ params }: { params: { id: string } }) {
+export default function ListaSeguroPage() {
+  const params = useParams<{ id: string }>();
+  const id = params?.id;
+
   const [trip, setTrip] = useState<Trip | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { id } = params;
 
   useEffect(() => {
+    if (!id) return;
     async function fetchTrip() {
-        setIsLoading(true);
-        try {
-            const foundTrip = await getTripById(id);
-            if (foundTrip) {
-                setTrip(foundTrip);
-            }
-        } catch (error) {
-            console.error("Failed to fetch trip", error);
-        } finally {
-            setIsLoading(false);
+      setIsLoading(true);
+      try {
+        const [foundTrip, allClients] = await Promise.all([getTripById(id), getClients()]);
+        if (foundTrip) {
+          setTrip({
+            ...foundTrip,
+            clients: hydrateTripClients(foundTrip.clients, allClients),
+          });
         }
+      } catch (error) {
+        console.error('Failed to fetch trip', error);
+      } finally {
+        setIsLoading(false);
+      }
     }
     fetchTrip();
   }, [id]);
 
   if (isLoading) {
-    return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>; 
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
   }
 
   if (!trip) {
     notFound();
   }
 
-  const handlePrint = () => {
-    window.print();
-  };
-  
-  const clientsWithInsurance = trip.clients
-    .filter((client: TripClient) => client.hasInsurance)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const insuredClients = trip.clients
+    .filter(
+      (c) =>
+        c.reservationStatus !== 'Cancelado' &&
+        (c.hasInsurance || getClientInsuranceCost(c) > 0)
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+
+  const totalCharged = insuredClients.reduce(
+    (sum, c) => sum + getClientInsuranceCharged(c, trip),
+    0
+  );
+  const totalProvider = insuredClients.reduce(
+    (sum, c) => sum + getClientInsuranceCost(c),
+    0
+  );
 
   const handleDownloadPDF = () => {
-    if (!trip) return;
     const doc = new jsPDF();
-    
-    doc.setFontSize(18);
-    doc.text(`Lista para Seguro Viagem: ${trip.title}`, 14, 20);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text(`Lista para Seguro Viagem — ${trip.title}`, 14, 18);
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.text(`Destino: ${trip.destination}`, 14, 28);
-    doc.text(`Data: ${format(new Date(trip.startDate), "dd/MM/yyyy")} a ${format(new Date(trip.endDate), "dd/MM/yyyy")}`, 14, 34);
+    doc.text(
+      `Destino: ${trip.destination} • Período: ${format(new Date(trip.startDate), 'dd/MM/yyyy')} a ${format(new Date(trip.endDate), 'dd/MM/yyyy')}`,
+      14,
+      25
+    );
+    doc.text(
+      `Seguradora: ${trip.insuranceProviderName || 'Padrão'} • Total: ${insuredClients.length} segurados`,
+      14,
+      31
+    );
 
-    const tableData = clientsWithInsurance.map((c, index) => [
-        index + 1,
+    autoTable(doc, {
+      startY: 36,
+      head: [['Nº', 'Nome Completo', 'CPF', 'Nascimento', 'Idade', 'Cobrado', 'Seguradora']],
+      body: insuredClients.map((c, idx) => [
+        idx + 1,
         c.name,
-        c.cpf || '',
-        c.birthDate || ''
-    ]);
-
-    (doc as any).autoTable({
-        startY: 40,
-        head: [['Nº', 'Nome Completo', 'CPF', 'Data de Nascimento']],
-        body: tableData,
-        theme: 'striped',
-        headStyles: { fillColor: [39, 174, 96] },
-        styles: { fontSize: 10 }
+        formatCpf(c.cpf),
+        c.birthDate || '-',
+        calculateAge(c.birthDate) ?? '-',
+        formatCurrency(getClientInsuranceCharged(c, trip)),
+        formatCurrency(getClientInsuranceCost(c)),
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [21, 128, 61], fontSize: 9 },
+      styles: { fontSize: 9 },
     });
 
     doc.save(`lista-seguro-${trip.title.replace(/\s+/g, '_')}.pdf`);
   };
 
   return (
-    <div className="bg-background text-foreground min-h-screen p-8 print:p-0">
-      <style jsx global>{`
-        @media print {
-          body {
-            -webkit-print-color-adjust: exact;
-          }
-          .no-print {
-            display: none !important;
-          }
-           @page {
-            margin: 1.5cm;
-          }
-        }
-        .printable-table td, .printable-table th {
-            font-size: 16px;
-        }
-        .printable-table tr {
-            border-bottom: 1px solid #e5e7eb; /* gray-200 */
-        }
-      `}</style>
-      <header className="mb-8">
-        <div className="flex justify-between items-center">
-            <div>
-                 <h1 className="text-3xl font-bold">{trip.title}</h1>
-                 <p className="text-muted-foreground">{trip.destination}</p>
-                 <p className="text-sm text-muted-foreground">
-                    {format(new Date(trip.startDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })} a {format(new Date(trip.endDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })}
-                </p>
-            </div>
-            <div className="flex gap-2 no-print">
-                <Button onClick={handleDownloadPDF} variant="outline">
-                    <FileDown className="mr-2 h-4 w-4" />
-                    Salvar PDF
-                </Button>
-                <Button onClick={handlePrint}>
-                    <Printer className="mr-2 h-4 w-4" />
-                    Imprimir
-                </Button>
-            </div>
+    <div className="min-h-screen bg-white p-6 text-slate-900 sm:p-8 print:p-0">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">Lista para Seguro Viagem — {trip.title}</h1>
+          <p className="text-sm text-muted-foreground">
+            {trip.destination} • {format(new Date(trip.startDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })} a{' '}
+            {format(new Date(trip.endDate), "dd 'de' LLLL 'de' yyyy", { locale: ptBR })}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Seguradora: <strong>{trip.insuranceProviderName || 'Não informada'}</strong> •{' '}
+            <strong>{insuredClients.length} passageiros segurados</strong>
+          </p>
+        </div>
+        <div className="no-print flex gap-2">
+          <Button onClick={handleDownloadPDF} variant="outline" size="sm">
+            <FileDown className="mr-1.5 h-4 w-4" />
+            Salvar PDF
+          </Button>
+          <Button onClick={() => window.print()} size="sm">
+            <Printer className="mr-1.5 h-4 w-4" />
+            Imprimir
+          </Button>
         </div>
       </header>
 
       <main>
-        <h2 className="text-2xl font-semibold mb-4">Lista para Seguro Viagem</h2>
-        <div className="rounded-md border">
-            <Table className="printable-table">
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-[50px]">Nº</TableHead>
-                        <TableHead>Nome Completo</TableHead>
-                        <TableHead className="w-[180px]">CPF</TableHead>
-                        <TableHead className="w-[200px]">Data de Nascimento</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {clientsWithInsurance.length > 0 ? (
-                        clientsWithInsurance.map((client, index) => (
-                                <TableRow key={client.id}>
-                                    <TableCell className="font-medium">{index + 1}</TableCell>
-                                    <TableCell>{client.name}</TableCell>
-                                    <TableCell>{client.cpf}</TableCell>
-                                    <TableCell>{client.birthDate}</TableCell>
-                                </TableRow>
-                        ))
-                    ) : (
-                         <TableRow>
-                            <TableCell colSpan={4} className="h-24 text-center">
-                                Nenhum cliente com seguro para esta viagem.
-                            </TableCell>
-                        </TableRow>
-                    )}
-                </TableBody>
-            </Table>
+        <div className="rounded-lg border overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50">
+                <TableHead className="w-12">Nº</TableHead>
+                <TableHead>Nome Completo</TableHead>
+                <TableHead className="w-40">CPF</TableHead>
+                <TableHead className="w-32">Nascimento</TableHead>
+                <TableHead className="w-20 text-center">Idade</TableHead>
+                <TableHead className="w-28 text-right">Cobrado</TableHead>
+                <TableHead className="w-28 text-right">
+                  {trip.insuranceProviderName || 'Seguradora'}
+                </TableHead>
+                <TableHead className="w-24 text-center">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {insuredClients.length > 0 ? (
+                insuredClients.map((client, index) => (
+                  <TableRow key={client.id} className="break-inside-avoid">
+                    <TableCell className="font-bold tabular-nums">{index + 1}</TableCell>
+                    <TableCell className="font-semibold">{client.name}</TableCell>
+                    <TableCell className="font-code text-xs">{formatCpf(client.cpf)}</TableCell>
+                    <TableCell className="text-xs tabular-nums">{client.birthDate || '-'}</TableCell>
+                    <TableCell className="text-center text-xs tabular-nums">
+                      {calculateAge(client.birthDate) ?? '-'}
+                    </TableCell>
+                    <TableCell className="text-right text-xs font-semibold tabular-nums">
+                      {formatCurrency(getClientInsuranceCharged(client, trip))}
+                    </TableCell>
+                    <TableCell className="text-right text-xs tabular-nums">
+                      {formatCurrency(getClientInsuranceCost(client))}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge
+                        variant="outline"
+                        className={
+                          client.insurancePaid
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]'
+                            : 'bg-amber-50 text-amber-800 border-amber-200 text-[10px]'
+                        }
+                      >
+                        {client.insurancePaid ? 'Pago' : 'Pendente'}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                    Nenhum passageiro com seguro nesta viagem.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+            {insuredClients.length > 0 && (
+              <TableFooter>
+                <TableRow>
+                  <TableHead colSpan={5}>Totais (Diferença: {formatCurrency(totalCharged - totalProvider)})</TableHead>
+                  <TableHead className="text-right tabular-nums">{formatCurrency(totalCharged)}</TableHead>
+                  <TableHead className="text-right tabular-nums">{formatCurrency(totalProvider)}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableFooter>
+            )}
+          </Table>
         </div>
       </main>
-
-      <footer className="mt-8 text-center text-xs text-muted-foreground print:block hidden">
-            <p>FGC Viagens - {new Date().getFullYear()}</p>
-      </footer>
     </div>
   );
 }

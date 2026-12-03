@@ -1,83 +1,59 @@
+'use client';
 
-
-"use client"
-
-import { useEffect, useState } from "react";
-import { PageHeader } from "@/components/page-header";
-import { ClientForm } from "./components/client-form";
-import { Card, CardContent } from "@/components/ui/card";
-import { useRouter } from "next/navigation";
-import type { Client } from "@/lib/types";
-import { addClient, getClients, checkCpfExists } from "@/lib/firebase/firestore";
-import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
+import { UnifiedClientForm } from '../components/unified-client-form';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import type { Client } from '@/lib/types';
+import { getClients } from '@/lib/firebase/firestore';
 
 export default function NovoClientePage() {
-  const router = useRouter();
-  const { toast } = useToast();
   const [allClients, setAllClients] = useState<Client[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    async function fetchClients() {
-      try {
-        const clientsData = await getClients();
-        setAllClients(clientsData);
-      } catch (error) {
-        console.error("Failed to fetch clients for linking:", error);
-        toast({
-          title: "Erro ao carregar clientes",
-          description: "Não foi possível carregar a lista de clientes para vinculação.",
-          variant: "destructive"
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    fetchClients();
-  }, [toast]);
-
-
-  const handleClientSave = async (newClientData: Omit<Client, 'id'>) => {
+  const loadClients = useCallback(async () => {
     try {
-      const cpf = newClientData.cpf?.replace(/\D/g, '');
-      if (cpf) {
-        const cpfExists = await checkCpfExists(cpf);
-        if (cpfExists) {
-            toast({
-                title: "CPF já cadastrado",
-                description: "Este CPF já está associado a outro cliente.",
-                variant: "destructive",
-            });
-            throw new Error("CPF already exists");
-        }
-      }
-      const newClientId = await addClient(newClientData);
-      // Re-fetch clients to include the new one in the list for linking
-      const clientsData = await getClients();
-      setAllClients(clientsData);
-      // A notificação de sucesso já é mostrada dentro do ClientForm
+      const data = await getClients();
+      setAllClients(data);
     } catch (error) {
-      console.error("Failed to save client:", error);
-      // O erro já é tratado no ClientForm, exceto a duplicidade de CPF tratada acima
-      throw error; // Propaga o erro para que o formulário saiba que a submissão falhou
+      console.error('Failed to fetch clients:', error);
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadClients();
+  }, [loadClients]);
 
   return (
     <>
       <PageHeader
         title="Novo Cliente"
-        description="Preencha o formulário para cadastrar um novo cliente."
-      />
+        description="Preencha os dados para cadastrar um novo passageiro na base FGC."
+      >
+        <Button asChild variant="outline">
+          <Link href="/clientes">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Voltar
+          </Link>
+        </Button>
+      </PageHeader>
       <Card>
         <CardContent className="pt-6">
           {isLoading ? (
             <div className="flex items-center justify-center p-12">
-              <Loader2 className="h-8 w-8 animate-spin" />
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           ) : (
-            <ClientForm onSave={handleClientSave} otherClients={allClients} />
+            <UnifiedClientForm
+              mode="create"
+              otherClients={allClients}
+              onCreated={loadClients}
+            />
           )}
         </CardContent>
       </Card>

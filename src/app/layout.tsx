@@ -1,19 +1,27 @@
 import type { Metadata } from 'next';
-import { PT_Sans } from 'next/font/google';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { MainLayout } from '@/components/main-layout';
-import { Toaster } from "@/components/ui/toaster"
+import { Toaster } from '@/components/ui/toaster';
 
 export const metadata: Metadata = {
-  title: 'FGC Viagens',
-  description: 'Aplicativo de gestão para agências de viagens.',
+  title: 'FGC Viagens — Gestão Inteligente de Excursões',
+  description:
+    'Sistema completo para gestão de viagens rodoviárias, passageiros, pagamentos, assentos e financeiro da FGC Viagens.',
 };
 
-const ptSans = PT_Sans({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['400', '700'],
+  weight: ['400', '500', '600', '700', '800'],
   display: 'swap',
-  variable: '--font-pt-sans',
+  variable: '--font-plus-jakarta',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-mono',
 });
 
 export default function RootLayout({
@@ -23,7 +31,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body className={`${ptSans.variable} font-body antialiased`}>
+      <body
+        className={`${plusJakarta.variable} ${jetbrainsMono.variable} font-body antialiased selection:bg-primary/15 selection:text-primary`}
+      >
         <MainLayout>{children}</MainLayout>
         <Toaster />
       </body>

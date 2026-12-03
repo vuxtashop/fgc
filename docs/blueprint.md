@@ -1,21 +1,26 @@
-# **App Name**: FGC Trips
+# FGC Viagens — Blueprint do Produto (v2.0)
 
-## Core Features:
+## Proposta de Valor
+Unir a familiaridade e velocidade visual de uma planilha Excel de excursões (`Viagens_FGC.xlsx`) com a confiabilidade, automação e inteligência de uma plataforma web moderna hospedada no Firebase App Hosting.
 
-- Dashboard: Dashboard displaying upcoming events, the next trip, and a shortcut to user registration.
-- Collapsible Menu: Hidden side menu accessible via a hamburger icon.
-- User Registration Form: Interface for user registration, including personal information and emergency contacts.
-- Trip Cards: Display of trips as cards with key details and the number of reservations.
-- Client Management: Functionality to add clients to a trip via CPF or name, along with payment tracking.
-- Receipt Generator: PDF generation for payment receipts.
-- AI-Powered Trip Advisor: A tool that uses trip details to proactively inform users if all requirements have been properly fulfilled (paperwork, payment, scheduling)
+## Pilares Principais
+1. **Planilha Viva da Viagem**: Resumo fixo à esquerda (contagem regressiva, quadro de vagas, financeiro ao vivo, tabela de preços e faixas etárias) + grade de passageiros editável em 1 clique à direita.
+2. **Zero Redigitação (Import/Export Excel + Reaproveitamento)**:
+   - Importação direta de abas `Clientes` e viagens do `Viagens_FGC.xlsx` com paridade financeira exata;
+   - Cadastro rápido de cliente sem sair da viagem;
+   - Sugestão automática de familiares/acompanhantes vinculados em 1 clique;
+   - Reaproveitamento direto de fornecedores cadastrados em `/parceiros`.
+3. **Alta Customização**:
+   - Tarifa Adulto, Criança (com idade limite automática), Desconto em R$, Cortesia (`G`) ou Valor Personalizado por passageiro;
+   - Valor individual de Hotel e Seguro Viagem por faixa etária (cobrado x custo real da seguradora);
+   - Custos adicionais fixos ou variáveis por passageiro.
+4. **Logística Visual de Assentos**:
+   - Mapa interativo de 1 ou vários ônibus com clique-para-trocar, trava de poltrona, padrões de numeração `1-2 | 4-3` ou `1-2 | 3-4` e alocação inteligente mantendo grupos/famílias juntos e priorizando PCD/idosos.
+5. **Relatórios, Listas e IA**:
+   - Recibos PDF (individuais e por família), Lista de Presença, Lista de Seguro, Aniversariantes, Mapa de Ônibus, Relatório Financeiro, Relatórios Estratégicos e Consultoria/Planejamento com Gemini 2.5 Flash.
 
-## Style Guidelines:
-
-- Primary color: Deep blue (#3F51B5) to inspire confidence and stability in travel planning.
-- Background color: Light gray (#F5F5F5) for a clean and professional interface.
-- Accent color: Soft green (#8BC34A) to highlight calls to action and important updates.
-- Body and headline font: 'PT Sans', a humanist sans-serif that combines a modern look and a little warmth or personality.
-- Use clear, professional icons to represent menu items and actions.
-- A responsive design adaptable to all screen sizes (desktops, tablets, smartphones)
-- Subtle transitions and animations to provide feedback to the user.
+## Documentação de Contexto
+- [Arquitetura e Funcionamento](./ARQUITETURA_E_FUNCIONAMENTO.md)
+- [Auditoria e Correções](./AUDITORIA_E_CORRECOES.md)
+- [Firestore e Firebase App Hosting](./FIRESTORE_E_APPHOSTING.md)
+- [Guia do Usuário (Excel → Sistema)](./GUIA_DO_USUARIO_FGC.md)

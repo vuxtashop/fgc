@@ -1,29 +1,26 @@
+'use client';
 
-"use client"
-
-import { useState, useEffect } from "react"
-import { Loader2, Sparkles, TrendingUp, Users, Wallet } from "lucide-react"
-import { differenceInYears, parse } from "date-fns"
-
-import type { Trip } from "@/lib/types"
-import {
-  adviseTrip,
-  type AdviseTripInput,
-  type AdviseTripOutput,
-} from "@/ai/flows/trip-advisor"
-
+import { useState, useEffect } from 'react';
+import { Loader2, Sparkles, TrendingUp, Users, Wallet } from 'lucide-react';
+import type { Trip } from '@/lib/types';
+import { adviseTrip, type AdviseTripInput } from '@/ai/flows/trip-advisor';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { useToast } from "@/hooks/use-toast"
-import { Separator } from "@/components/ui/separator"
-import { getClientTotalValue } from "@/lib/utils"
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useToast } from '@/hooks/use-toast';
+import { Separator } from '@/components/ui/separator';
+import {
+  calculateAge,
+  computeTripSummary,
+  getClientBalance,
+  isConfirmedStatus,
+} from '@/lib/trip-calculations';
 
 interface TripAdvisorProps {
   trip: Trip;
@@ -31,151 +28,126 @@ interface TripAdvisorProps {
 }
 
 export function TripAdvisor({ trip, onTripUpdate }: TripAdvisorProps) {
-  const { toast } = useToast()
-  
-  const [isLoading, setIsLoading] = useState(false)
-  const [advice, setAdvice] = useState<string | null>(trip.aiAdvice || null)
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  const [advice, setAdvice] = useState<string | null>(trip.aiAdvice || null);
 
-  // Sincronizar estado local se a prop da viagem mudar externamente
   useEffect(() => {
-    if (trip.aiAdvice) {
-        setAdvice(trip.aiAdvice);
-    }
+    if (trip.aiAdvice) setAdvice(trip.aiAdvice);
   }, [trip.aiAdvice]);
 
   const handleAdviseTrip = async () => {
-    setIsLoading(true)
-    // Opcionalmente limpamos o conselho antigo para mostrar que está gerando um novo
-    // setAdvice(null) 
+    setIsLoading(true);
 
-    // Calculando idades dos clientes
-    const today = new Date();
-    const clientAges = trip.clients.map(c => {
-        try {
-            const birthDate = parse(c.birthDate, 'dd/MM/yyyy', new Date());
-            const age = differenceInYears(today, birthDate);
-            return isNaN(age) ? 35 : age;
-        } catch(e) {
-            return 35;
-        }
-    });
-
-    // Calculando estatísticas financeiras
-    const totalRevenue = trip.clients
-        .filter(c => c.reservationStatus === 'Confirmado' || !c.reservationStatus)
-        .reduce((sum, c) => sum + getClientTotalValue(c, trip), 0);
-        
-    const totalReceived = trip.clients.reduce((sum, c) => {
-        return sum + (c.payments?.reduce((pSum, p) => pSum + p.amount, 0) || 0);
-    }, 0);
-    const paidCount = trip.clients.filter(c => c.paymentStatus === 'Pago').length;
-    const pendingCount = trip.clients.length - paidCount;
+    const summary = computeTripSummary(trip);
+    const activeClients = (trip.clients || []).filter((c) =>
+      isConfirmedStatus(c.reservationStatus)
+    );
+    const clientAges = activeClients.map((c) => calculateAge(c.birthDate) ?? 55);
+    const paidCount = activeClients.filter(
+      (c) => c.isCourtesy || getClientBalance(c, trip) <= 0.01
+    ).length;
+    const pendingCount = activeClients.length - paidCount;
 
     const input: AdviseTripInput = {
       tripTitle: trip.title,
       destination: trip.destination,
-      estimatedValue: totalRevenue,
-      numberOfReservations: trip.clients.length,
+      estimatedValue: summary.expectedRevenue,
+      numberOfReservations: summary.confirmedTotalCount,
       clientAges,
       paymentStats: {
-          paidCount,
-          pendingCount,
-          totalReceived,
+        paidCount,
+        pendingCount,
+        totalReceived: summary.totalReceivedFromClients,
       },
-    }
+    };
 
     try {
-      const result = await adviseTrip(input)
-      setAdvice(result.advice)
-      // Salvar a consultoria no Firestore vinculada à viagem
+      const result = await adviseTrip(input);
+      setAdvice(result.advice);
       await onTripUpdate({ aiAdvice: result.advice });
       toast({
-          title: "Consultoria Atualizada",
-          description: "A nova análise foi salva com sucesso na expedição."
+        title: 'Consultoria Atualizada',
+        description: 'A análise estratégica foi salva na viagem.',
       });
     } catch (error) {
-      console.error("Error getting trip advice:", error)
+      console.error('Error getting trip advice:', error);
       toast({
-        title: "Erro na Consultoria",
-        description: "Não foi possível obter a análise da IA. Verifique sua conexão.",
-        variant: "destructive",
-      })
+        title: 'Erro na Consultoria IA',
+        description:
+          'Não foi possível obter a análise da IA. Verifique a GEMINI_API_KEY no App Hosting.',
+        variant: 'destructive',
+      });
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
-    <Card className="border-primary/20 shadow-md">
-      <CardHeader className="bg-primary/5 border-b pb-4">
+    <Card className="border-primary/20 shadow-sm">
+      <CardHeader className="border-b bg-primary/5 pb-4">
         <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary animate-pulse" />
-            <div>
-                <CardTitle>Consultoria Estratégica IA</CardTitle>
-                <CardDescription>
-                  Análise de especialista em turismo para maximizar experiência e lucro.
-                </CardDescription>
-            </div>
+          <Sparkles className="h-5 w-5 text-primary" />
+          <div>
+            <CardTitle className="text-lg">Consultoria Estratégica IA</CardTitle>
+            <CardDescription>
+              Análise do destino, perfil etário do grupo, brindes e margem financeira.
+            </CardDescription>
+          </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-6 pt-6">
-        <div className="rounded-xl border bg-muted/30 p-5">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-4">
-                <TrendingUp className="h-4 w-4" /> Dados Alimentados para Análise
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-3 border rounded-lg bg-background">
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase">Passageiros</p>
-                    <p className="text-lg font-bold flex items-center gap-1"><Users className="h-4 w-4 text-primary"/> {trip.clients.length}</p>
-                </div>
-                <div className="p-3 border rounded-lg bg-background">
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase">Financeiro</p>
-                    <p className="text-lg font-bold flex items-center gap-1 text-green-600"><Wallet className="h-4 w-4"/> Sincronizado</p>
-                </div>
-                <div className="p-3 border rounded-lg bg-background flex items-center">
-                    <p className="text-[10px] text-muted-foreground italic leading-tight">
-                        A IA analisa automaticamente idades, destino e faturamento.
-                    </p>
-                </div>
-            </div>
+      <CardContent className="space-y-5 pt-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-lg border bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground">Confirmados</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold">
+              <Users className="h-4 w-4 text-primary" />
+              {computeTripSummary(trip).confirmedTotalCount}
+            </p>
+          </div>
+          <div className="rounded-lg border bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground">Dados Financeiros</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-emerald-700">
+              <Wallet className="h-4 w-4" /> Integrado em tempo real
+            </p>
+          </div>
+          <div className="flex items-center rounded-lg border bg-slate-50 p-3 text-xs text-muted-foreground">
+            <TrendingUp className="mr-2 h-4 w-4 shrink-0 text-primary" />
+            Cruza idades, destino e arrecadação automaticamente.
+          </div>
         </div>
-        
+
         <Separator />
 
-        <Button onClick={handleAdviseTrip} disabled={isLoading} className="w-full h-12 text-lg font-bold shadow-lg transition-all hover:scale-[1.01]">
+        <Button
+          onClick={handleAdviseTrip}
+          disabled={isLoading}
+          className="h-11 w-full text-sm font-bold"
+        >
           {isLoading ? (
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
-            <Sparkles className="mr-2 h-5 w-5" />
+            <Sparkles className="mr-2 h-4 w-4" />
           )}
-          {isLoading ? 'Consultando Especialista...' : advice ? 'Atualizar Consultoria Estratégica' : 'Gerar Consultoria Estratégica'}
+          {isLoading
+            ? 'Analisando viagem...'
+            : advice
+              ? 'Atualizar Consultoria Estratégica'
+              : 'Gerar Consultoria Estratégica'}
         </Button>
 
-        {isLoading && (
-          <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-12 bg-primary/5 space-y-4">
-            <Loader2 className="h-10 w-10 animate-spin text-primary" />
-            <div className="text-center">
-                <p className="font-bold text-primary">O Especialista está analisando sua expedição...</p>
-                <p className="text-xs text-muted-foreground">Cruzando dados de destino, perfil de público e financeiro.</p>
-            </div>
-          </div>
-        )}
-
         {advice && !isLoading && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <Alert className="border-primary/30 bg-primary/5">
-                <Sparkles className="h-5 w-5 text-primary" />
-                <AlertTitle className="text-lg font-bold text-primary mb-4">Parecer do Especialista em Turismo</AlertTitle>
-                <AlertDescription className="whitespace-pre-wrap leading-relaxed text-slate-800 text-sm md:text-base">
-                    {advice}
-                </AlertDescription>
-              </Alert>
-              <div className="mt-4 text-center">
-                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">FGC Viagens - Inteligência Operacional (Consultoria Salva)</p>
-              </div>
-          </div>
+          <Alert className="border-primary/25 bg-primary/5">
+            <Sparkles className="h-4 w-4 text-primary" />
+            <AlertTitle className="mb-3 text-base font-bold text-primary">
+              Parecer do Especialista em Turismo
+            </AlertTitle>
+            <AlertDescription className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+              {advice}
+            </AlertDescription>
+          </Alert>
         )}
       </CardContent>
     </Card>
-  )
+  );
 }

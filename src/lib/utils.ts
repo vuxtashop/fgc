@@ -1,34 +1,56 @@
-
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-import type { Trip, TripClient } from "./types"
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+import { getClientTotalValue } from './trip-calculations';
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
+  return twMerge(clsx(inputs));
 }
 
 /**
- * Formats a number as Brazilian Real currency (R$ 1.234,56)
+ * Formata um valor numérico em Real Brasileiro (R$ 1.234,56).
  */
 export function formatCurrency(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value);
+  }).format(safe);
 }
 
 /**
- * Calculates the total value a client has to pay for a specific trip,
- * considering if they are a courtesy (free), pay half price and any applicable discounts.
- * Travel insurance is tracked separately via status and not included in the financial total.
- * @param client The client object, which may contain trip-specific details.
- * @param trip The trip object containing base price information.
- * @returns The final calculated value for the client.
+ * Formata dígitos de CPF como 000.000.000-00 quando houver 11 dígitos.
  */
-export function getClientTotalValue(client: TripClient, trip: Trip): number {
-  if (client.isCourtesy) return 0;
-  const baseValue = client.isHalfPrice ? (trip.halfPriceValue || trip.estimatedValue) : trip.estimatedValue;
-  const discountValue = client.discount || 0;
-  // Insurance cost is no longer computed in the financial total of the trip
-  return baseValue - discountValue;
+export function formatCpf(cpf?: string): string {
+  if (!cpf) return '';
+  const digits = cpf.replace(/\D/g, '');
+  if (digits.length === 11) {
+    return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  }
+  return cpf;
 }
+
+/**
+ * Normaliza texto para buscas sem acento e case-insensitive.
+ */
+export function normalizeText(text?: string): string {
+  if (!text) return '';
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+/**
+ * Gera link do WhatsApp (wa.me) com DDI 55 e mensagem opcional.
+ */
+export function createWhatsAppLink(phone?: string, message?: string): string {
+  if (!phone) return '#';
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '#';
+  const withCountry = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
+  const query = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${withCountry}${query}`;
+}
+
+export { getClientTotalValue };

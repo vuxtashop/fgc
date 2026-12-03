@@ -1,4 +1,3 @@
-
 export interface EmergencyContact {
   id: string;
   name: string;
@@ -8,7 +7,23 @@ export interface EmergencyContact {
 
 export type PaymentStatus = 'Pago' | 'Pendente' | 'Atrasado';
 
-export type ReservationStatus = 'Confirmado' | 'Reservado' | 'Lista de espera' | 'Cancelado';
+export type ReservationStatus =
+  | 'Confirmado'
+  | 'Reservado'
+  | 'Lista de espera'
+  | 'Cancelado';
+
+export type GroupColor =
+  | 'slate'
+  | 'rose'
+  | 'sky'
+  | 'emerald'
+  | 'amber'
+  | 'violet'
+  | 'orange'
+  | 'teal';
+
+export type BusSeatLayout = 'standard' | 'sequential';
 
 export interface LinkedClient {
   clientId: string;
@@ -20,6 +35,15 @@ export interface Payment {
   amount: number;
   date: string; // ISO string date
   type?: 'trip' | 'insurance';
+  note?: string;
+}
+
+export interface InsuranceTier {
+  id: string;
+  label: string;
+  maxAge: number;
+  price: number;
+  providerCost?: number;
 }
 
 export interface Client {
@@ -35,7 +59,7 @@ export interface Client {
   hasDisability: boolean;
   disabilityDetails?: string;
   paymentStatus?: PaymentStatus;
-  amountPaid?: number; 
+  amountPaid?: number;
   linkedClients?: LinkedClient[];
   isHalfPrice?: boolean;
 }
@@ -51,7 +75,8 @@ export interface TripPartner {
   scheduledPayments?: Payment[];
   paymentStatus?: PaymentStatus;
   paymentDueDate?: string; // Legacy support
-  busId?: string; // ID do ônibus vinculado a este parceiro
+  busId?: string;
+  partnerId?: string; // Link to global Partner record
 }
 
 export interface OtherCost {
@@ -69,28 +94,43 @@ export interface Bus {
   id: string;
   name: string;
   capacity: number;
+  seatLayout?: BusSeatLayout;
+  notes?: string;
 }
 
 export interface TripClient extends Client {
-    hasInsurance?: boolean;
-    insurancePaid?: boolean;
-    isCourtesy?: boolean;
-    discount?: number;
-    hotelValue?: number;
-    payments?: Payment[];
-    reservationStatus?: ReservationStatus;
-    seatNumber?: number;
-    busId?: string; // ID of the bus assigned to this client
+  hasInsurance?: boolean;
+  insurancePaid?: boolean;
+  insuranceValue?: number; // Valor cobrado do cliente (ex: R$ 52 ou R$ 57)
+  insuranceCost?: number; // Custo real pago à seguradora (Affinity / Porto)
+  isCourtesy?: boolean;
+  discount?: number;
+  customValue?: number; // Valor personalizado direto (sobrepõe inteira/meia)
+  hotelValue?: number;
+  payments?: Payment[];
+  reservationStatus?: ReservationStatus;
+  seatNumber?: number;
+  busId?: string;
+  groupTag?: string; // Identificador de grupo/família/embarque (Coluna I do Excel)
+  groupColor?: GroupColor;
+  boardingPoint?: string;
+  paymentNotes?: string; // Combinado de parcelamento (ex: "4x R$ 350 a/c 10/11")
 }
 
 export interface Trip {
-  id:string;
+  id: string;
   title: string;
   destination: string;
+  hotelName?: string;
+  description?: string;
   estimatedValue: number;
   halfPriceValue?: number;
+  childAgeLimit?: number; // Idade limite para tarifa criança (ex: 10 ou 11)
   hotelValue?: number;
+  childHotelValue?: number; // Valor hotel criança (padrão: metade do hotelValue)
   insuranceValue?: number;
+  insuranceProviderName?: string; // Ex: "Affinity", "Porto Seguro"
+  insuranceTiers?: InsuranceTier[]; // Faixas de seguro por idade
   maxReservations?: number;
   startDate: string;
   endDate: string;
@@ -104,11 +144,19 @@ export interface Trip {
   paymentsComplete: boolean;
   schedulingConflicts: boolean;
   status: TripStatus;
-  buses?: Bus[]; // List of buses for this trip
-  aiAdvice?: string; // Persistent AI advice text
+  buses?: Bus[];
+  busSeatLayout?: BusSeatLayout;
+  aiAdvice?: string;
 }
 
-export type PartnerCategory = 'Transporte' | 'Hospedagem' | 'Alimentação' | 'Passeio' | 'Guias' | 'Seguros' | 'Outro';
+export type PartnerCategory =
+  | 'Transporte'
+  | 'Hospedagem'
+  | 'Alimentação'
+  | 'Passeio'
+  | 'Guias'
+  | 'Seguros'
+  | 'Outro';
 
 export interface Partner {
   id: string;
@@ -121,9 +169,9 @@ export interface Partner {
 }
 
 export interface ManualEvent {
-    id: string;
-    title: string;
-    date: string;
+  id: string;
+  title: string;
+  date: string;
 }
 
 export type PlanningStatus = 'active' | 'rejected' | 'converted';
